@@ -3,7 +3,9 @@ import type { ProviderConfig, ProviderName } from './config.js';
 import { fetchChatGPTModels } from '../auth/chatgpt-models.js';
 import { fetchGitHubModels } from '../auth/github-models.js';
 import { MERCURY_CLOUD_API_URL } from '../cloud/endpoints.js';
+import { bedrockCredentialProvider, bedrockRegion } from '../providers/bedrock-auth.js';
 import { basicAuthHeaders } from '../providers/basic-auth.js';
+import { anthropicApiRoot } from '../providers/anthropic-url.js';
 
 export interface ProviderModelCatalog {
   models: string[];
@@ -32,6 +34,15 @@ const OPENAI_PREFERRED_MODELS = [
   'gpt-4.1-mini',
   'gpt-oss-120b',
   'gpt-oss-20b',
+] as const;
+
+// Bedrock cross-region inference profile IDs: the `us.` prefix is what lets
+// on-demand use of current Claude models without provisioned throughput.
+const BEDROCK_PREFERRED_MODELS = [
+  'us.anthropic.claude-sonnet-4-6',
+  'us.anthropic.claude-opus-4-6-v1',
+  'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+  'us.amazon.nova-pro-v1:0',
 ] as const;
 
 const ANTHROPIC_PREFERRED_MODELS = [
@@ -114,13 +125,7 @@ const OPENAI_COMPAT_PREFERRED_MODELS = [] as const;
 const LM_STUDIO_PREFERRED_MODELS = [] as const;
 const ATOMIC_CHAT_PREFERRED_MODELS = [] as const;
 
-const CHATGPT_WEB_PREFERRED_MODELS = [
-  'gpt-5.6-sol',
-  'gpt-5.6-terra',
-  'gpt-5.5',
-  'gpt-6-astra',
-  'gpt-5.6-luna',
-] as const;
+const CHATGPT_WEB_PREFERRED_MODELS = [] as const;
 
 const GITHUB_COPILOT_PREFERRED_MODELS = [
   'claude-sonnet-4.6',
@@ -142,6 +147,22 @@ const MERCURY_CLOUD_PREFERRED_MODELS = [
   'mercury-gpt5',
 ] as const;
 
+/**
+ * OpenRouter namespaces every id by lab, and its catalogue is the union of the
+ * labs it fronts, so a short list of well-known ids is enough to seed the
+ * picker — the rest comes from `/models` at test time.
+ */
+export const OPENROUTER_PREFERRED_MODELS = [
+  'anthropic/claude-sonnet-4.6',
+  'anthropic/claude-haiku-4.5',
+  'openai/gpt-5.1',
+  'openai/gpt-5.1-mini',
+  'google/gemini-3-pro',
+  'deepseek/deepseek-v3.2',
+  'qwen/qwen3.5-235b-a22b',
+  'mistralai/mistral-large-2',
+] as const;
+
 export class ProviderModelFetchError extends Error {
   constructor(message: string) {
     super(message);
@@ -156,6 +177,7 @@ export function getPreferredModelsForProvider(provider: ProviderName): string[] 
     deepseek: DEEPSEEK_PREFERRED_MODELS,
     openai: OPENAI_PREFERRED_MODELS,
     anthropic: ANTHROPIC_PREFERRED_MODELS,
+    bedrock: BEDROCK_PREFERRED_MODELS,
     grok: GROK_PREFERRED_MODELS,
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
@@ -164,6 +186,7 @@ export function getPreferredModelsForProvider(provider: ProviderName): string[] 
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
     atomicChat: ATOMIC_CHAT_PREFERRED_MODELS,
     openaiCompat: OPENAI_COMPAT_PREFERRED_MODELS,
+    openrouter: OPENROUTER_PREFERRED_MODELS,
     litellm: OPENAI_COMPAT_PREFERRED_MODELS,
     lmStudio: LM_STUDIO_PREFERRED_MODELS,
     mimo: MIMO_PREFERRED_MODELS,
@@ -283,6 +306,7 @@ function chooseRecommendedModel(
     deepseek: DEEPSEEK_PREFERRED_MODELS,
     openai: OPENAI_PREFERRED_MODELS,
     anthropic: ANTHROPIC_PREFERRED_MODELS,
+    bedrock: BEDROCK_PREFERRED_MODELS,
     grok: GROK_PREFERRED_MODELS,
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
@@ -291,6 +315,7 @@ function chooseRecommendedModel(
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
     atomicChat: ATOMIC_CHAT_PREFERRED_MODELS,
     openaiCompat: OPENAI_COMPAT_PREFERRED_MODELS,
+    openrouter: OPENROUTER_PREFERRED_MODELS,
     mimo: MIMO_PREFERRED_MODELS,
     mimoTokenPlan: MIMO_TOKEN_PLAN_PREFERRED_MODELS,
     chatgptWeb: CHATGPT_WEB_PREFERRED_MODELS,
@@ -335,6 +360,7 @@ export function buildModelCatalog(
     deepseek: DEEPSEEK_PREFERRED_MODELS,
     openai: OPENAI_PREFERRED_MODELS,
     anthropic: ANTHROPIC_PREFERRED_MODELS,
+    bedrock: BEDROCK_PREFERRED_MODELS,
     grok: GROK_PREFERRED_MODELS,
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
@@ -343,6 +369,7 @@ export function buildModelCatalog(
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
     atomicChat: ATOMIC_CHAT_PREFERRED_MODELS,
     openaiCompat: OPENAI_COMPAT_PREFERRED_MODELS,
+    openrouter: OPENROUTER_PREFERRED_MODELS,
     mimo: MIMO_PREFERRED_MODELS,
     mimoTokenPlan: MIMO_TOKEN_PLAN_PREFERRED_MODELS,
     chatgptWeb: CHATGPT_WEB_PREFERRED_MODELS,
@@ -380,6 +407,8 @@ async function fetchOpenAICompatModels(provider: ProviderName, config: ProviderC
     errorMessage = 'Mercury could not fetch models for this DeepSeek key. Please re-enter it.';
   } else if (provider === 'aimlapi') {
     errorMessage = 'Mercury could not fetch models for this AI/ML API key. Please re-enter it.';
+  } else if (provider === 'openrouter') {
+    errorMessage = 'Mercury could not fetch models from OpenRouter. Please check your key and try again.';
   } else if (provider === 'openaiCompat' || provider === 'atomicChat' || provider === 'lmStudio') {
     errorMessage = 'Mercury could not fetch models from this server. Please check the base URL and try again.';
   } else if (provider === 'litellm') {
@@ -407,7 +436,7 @@ async function fetchOpenAICompatModels(provider: ProviderName, config: ProviderC
       if (provider === 'deepseek') {
         return id.startsWith('deepseek-');
       }
-      if (provider === 'openaiCompat' || provider === 'litellm' || provider === 'atomicChat' || provider === 'lmStudio') {
+      if (provider === 'openaiCompat' || provider === 'openrouter' || provider === 'litellm' || provider === 'atomicChat' || provider === 'lmStudio') {
         return id.length > 0;
       }
       if (provider === 'atlascloud') {
@@ -444,10 +473,65 @@ async function fetchOpenAICompatModels(provider: ProviderName, config: ProviderC
   return buildModelCatalog(provider, ids, config.model);
 }
 
+interface BedrockInferenceProfiles {
+  inferenceProfileSummaries?: Array<{ inferenceProfileId?: string; status?: string }>;
+}
+
+interface BedrockFoundationModels {
+  modelSummaries?: Array<{ modelId?: string; modelLifecycle?: { status?: string } }>;
+}
+
+/**
+ * List the region's system inference profiles and on-demand text models.
+ * Listing and invoking models require separate IAM permissions.
+ */
+async function fetchBedrockModels(config: ProviderConfig): Promise<ProviderModelCatalog> {
+  const region = bedrockRegion(config);
+  const root = `https://bedrock.${region}.amazonaws.com`;
+  const invalid = `Mercury could not list Bedrock models in ${region}. Check your AWS region, credentials, and IAM permissions for bedrock:ListInferenceProfiles and bedrock:ListFoundationModels.`;
+
+  let request: (url: string) => Promise<RequestInit>;
+  const apiKey = config.apiKey.trim();
+  if (apiKey) {
+    request = async () => ({ headers: { Authorization: `Bearer ${apiKey}` }, redirect: 'error' });
+  } else {
+    let creds;
+    try {
+      creds = await bedrockCredentialProvider(config)();
+    } catch {
+      throw new ProviderModelFetchError('Mercury could not load AWS credentials for Bedrock. For IAM Identity Center, run `aws sso login` for the configured profile.');
+    }
+    const { AwsClient } = await import('aws4fetch');
+    const aws = new AwsClient({ ...creds, region, service: 'bedrock' });
+    request = async (url) => {
+      const signed = await aws.sign(url, { method: 'GET' });
+      return { headers: signed.headers, redirect: 'error' };
+    };
+  }
+
+  const profilesUrl = `${root}/inference-profiles?typeEquals=SYSTEM_DEFINED&maxResults=1000`;
+  const modelsUrl = `${root}/foundation-models?byInferenceType=ON_DEMAND&byOutputModality=TEXT`;
+  const [profiles, models] = await Promise.all([
+    fetchJson<BedrockInferenceProfiles>(profilesUrl, await request(profilesUrl), invalid),
+    fetchJson<BedrockFoundationModels>(modelsUrl, await request(modelsUrl), invalid),
+  ]);
+
+  const ids = [
+    ...(profiles.inferenceProfileSummaries ?? [])
+      .filter((p) => !p.status || p.status === 'ACTIVE')
+      .map((p) => p.inferenceProfileId?.trim() ?? ''),
+    ...(models.modelSummaries ?? [])
+      .filter((m) => !m.modelLifecycle?.status || m.modelLifecycle.status === 'ACTIVE')
+      .map((m) => m.modelId?.trim() ?? ''),
+  ];
+  return buildModelCatalog('bedrock', ids, config.model);
+}
+
 async function fetchAnthropicModels(config: ProviderConfig): Promise<ProviderModelCatalog> {
   const data = await fetchJson<AnthropicModelResponse>(
-    'https://api.anthropic.com/v1/models',
+    `${anthropicApiRoot(config.baseUrl)}/models`,
     {
+      redirect: 'error',
       headers: {
         'x-api-key': config.apiKey,
         'anthropic-version': '2023-06-01',
@@ -626,19 +710,24 @@ async function fetchMercuryCloudModels(config: ProviderConfig): Promise<Provider
 export async function fetchProviderModelCatalog(
   provider: ProviderName,
   config: ProviderConfig,
-  opts: { limit?: number } = {},
+  opts: { limit?: number; forceRefresh?: boolean } = {},
 ): Promise<ProviderModelCatalog> {
-  if (opts.limit !== undefined) return modelLimit.run(Math.max(1, opts.limit), () => fetchCatalog(provider, config));
-  return fetchCatalog(provider, config);
+  const lookup = () => fetchCatalog(provider, config, opts.forceRefresh);
+  if (opts.limit !== undefined) return modelLimit.run(Math.max(1, opts.limit), lookup);
+  return lookup();
 }
 
-async function fetchCatalog(provider: ProviderName, config: ProviderConfig): Promise<ProviderModelCatalog> {
+async function fetchCatalog(provider: ProviderName, config: ProviderConfig, forceRefresh?: boolean): Promise<ProviderModelCatalog> {
   if (provider === 'mercuryCloud') {
     return fetchMercuryCloudModels(config);
   }
 
   if (provider === 'anthropic') {
     return fetchAnthropicModels(config);
+  }
+
+  if (provider === 'bedrock') {
+    return fetchBedrockModels(config);
   }
 
   if (provider === 'grok') {
@@ -653,7 +742,7 @@ async function fetchCatalog(provider: ProviderName, config: ProviderConfig): Pro
     return fetchOllamaLocalModels(config);
   }
 
-  if (provider === 'openaiCompat' || provider === 'litellm' || provider === 'atomicChat') {
+  if (provider === 'openaiCompat' || provider === 'openrouter' || provider === 'litellm' || provider === 'atomicChat') {
     return fetchOpenAICompatModels(provider, config);
   }
 
@@ -678,7 +767,7 @@ async function fetchCatalog(provider: ProviderName, config: ProviderConfig): Pro
         'ChatGPT Web is not authenticated. Run `mercury doctor` to set up OAuth.',
       );
     }
-    return fetchChatGPTModels(session.accessToken, session.accountId);
+    return fetchChatGPTModels(session, { forceRefresh });
   }
 
   if (provider === 'githubCopilot') {

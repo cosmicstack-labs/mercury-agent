@@ -14,6 +14,7 @@ import {
 } from '../cloud/endpoints.js';
 
 const MERCURY_HOME = join(homedir(), '.mercury');
+const DEFAULT_CHATGPT_CODEX_MODEL = 'gpt-5.6-sol';
 
 loadDotenv();
 const mercuryEnvPath = join(MERCURY_HOME, '.env');
@@ -49,6 +50,15 @@ export interface ProviderConfig {
    */
   username?: string;
   password?: string;
+  /** Amazon Bedrock: AWS region the requests go to. */
+  region?: string;
+  /**
+   * Amazon Bedrock: named AWS profile (SSO, assumed role, static keys). Empty
+   * uses the standard AWS credential chain, which already honours AWS_PROFILE.
+   */
+  awsProfile?: string;
+  /** OpenRouter only: pin one endpoint of the model (see ProviderRouting). */
+  routing?: ProviderRouting;
 }
 
 export interface TelegramAccessUser {
@@ -83,12 +93,25 @@ export type ProviderName =
   | 'ollamaLocal'
   | 'atomicChat'
   | 'openaiCompat'
+  | 'openrouter'
   | 'mimo'
   | 'mimoTokenPlan'
   | 'lmStudio'
   | 'chatgptWeb'
   | 'githubCopilot'
-  | 'litellm';
+  | 'litellm'
+  | 'bedrock';
+
+/**
+ * OpenRouter-only: which endpoint of the model to use. The gateway fronts many
+ * hosts for the same weights, and `order` + `quantizations` is how a caller
+ * pins one — e.g. `inference-net` in `fp8` rather than whatever answers first.
+ */
+export interface ProviderRouting {
+  order?: string[];
+  quantizations?: string[];
+  allowFallbacks?: boolean;
+}
 
 export interface CloudConfig {
   enabled: boolean;
@@ -129,12 +152,14 @@ export interface MercuryConfig {
     ollamaLocal: ProviderConfig;
     atomicChat: ProviderConfig;
     openaiCompat: ProviderConfig;
+    openrouter: ProviderConfig;
     mimo: ProviderConfig;
     mimoTokenPlan: ProviderConfig;
     lmStudio: ProviderConfig;
     chatgptWeb: ProviderConfig;
     githubCopilot: ProviderConfig;
     litellm: ProviderConfig;
+    bedrock: ProviderConfig;
   };
   channels: {
     telegram: {
@@ -159,6 +184,19 @@ export interface MercuryConfig {
       admins: SignalAccessUser[];
       members: SignalAccessUser[];
       pending: SignalPendingRequest[];
+    };
+    /**
+     * A one-way push channel (ADR-051): alerts are published to an ntfy topic, which the
+     * phone shows as a notification. Not a chat — nothing inbound is read.
+     */
+    ntfy: {
+      enabled: boolean;
+      url: string;
+      topic: string;
+      token?: string;
+      /** ntfy accepts 1-5 or min/low/default/high/urgent. */
+      priority: string;
+      tags: string;
     };
     discord: {
       enabled: boolean;
@@ -347,6 +385,14 @@ function getEnvNum(key: string, fallback: number): number {
   return val ? parseInt(val, 10) : fallback;
 }
 
+/** A comma-separated env var as a list, trimmed, with the blanks dropped. */
+function listFromEnv(key: string): string[] {
+  return (process.env[key] ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
 function getEnvBool(key: string, fallback: boolean): boolean {
   const val = process.env[key]?.toLowerCase();
   if (val === 'true') return true;
@@ -418,7 +464,7 @@ export function getDefaultConfig(): MercuryConfig {
         name: 'anthropic',
         apiKey: getEnv('ANTHROPIC_API_KEY', ''),
         baseUrl: getEnv('ANTHROPIC_BASE_URL', 'https://api.anthropic.com'),
-        model: getEnv('ANTHROPIC_MODEL', 'claude-sonnet-4-20250514'),
+        model: getEnv('ANTHROPIC_MODEL', 'claude-sonnet-5-5'),
         enabled: getEnvBool('ANTHROPIC_ENABLED', true),
       },
       deepseek: {
@@ -486,6 +532,28 @@ export function getDefaultConfig(): MercuryConfig {
         enabled: getEnvBool('OPENAI_COMPAT_ENABLED', false),
         vision: getEnvOptionalBool('OPENAI_COMPAT_VISION'),
       },
+      // A copy of openaiCompat with OpenRouter's endpoint already in it: the
+      // gateway is OpenAI-compatible, so the only thing worth pinning is the
+      // URL, and a named slot keeps `openaiCompat` free for a local rig.
+      openrouter: {
+        name: 'openrouter',
+        apiKey: getEnv('OPENROUTER_API_KEY', ''),
+        baseUrl: getEnv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
+        model: getEnv('OPENROUTER_MODEL', ''),
+        enabled: getEnvBool('OPENROUTER_ENABLED', false),
+        // Left absent, not empty, when unset: the request then carries no
+        // routing block at all and the gateway picks the endpoint itself.
+        ...(() => {
+          const order = listFromEnv('OPENROUTER_PROVIDER');
+          const quantizations = listFromEnv('OPENROUTER_QUANTIZATIONS');
+          const routing = {
+            ...(order.length > 0 ? { order } : {}),
+            ...(quantizations.length > 0 ? { quantizations } : {}),
+            ...(order.length > 0 ? { allowFallbacks: false } : {}),
+          };
+          return Object.keys(routing).length > 0 ? { routing } : {};
+        })(),
+      },
       mimo: {
         name: 'mimo',
         apiKey: getEnv('MIMO_API_KEY', ''),
@@ -512,7 +580,7 @@ export function getDefaultConfig(): MercuryConfig {
         name: 'chatgptWeb',
         apiKey: '', // not used — auth is via OAuth
         baseUrl: 'https://chatgpt.com/backend-api',
-        model: getEnv('CHATGPT_WEB_MODEL', 'gpt-5.4-mini'),
+        model: getEnv('CHATGPT_WEB_MODEL', DEFAULT_CHATGPT_CODEX_MODEL),
         enabled: getEnvBool('CHATGPT_WEB_ENABLED', false),
       },
       githubCopilot: {
@@ -529,6 +597,19 @@ export function getDefaultConfig(): MercuryConfig {
         model: getEnv('LITELLM_MODEL', 'gpt-4o-mini'),
         enabled: getEnvBool('LITELLM_ENABLED', false),
         vision: getEnvOptionalBool('LITELLM_VISION'),
+      },
+      bedrock: {
+        name: 'bedrock',
+        // Optional Bedrock API key. Without one, requests are SigV4-signed with
+        // credentials from the AWS chain (profile, SSO, env, instance role).
+        apiKey: getEnv('AWS_BEARER_TOKEN_BEDROCK', ''),
+        // Optional endpoint override, e.g. a VPC interface endpoint.
+        baseUrl: getEnv('BEDROCK_BASE_URL', ''),
+        region: getEnv('BEDROCK_REGION', getEnv('AWS_REGION', 'us-east-1')),
+        awsProfile: getEnv('BEDROCK_AWS_PROFILE', ''),
+        model: getEnv('BEDROCK_MODEL', 'us.anthropic.claude-sonnet-4-6'),
+        enabled: getEnvBool('BEDROCK_ENABLED', false),
+        vision: getEnvOptionalBool('BEDROCK_VISION'),
       },
     },
     channels: {
@@ -554,6 +635,16 @@ export function getDefaultConfig(): MercuryConfig {
         admins: [],
         members: [],
         pending: [],
+      },
+      ntfy: {
+        enabled: getEnvBool('NTFY_ENABLED', false),
+        // No default server: a topic on a shared public instance is readable by
+        // anyone who guesses its name, so the owner must name the server (ADR-051).
+        url: getEnv('NTFY_URL', ''),
+        topic: getEnv('NTFY_TOPIC', ''),
+        token: getEnv('NTFY_TOKEN', ''),
+        priority: getEnv('NTFY_PRIORITY', 'high'),
+        tags: getEnv('NTFY_TAGS', 'warning'),
       },
       discord: {
         enabled: getEnvBool('DISCORD_ENABLED', false),
@@ -690,30 +781,13 @@ export function loadConfig(): MercuryConfig {
   ));
 }
 
-/**
- * 2026-09: OpenAI's Codex-for-ChatGPT backend now validates the model slug
- * against the account's LIVE entitlements and rejects everything else with
- * HTTP 400 "The 'X' model is not supported when using Codex with a ChatGPT
- * account." The old catalog fetched the ChatGPT web-app list
- * (/backend-api/models), whose hyphenated slugs (e.g. `gpt-5-6-thinking`) are
- * ALL rejected — authenticated users could not chat. Migrate any
- * non-entitled chatgptWeb model to the current recommended Codex slug.
- */
-const CHATGPT_CODEX_MODEL_SLUGS = [
-  'gpt-5.6-sol',
-  'gpt-5.6-terra',
-  'gpt-5.6-luna',
-  'gpt-5.5',
-  'gpt-6-astra',
-  'gpt-reserve',
-] as const;
-
-const DEFAULT_CHATGPT_CODEX_MODEL = 'gpt-5.6-sol';
-
+// Older Mercury releases offered web-app GPT-5 IDs and used gpt-5.4-mini
+// as a setup fallback. Migrate those values without rewriting other IDs:
+// the live Codex catalog can change independently of Mercury releases.
 export function migrateLegacyChatGPTModel(config: MercuryConfig): MercuryConfig {
   const chatgpt = config.providers?.chatgptWeb;
-  if (chatgpt?.enabled && !((CHATGPT_CODEX_MODEL_SLUGS as readonly string[]).includes(chatgpt.model))) {
-    logger.warn({ staleModel: chatgpt.model, replacement: DEFAULT_CHATGPT_CODEX_MODEL }, 'chatgptWeb model not entitled on the Codex backend — migrating');
+  if (chatgpt?.enabled && (chatgpt.model === 'gpt-5.4-mini' || /^gpt-5-\d+(?:-|$)/.test(chatgpt.model))) {
+    logger.warn({ staleModel: chatgpt.model, replacement: DEFAULT_CHATGPT_CODEX_MODEL }, 'Migrating legacy ChatGPT model ID');
     chatgpt.model = DEFAULT_CHATGPT_CODEX_MODEL;
   }
   return config;
@@ -884,8 +958,17 @@ export function isProviderConfigured(provider: ProviderConfig): boolean {
   if (provider.name === 'openaiCompat' || provider.name === 'litellm') {
     return provider.baseUrl.length > 0 && provider.model.length > 0;
   }
+  // A hosted gateway without a key answers 401 on every turn: unlike the local
+  // proxies above, the key is part of being configured here.
+  if (provider.name === 'openrouter') {
+    return provider.apiKey.length > 0 && provider.baseUrl.length > 0 && provider.model.length > 0;
+  }
   if (provider.name === 'lmStudio') {
     return provider.baseUrl.length > 0 && provider.model.length > 0;
+  }
+  if (provider.name === 'bedrock') {
+    // AWS credentials come from the credential chain, so no key is required.
+    return provider.model.length > 0;
   }
   if (provider.name === 'chatgptWeb') {
     // ChatGPT Web uses browser session auth, not API keys.

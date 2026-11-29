@@ -18,6 +18,9 @@ export type Principal =
   | { kind: 'device'; deviceId: string; deviceName: string; viaCookie?: boolean };
 
 const origins = new WeakMap<Request, RequestOrigin>();
+/** The one public plugin path: a renderer's HTML (see the guard below). */
+const RENDERER_ASSET = /^\/api\/ui\/renderers\/[a-z][a-z0-9-]{1,30}[a-z0-9]\/[a-z][a-z0-9_-]{1,31}$/;
+
 /** The cookie a browser signed in with a device token carries (POST /api/auth/login). */
 export const DEVICE_COOKIE = 'mercury_device';
 
@@ -204,6 +207,13 @@ export async function authGuard(c: Context, next: Next) {
   if (PUBLIC_PATHS.has(path)) {
     // The sign-in form posts from its own page; anything else posting a password is forged.
     if (!SAFE_METHODS.has(c.req.method) && path === '/api/auth/login' && crossSite(c)) return c.text('Forbidden', 403);
+    return next();
+  }
+  // A plugin renderer is drawn in `<iframe sandbox="allow-scripts">`: an opaque origin, so the
+  // browser sends no cookie and the session check could never pass. The asset is shipped code whose
+  // CSP allows nothing; the listing above it stays authenticated.
+  // Only that one read: GET /api/ui/renderers/<plugin>/<language>, nothing else under it.
+  if (c.req.method === 'GET' && RENDERER_ASSET.test(path)) {
     return next();
   }
   if (api) {

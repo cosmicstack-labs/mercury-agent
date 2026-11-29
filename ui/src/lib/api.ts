@@ -164,7 +164,7 @@ export const chat = {
   permission: (id: string, action: string, targetId?: string) =>
     post<{ resolved: boolean }>(`/api/chat/permission/${id}`, { action, targetId }),
   models: {
-    list: () => get<ModelsResponse>("/api/chat/models"),
+    list: (refresh = false) => get<ModelsResponse>(refresh ? "/api/chat/models?refresh=1" : "/api/chat/models"),
     switch: (provider: string, model?: string) =>
       post<{ ok: boolean; message: string }>("/api/chat/models/switch", {
         provider,
@@ -593,9 +593,17 @@ export interface AppConfig {
   tokenBudget: number;
 }
 
+export interface ProviderRouting {
+  order?: string[];
+  quantizations?: string[];
+  allowFallbacks?: boolean;
+}
+
 export interface ProviderInfo {
   name: string;
   recommended?: boolean;
+  /** OpenRouter only: the endpoint pin, absent when nothing is pinned. */
+  routing?: ProviderRouting;
   maskedKey: string;
   baseUrl: string;
   model: string;
@@ -603,6 +611,7 @@ export interface ProviderInfo {
 }
 
 export interface ProviderUpdate {
+  routing?: ProviderRouting;
   apiKey?: string;
   baseUrl?: string;
   model?: string;
@@ -665,6 +674,7 @@ export interface ModelDescription {
 export interface ModelsResponse {
   current: { name: string; model: string } & ModelDescription;
   providers: ({ name: string; model: string; available: boolean; isCurrent?: boolean } & ModelDescription)[];
+  notices?: string[];
 }
 
 export interface CodeStatus {
