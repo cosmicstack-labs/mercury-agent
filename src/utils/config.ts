@@ -639,7 +639,7 @@ export function getDefaultConfig(): MercuryConfig {
       ntfy: {
         enabled: getEnvBool('NTFY_ENABLED', false),
         // No default server: a topic on a shared public instance is readable by
-        // anyone who guesses its name, so the owner must name the server (ADR-045).
+        // anyone who guesses its name, so the owner must name the server (ADR-051).
         url: getEnv('NTFY_URL', ''),
         topic: getEnv('NTFY_TOPIC', ''),
         token: getEnv('NTFY_TOKEN', ''),

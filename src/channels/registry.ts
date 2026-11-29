@@ -162,7 +162,7 @@ export class ChannelRegistry {
 
   getNotificationChannel(): Channel | undefined {
     // ntfy exists only to receive alerts, so it wins over the chat channels: the owner
-    // turned it on precisely to keep alerts out of a conversation (ADR-045). Everything
+    // turned it on precisely to keep alerts out of a conversation (ADR-051). Everything
     // below is a chat surface doing double duty.
     const ntfy = this.channels.get('ntfy');
     if (ntfy?.isReady()) return ntfy;
