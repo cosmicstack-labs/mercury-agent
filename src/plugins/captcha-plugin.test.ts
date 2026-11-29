@@ -11,9 +11,9 @@ function deps(over: Record<string, unknown> = {}) {
   const d = {
     settings: { service: '2captcha', useOwnModels: true, askMe: true, askTimeoutMinutes: 3, dailyLimit: 50 },
     secret: (n: string) => (n === 'TWOCAPTCHA_API_KEY' ? 'k' : undefined),
-    fetch: vi.fn<(...a: any[]) => any>(),
+    fetch: vi.fn<(...a: unknown[]) => unknown>(),
     lookAt: vi.fn(async () => null),
-    ask: vi.fn<(...a: any[]) => any>(async () => ({ status: 'expired' })),
+    ask: vi.fn<(...a: unknown[]) => unknown>(async () => ({ status: 'expired' })),
     readFile: vi.fn(async () => PNG),
     readUsage: async () => usage,
     writeUsage: async (u: typeof usage) => { usage = u; },
@@ -98,7 +98,7 @@ describe('solve: cheapest first', () => {
       .mockResolvedValueOnce({ text: 'XK2P9', provider: 'anthropic', model: 'claude' }) });
     const r = await solve({ type: 'image', image_path: '/tmp/c.png' }, d);
     expect(r).toMatchObject({ solved: true, kind: 'text', value: 'xK2p9', method: 'own-model', by: 'ollamaLocal · qwen2.5-vl + anthropic · claude', cost: 0 });
-    expect((d.lookAt.mock.calls as any)[1][0].exclude).toEqual(['ollamaLocal']);
+    expect((d.lookAt.mock.calls as unknown as Array<[{ exclude: string[] }]>)[1][0].exclude).toEqual(['ollamaLocal']);
     expect(d.fetch).not.toHaveBeenCalled();
   });
 
@@ -118,7 +118,7 @@ describe('solve: cheapest first', () => {
       .mockResolvedValueOnce({ text: 'k7xm4p', provider: 'openrouter', model: 'gemini' }) });
     const r = await solve({ type: 'image', image_path: '/tmp/c.png' }, d);
     expect(r).toMatchObject({ solved: true, value: 'K7XM4P', by: 'anthropic · haiku + openrouter · gemini' });
-    expect(d.lookAt.mock.calls.map((c: any[]) => c[0].exclude)).toEqual([[], ['chatgptWeb'], ['chatgptWeb', 'anthropic']]);
+    expect((d.lookAt.mock.calls as unknown as Array<[{ exclude: string[] }]>).map((c) => c[0].exclude)).toEqual([[], ['chatgptWeb'], ['chatgptWeb', 'anthropic']]);
   });
 
   it('one model alone is used only when nothing else is available, and says so', async () => {
@@ -134,7 +134,7 @@ describe('solve: cheapest first', () => {
     {
       const r = await solve({ type: 'image', image_path: '/tmp/c.png' }, d);
       expect(r).toMatchObject({ solved: true, value: 'w8m3', method: 'service', by: '2Captcha', cost: 0.001 });
-      const created = JSON.parse(d.fetch.mock.calls[0][1].body);
+      const created = JSON.parse((d.fetch.mock.calls[0][1] as { body: string }).body);
       expect(created).toMatchObject({ clientKey: 'k', task: { type: 'ImageToTextTask', body: PNG.toString('base64') } });
       expect(d.usage.paid).toBe(1);
     }

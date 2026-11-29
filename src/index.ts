@@ -5,7 +5,7 @@ import { SpeechService, setSpeechService } from './media/speech.js';
 import { MediaService } from './media/service.js';
 import { setMediaService } from './media/runtime.js';
 import { outputRoot } from './artifacts/output-dir.js';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve as pathResolve } from 'node:path';
 import { Command } from 'commander';

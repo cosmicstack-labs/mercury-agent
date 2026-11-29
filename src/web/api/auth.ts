@@ -1,23 +1,20 @@
 import { Hono, type Context } from 'hono';
 import { isBunVirtualPath } from '../../utils/bun-path.js';
-import { setCookie, getCookie, deleteCookie } from 'hono/cookie';
+import { setCookie, getCookie } from 'hono/cookie';
 import { existsSync, readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import process from 'node:process';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createSession, destroySession, getSessionCookieName, getSessionMaxAge, sessionKey } from '../auth.js';
 import { checkDeviceToken, createDevice, getDevice, listDevices, looksLikeDeviceToken, normalizeDeviceName, revokeDevice } from '../devices.js';
 import { DEVICE_COOKIE, authenticateRequest, bearerToken, originOf, principalLabel } from '../middleware.js';
 import { browserLinks } from '../../security/browser-links.js';
 import { apiContract } from '../api-contract.js';
 import { createLoginLimiter } from '../login-limiter.js';
-import { requireOwner, whereToApprove } from '../owner-gate.js';
-import { ownerApprovals } from '../../security/owner-approvals.js';
+import { requireOwner } from '../owner-gate.js';
 import { audit } from '../../security/audit.js';
 import { closeStreams } from '../../security/live-streams.js';
 import { pairCodes } from '../../security/pair-codes.js';
-import { readRemoteSettings } from '../../security/remote-settings.js';
 
 /**
  * Mercury has no password (ADR-050). Devices connect with a pairing code

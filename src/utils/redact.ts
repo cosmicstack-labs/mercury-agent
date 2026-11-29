@@ -63,7 +63,7 @@ const BASIC_CREDENTIAL = /(?<=\bBasic\s{1,8})[A-Za-z0-9+/]{8,}={0,2}/gi;
 function maskBasicCredential(candidate: string): string {
   // `echo user:pass | base64` leaves a newline at the end of the credential.
   const decoded = Buffer.from(candidate, 'base64').toString('latin1').replace(/[\r\n]+$/, '');
-  return decoded.includes(':') && !/[\x00-\x1f\x7f]/.test(decoded) ? '****' : candidate;
+  return decoded.includes(':') && ![...decoded].some((ch) => ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f) ? '****' : candidate;
 }
 
 /** Keep enough of the key to identify it, mask the rest. */
