@@ -100,3 +100,21 @@ describe('renderer routes', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('the public renderer path stays narrow', () => {
+  it('lets only a GET of <plugin>/<language> past the guard', async () => {
+    const app = new Hono();
+    app.use('*', authGuard);
+    app.all('*', (c) => c.text('reached'));
+    const local = { incoming: { socket: { remoteAddress: '127.0.0.1' } } };
+    expect((await app.request('http://127.0.0.1:6174/api/ui/renderers/demo-plugin/openui', {}, local)).status).toBe(200);
+    for (const [method, path] of [
+      ['POST', '/api/ui/renderers/demo-plugin/openui'],
+      ['GET', '/api/ui/renderers/demo-plugin/openui/extra'],
+      ['GET', '/api/ui/renderers/demo-plugin'],
+      ['GET', '/api/ui/renderers/../plugins/openui'],
+    ] as const) {
+      expect((await app.request(`http://127.0.0.1:6174${path}`, { method }, local)).status, `${method} ${path}`).toBe(401);
+    }
+  });
+});
