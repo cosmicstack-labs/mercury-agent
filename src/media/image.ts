@@ -14,8 +14,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import { fetch as undiciFetch, getGlobalDispatcher } from 'undici';
 import type { MediaEndpoint } from '../providers/base.js';
-import type { MediaModel } from './catalog.js';
+import { H3_IMAGE_MODEL, type MediaModel } from './catalog.js';
 import { mimeOf } from '../artifacts/classify.js';
 
 export type Aspect = 'square' | 'landscape' | 'portrait';
@@ -45,6 +46,7 @@ export interface ImageResult {
 }
 
 const TIMEOUT_MS = 180_000;
+const H3_TIMEOUT_MS = 600_000;
 
 export class ImageGenerationError extends Error {
   constructor(message: string, readonly status?: number) {
@@ -61,9 +63,9 @@ function sizeFor(model: string, aspect: Aspect): string {
 
 const RATIO: Record<Aspect, string> = { square: '1:1', landscape: '16:9', portrait: '9:16' };
 
-function withTimeout(signal: AbortSignal | undefined): { signal: AbortSignal; done: () => void } {
+function withTimeout(signal: AbortSignal | undefined, timeoutMs = TIMEOUT_MS): { signal: AbortSignal; done: () => void } {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(new Error('Image generation timed out')), TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(new Error('Image generation timed out')), timeoutMs);
   const onAbort = () => ctrl.abort(signal?.reason);
   signal?.addEventListener('abort', onAbort, { once: true });
   return { signal: ctrl.signal, done: () => { clearTimeout(timer); signal?.removeEventListener('abort', onAbort); } };
@@ -105,7 +107,9 @@ async function openAIImages(m: MediaModel, ep: MediaEndpoint, req: ImageRequest,
   const aspect = req.aspect ?? 'square';
   const n = Math.min(Math.max(req.count ?? 1, 1), 4);
   const quality = req.quality && req.quality !== 'auto' && /gpt-image|chatgpt-image/i.test(m.model) ? req.quality : undefined;
-  const t = withTimeout(req.signal);
+  const h3 = H3_IMAGE_MODEL.test(m.model);
+  if (h3 && req.references?.length) throw new ImageGenerationError('H3 image generation takes a text prompt only');
+  const t = withTimeout(req.signal, h3 ? H3_TIMEOUT_MS : TIMEOUT_MS);
   try {
     let res: Response;
     if (req.references?.length) {
@@ -121,7 +125,10 @@ async function openAIImages(m: MediaModel, ep: MediaEndpoint, req: ImageRequest,
       }
       res = await fetchImpl(`${ep.baseUrl}/images/edits`, { method: 'POST', headers: ep.headers, body: form, signal: t.signal });
     } else {
-      res = await fetchImpl(`${ep.baseUrl}/images/generations`, {
+      // Keep the H3 dispatcher's Fetch implementation on the same protocol
+      // version. Node's built-in Fetch can use a newer version of Undici.
+      const post = h3 && fetchImpl === globalThis.fetch ? undiciFetch as unknown as typeof fetch : fetchImpl;
+      res = await post(`${ep.baseUrl}/images/generations`, {
         method: 'POST',
         headers: { ...ep.headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -131,15 +138,27 @@ async function openAIImages(m: MediaModel, ep: MediaEndpoint, req: ImageRequest,
           size: sizeFor(m.model, aspect),
           ...(quality ? { quality } : {}),
           // dall-e answers with a URL unless asked; gpt-image always sends base64 and rejects the field.
-          ...(/dall-e/i.test(m.model) ? { response_format: 'b64_json' } : {}),
+          ...(h3 || /dall-e/i.test(m.model) ? { response_format: 'b64_json' } : {}),
         }),
+        // The server can wait ten minutes before sending headers. Keep the
+        // configured transport and override its shorter socket timeouts.
+        ...(h3 ? {
+          redirect: 'error' as const,
+          dispatcher: getGlobalDispatcher().compose((dispatch) => (opts, handler) =>
+            dispatch({ ...opts, headersTimeout: H3_TIMEOUT_MS, bodyTimeout: H3_TIMEOUT_MS }, handler)),
+        } : {}),
         signal: t.signal,
       });
     }
     if (!res.ok) throw await errorOf(res);
-    const body = await res.json() as { data?: Array<{ b64_json?: string; url?: string; revised_prompt?: string }> };
+    const body = await res.json() as { data?: Array<{ b64_json?: string; url?: string; revised_prompt?: string; error?: { code?: string; message?: string } }> };
     const images: GeneratedImage[] = [];
-    for (const d of body.data ?? []) {
+    const failures: string[] = [];
+    for (const [index, d] of (body.data ?? []).entries()) {
+      if (h3 && d.error) {
+        failures.push(`Image ${index + 1}: ${d.error.message || d.error.code || 'generation failed'}`);
+        continue;
+      }
       if (d.b64_json) {
         const bytes = Buffer.from(d.b64_json, 'base64');
         images.push({ bytes, mime: sniffMime(bytes) });
@@ -147,9 +166,10 @@ async function openAIImages(m: MediaModel, ep: MediaEndpoint, req: ImageRequest,
         images.push(await download(d.url, fetchImpl, t.signal));
       }
     }
-    if (!images.length) throw new ImageGenerationError('The model returned no image');
+    const note = failures.join('\n');
+    if (!images.length) throw new ImageGenerationError(note || 'The model returned no image');
     const revised = body.data?.find((d) => d.revised_prompt)?.revised_prompt;
-    return { images, ...(revised ? { revisedPrompt: revised } : {}) };
+    return { images, ...(revised ? { revisedPrompt: revised } : {}), ...(note ? { note } : {}) };
   } finally {
     t.done();
   }
