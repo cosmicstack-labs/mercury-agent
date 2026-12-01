@@ -5,6 +5,51 @@ import { formatResults, searchQueryFromUrl, webSearch } from './web-search.js';
 
 const MAX_CONTENT_LENGTH = 15000;
 
+// Decoded bytes we are willing to hold for one page. A small gzip body can expand thousands of
+// times its size, so this cap has to apply to what arrives, not to what is finally shown: reading
+// the whole body first lets a decompression bomb exhaust memory before any truncation (#227).
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+
+// Brotli is deliberately not requested: CVE-2026-111497 is a flaw in the Brotli decoder, and
+// nothing here needs the extra ratio (#227). gzip and deflate are still auto-decoded by fetch.
+export const FETCH_HEADERS = {
+  'User-Agent': 'Mercury-Agent/0.1.0',
+  Accept: 'text/html,application/json,text/plain',
+  'Accept-Encoding': 'gzip, deflate',
+};
+
+/** Read at most *limit* decoded bytes, then stop pulling and release the stream. */
+export async function readCappedBody(resp: Response, limit: number): Promise<string> {
+  if (!resp.body) return '';
+  const reader = resp.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (total < limit) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      const room = limit - total;
+      const slice = value.byteLength > room ? value.subarray(0, room) : value;
+      chunks.push(slice);
+      total += slice.byteLength;
+    }
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      /* the body was already released */
+    }
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}
+
 function resolveUrl(src: string, baseUrl: string): string {
   try {
     return new URL(src, baseUrl).href;
@@ -114,7 +159,7 @@ export function createFetchUrlTool(opts: { isResearchMode: () => boolean } = { i
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 30000);
 
-        const resp = await guardedFetch(url, controller.signal);
+        const resp = await guardedFetch(url, controller.signal, FETCH_HEADERS);
 
         clearTimeout(timeout);
 
@@ -123,7 +168,7 @@ export function createFetchUrlTool(opts: { isResearchMode: () => boolean } = { i
         }
 
         const contentType = resp.headers.get('content-type') || '';
-        const body = await resp.text();
+        const body = await readCappedBody(resp, MAX_BODY_BYTES);
 
         if (contentType.includes('application/json')) {
           try {
