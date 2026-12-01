@@ -92,6 +92,19 @@ const CLOUDGPU_PREFERRED_MODELS = [
   'qwen3.5-397b',
 ] as const;
 
+// Verified present on GET https://inference.trymorse.ai/v1/models on 2026-12-01.
+// Morse is a private OpenAI-compatible API; uncensored variants come first.
+const MORSE_PREFERRED_MODELS = [
+  'z-ai/glm-5.3-flash-uncensored',
+  'z-ai/glm-5.3-uncensored',
+  'deepseek-ai/deepseek-v4.1-flash-uncensored',
+  'google/gemma-4-26b-a4b-uncensored',
+  'moonshotai/kimi-k3.1-pro-uncensored',
+  'z-ai/glm-5.3-flash',
+  'deepseek/deepseek-v4.1-flash',
+  'moonshotai/kimi-k3.1-pro',
+] as const;
+
 const OLLAMA_CLOUD_PREFERRED_MODELS = [
   'gpt-oss:120b',
   'gpt-oss:120b-cloud',
@@ -182,6 +195,7 @@ export function getPreferredModelsForProvider(provider: ProviderName): string[] 
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
     cloudgpu: CLOUDGPU_PREFERRED_MODELS,
+    morse: MORSE_PREFERRED_MODELS,
     ollamaCloud: OLLAMA_CLOUD_PREFERRED_MODELS,
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
     atomicChat: ATOMIC_CHAT_PREFERRED_MODELS,
@@ -311,6 +325,7 @@ function chooseRecommendedModel(
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
     cloudgpu: CLOUDGPU_PREFERRED_MODELS,
+    morse: MORSE_PREFERRED_MODELS,
     ollamaCloud: OLLAMA_CLOUD_PREFERRED_MODELS,
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
     atomicChat: ATOMIC_CHAT_PREFERRED_MODELS,
@@ -365,6 +380,7 @@ export function buildModelCatalog(
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
     cloudgpu: CLOUDGPU_PREFERRED_MODELS,
+    morse: MORSE_PREFERRED_MODELS,
     ollamaCloud: OLLAMA_CLOUD_PREFERRED_MODELS,
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
     atomicChat: ATOMIC_CHAT_PREFERRED_MODELS,
@@ -403,6 +419,8 @@ async function fetchOpenAICompatModels(provider: ProviderName, config: ProviderC
     errorMessage = 'Mercury could not fetch models for this Runcrate key. Please re-enter it.';
   } else if (provider === 'cloudgpu') {
     errorMessage = 'Mercury could not fetch models for this CloudGPU key. Please re-enter it.';
+  } else if (provider === 'morse') {
+    errorMessage = 'Mercury could not fetch models for this Morse key. Please re-enter it.';
   } else if (provider === 'deepseek') {
     errorMessage = 'Mercury could not fetch models for this DeepSeek key. Please re-enter it.';
   } else if (provider === 'aimlapi') {
@@ -465,6 +483,10 @@ async function fetchOpenAICompatModels(provider: ProviderName, config: ProviderC
           && !lower.includes('whisper')
           && !lower.endsWith('-asr')
           && !lower.includes('transcri');
+      }
+      if (provider === 'morse') {
+        // Morse lists chat models only; each row carries type "chat".
+        return id.length > 0 && (surface == null || surface === 'chat');
       }
       return isOpenAIChatModel(id);
     })

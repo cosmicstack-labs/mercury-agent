@@ -219,6 +219,7 @@ const PROVIDER_OPTIONS: Array<{ key: ProviderName; label: string }> = [
   { key: 'atlascloud', label: 'Atlas Cloud' },
   { key: 'runcrate', label: 'Runcrate' },
   { key: 'cloudgpu', label: 'CloudGPU' },
+  { key: 'morse', label: 'Morse' },
   { key: 'ollamaCloud', label: 'Ollama Cloud' },
   { key: 'ollamaLocal', label: 'Ollama Local' },
   { key: 'atomicChat', label: 'Atomic Chat' },
@@ -1533,6 +1534,23 @@ async function configure(existingConfig?: MercuryConfig): Promise<void> {
           config.providers.cloudgpu.apiKey = result.apiKey;
           config.providers.cloudgpu.model = result.model;
           config.providers.cloudgpu.enabled = true;
+        }
+        continue;
+      }
+
+      if (provider === 'morse') {
+        const mask = isReconfig && config.providers.morse.apiKey ? ` [${maskKey(config.providers.morse.apiKey)}]` : '';
+        const result = await promptApiKeyWithModelSelection(
+          config,
+          'morse',
+          'Morse',
+          chalk.white(`  Morse API key${mask}${isReconfig ? '' : ' (Enter to skip)'}: `),
+          isReconfig,
+        );
+        if (!result.skipped && result.apiKey && result.model) {
+          config.providers.morse.apiKey = result.apiKey;
+          config.providers.morse.model = result.model;
+          config.providers.morse.enabled = true;
         }
         continue;
       }
