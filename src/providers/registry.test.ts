@@ -126,4 +126,21 @@ describe('ProviderRegistry.create registration', () => {
     expect(registry.hasProviders()).toBe(true);
     expect(registry.get('lmStudio')?.name).toBe('lmStudio');
   });
+
+  it('registers Rapid-MLX as the only enabled provider and makes it usable without a key', async () => {
+    const config = getDefaultConfig();
+    for (const provider of Object.values(config.providers)) {
+      if (typeof provider !== 'string') provider.enabled = false;
+    }
+    config.providers.default = 'rapidMlx';
+    config.providers.rapidMlx.baseUrl = 'http://127.0.0.1:8000/v1';
+    config.providers.rapidMlx.model = 'qwen3.5-4b-4bit';
+    config.providers.rapidMlx.enabled = true;
+
+    const registry = await ProviderRegistry.create(config);
+
+    expect(registry.listAvailable()).toEqual(['rapidMlx']);
+    expect(registry.isUsable('rapidMlx')).toBe(true);
+    expect(registry.getDefault().getModel()).toBe('qwen3.5-4b-4bit');
+  });
 });

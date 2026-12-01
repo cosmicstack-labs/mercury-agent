@@ -256,6 +256,7 @@ Mercury tries your default provider first and falls back to the others if it fai
 | Ollama Cloud | `gpt-oss:120b` | `OLLAMA_CLOUD_API_KEY` |
 | Ollama Local | your local model | none |
 | LM Studio | your local model | none |
+| Rapid-MLX | your local model | none |
 | OpenAI-compatible | any | `OPENAI_COMPAT_API_KEY` and `OPENAI_COMPAT_BASE_URL` |
 | OpenRouter | any namespaced id, e.g. `anthropic/claude-sonnet-4.6` | `OPENROUTER_API_KEY` (base URL defaults to `https://openrouter.ai/api/v1`) |
 
@@ -265,7 +266,7 @@ For **OpenAI (ChatGPT Plus/Pro)**, Mercury discovers models from the signed-in a
 
 Amazon Bedrock uses the standard AWS credential chain, including named IAM Identity Center (SSO) profiles. Set `BEDROCK_ENABLED=true`, `BEDROCK_REGION`, and `BEDROCK_MODEL` for your AWS account. Optionally set `BEDROCK_AWS_PROFILE` to choose a profile. Bedrock accepts foundation model IDs and inference profile IDs such as `us.anthropic.claude-sonnet-4-6`. The Settings model check uses the regional Bedrock control plane and requires `bedrock:ListInferenceProfiles` and `bedrock:ListFoundationModels`. Running a model requires separate invocation permissions. `BEDROCK_BASE_URL` overrides the inference endpoint.
 
-A server behind a reverse proxy with a username and password (for example Ollama behind nginx) works with Ollama Local, OpenAI-compatible, LM Studio, LiteLLM and Atomic Chat. Set `username` and `password` on the provider in `mercury.yaml`; Mercury then sends `Authorization: Basic ...` instead of the API key. Use `https://` for any server that is not on your own machine. Behind Cloudflare, set SSL/TLS mode to Full (strict): in Flexible mode the hop from Cloudflare to your server is plain http.
+A server behind a reverse proxy with a username and password (for example Ollama behind nginx) works with Ollama Local, OpenAI-compatible, LM Studio, LiteLLM, Atomic Chat, and Rapid-MLX. Set `username` and `password` on the provider in `mercury.yaml`; Mercury then sends `Authorization: Basic ...` instead of the API key. Use `https://` for any server that is not on your own machine. Behind Cloudflare, set SSL/TLS mode to Full (strict): in Flexible mode the hop from Cloudflare to your server is plain http.
 
 ```yaml
 providers:

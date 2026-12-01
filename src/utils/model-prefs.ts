@@ -373,6 +373,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   ollamaCloud: 'Ollama Cloud',
   lmStudio: 'LM Studio',
   atomicChat: 'Atomic Chat',
+  rapidMlx: 'Rapid-MLX',
   openaiCompat: 'OpenAI-compatible',
   openrouter: 'OpenRouter',
   litellm: 'LiteLLM',

@@ -7,11 +7,13 @@ Run `mercury` for the first time. The onboarding wizard asks for:
 
 - **Your name** — used by the agent to address you
 - **Agent name** — defaults to "Mercury", customize it
-- **LLM providers** — choose one or more: DeepSeek, OpenAI, Anthropic, Grok, Ollama Cloud, Ollama Local, Atomic Chat, or OpenAI Compatible
+- **LLM providers** — choose one or more: DeepSeek, OpenAI, Anthropic, Grok, Ollama Cloud, Ollama Local, Atomic Chat, Rapid-MLX, or OpenAI Compatible
 - **Model selection** — after each valid key, Mercury fetches recommended chat models and lets you choose a default
 - **Telegram bot token** — optional, for remote access in private 1:1 chats
 
 Provider keys are validated by format and then by fetching available models. If model discovery fails, Mercury asks you to re-enter the key instead of accepting random text.
+
+On an Apple Silicon Mac, start [Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) with `rapid-mlx serve <model> --port 8000`. Select **Rapid-MLX** in the wizard, accept `http://127.0.0.1:8000/v1` as the base URL, and choose the served model. No API key is required.
 
 If you enable Telegram during first-time setup, Mercury starts a temporary pairing flow: send `/start` to your bot in Telegram, copy the pairing code you receive there, then paste that code into the CLI to finish setup.
 

@@ -205,8 +205,8 @@ export class OpenAICompatProvider extends BaseProvider {
   }
 
   isAvailable(): boolean {
-    // LiteLLM proxies and local Ollama can run without an API key
-    if (this.config.name === 'litellm' || this.config.name === 'ollamaLocal') {
+    // LiteLLM proxies, local Ollama, and Rapid-MLX can run without an API key
+    if (this.config.name === 'litellm' || this.config.name === 'ollamaLocal' || this.config.name === 'rapidMlx') {
       return this.config.baseUrl.length > 0;
     }
     return this.config.apiKey.length > 0 || !!this.config.username;

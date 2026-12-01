@@ -222,6 +222,7 @@ const PROVIDER_OPTIONS: Array<{ key: ProviderName; label: string }> = [
   { key: 'ollamaCloud', label: 'Ollama Cloud' },
   { key: 'ollamaLocal', label: 'Ollama Local' },
   { key: 'atomicChat', label: 'Atomic Chat' },
+  { key: 'rapidMlx', label: 'Rapid-MLX' },
   { key: 'openaiCompat', label: 'OpenAI Compilations' },
   { key: 'openrouter', label: 'OpenRouter' },
   { key: 'mimo', label: 'MiMo (Xiaomi)' },
@@ -567,13 +568,19 @@ async function promptLmStudioModelSelection(config: MercuryConfig, isReconfig: b
   }
 }
 
-async function promptAtomicChatModelSelection(config: MercuryConfig, isReconfig: boolean): Promise<{ baseUrl?: string; model?: string; skipped: boolean }> {
-  const existingConfig = config.providers.atomicChat;
-  const defaultBaseUrl = existingConfig.baseUrl || 'http://127.0.0.1:1337/v1';
+async function promptLocalOpenAIModelSelection(
+  config: MercuryConfig,
+  provider: 'atomicChat' | 'rapidMlx',
+  isReconfig: boolean,
+): Promise<{ baseUrl?: string; model?: string; skipped: boolean }> {
+  const label = getProviderLabel(provider);
+  const existingConfig = config.providers[provider];
+  const defaultBaseUrl = existingConfig.baseUrl
+    || (provider === 'atomicChat' ? 'http://127.0.0.1:1337/v1' : 'http://127.0.0.1:8000/v1');
 
   const baseUrlPrompt = isReconfig && existingConfig.baseUrl
-    ? chalk.white(`  Atomic Chat base URL [${existingConfig.baseUrl}]: `)
-    : chalk.white(`  Atomic Chat base URL [${defaultBaseUrl}]: `);
+    ? chalk.white(`  ${label} base URL [${existingConfig.baseUrl}]: `)
+    : chalk.white(`  ${label} base URL [${defaultBaseUrl}]: `);
   const baseUrlInput = await ask(baseUrlPrompt);
   if (baseUrlInput.toLowerCase() === 'none') {
     if (isReconfig && existingConfig.baseUrl) {
@@ -591,11 +598,11 @@ async function promptAtomicChatModelSelection(config: MercuryConfig, isReconfig:
     return { skipped: true };
   }
 
-  console.log(chalk.dim('  Fetching Atomic Chat models...'));
+  console.log(chalk.dim(`  Fetching ${label} models...`));
   try {
-    const catalog = await fetchProviderModelCatalog('atomicChat', withBaseUrl(existingConfig, baseUrl));
+    const catalog = await fetchProviderModelCatalog(provider, withBaseUrl(existingConfig, baseUrl));
     const model = await chooseProviderModel(
-      'Atomic Chat',
+      label,
       catalog.recommendedModel,
       catalog.models,
     );
@@ -603,12 +610,12 @@ async function promptAtomicChatModelSelection(config: MercuryConfig, isReconfig:
   } catch (error) {
     const message = error instanceof ProviderModelFetchError
       ? error.message
-      : 'Mercury could not fetch Atomic Chat models.';
+      : `Mercury could not fetch ${label} models.`;
     console.log(chalk.yellow(`  ${message}`));
-    console.log(chalk.dim('  Make sure Atomic Chat is running and a model is loaded, or enter the model id manually.'));
-    console.log(chalk.dim('  You can run `mercury doctor` later after starting Atomic Chat.'));
+    console.log(chalk.dim(`  Make sure ${label} is running and a model is loaded, or enter the model id manually.`));
+    console.log(chalk.dim(`  You can run \`mercury doctor\` later after starting ${label}.`));
 
-    const manualModel = await ask(chalk.white('  Atomic Chat model id (Enter to skip Atomic Chat for now): '));
+    const manualModel = await ask(chalk.white(`  ${label} model id (Enter to skip ${label} for now): `));
     if (!manualModel) {
       return { skipped: true };
     }
@@ -1574,12 +1581,12 @@ async function configure(existingConfig?: MercuryConfig): Promise<void> {
         continue;
       }
 
-      if (provider === 'atomicChat') {
-        const result = await promptAtomicChatModelSelection(config, isReconfig);
+      if (provider === 'atomicChat' || provider === 'rapidMlx') {
+        const result = await promptLocalOpenAIModelSelection(config, provider, isReconfig);
         if (!result.skipped && result.baseUrl && result.model) {
-          config.providers.atomicChat.baseUrl = result.baseUrl;
-          config.providers.atomicChat.model = result.model;
-          config.providers.atomicChat.enabled = true;
+          config.providers[provider].baseUrl = result.baseUrl;
+          config.providers[provider].model = result.model;
+          config.providers[provider].enabled = true;
         }
         continue;
       }

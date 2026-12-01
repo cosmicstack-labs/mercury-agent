@@ -16,7 +16,7 @@ export async function createProvider(pc: ProviderConfig, tokenStore?: import('..
   } else if (pc.name === 'bedrock') {
     const { BedrockProvider } = await import('./bedrock.js');
     return new BedrockProvider(pc);
-  } else if (pc.name === 'ollamaLocal' || pc.name === 'atomicChat') {
+  } else if (pc.name === 'ollamaLocal' || pc.name === 'atomicChat' || pc.name === 'rapidMlx') {
     // Route through OpenAI-compatible provider — local Ollama exposes
     // /v1/chat/completions since v0.1.14. The ollama-ai-provider package
     // declares specificationVersion = "v1" which is incompatible with
@@ -83,6 +83,7 @@ export class ProviderRegistry {
       config.providers.ollamaCloud,
       config.providers.ollamaLocal,
       config.providers.atomicChat,
+      config.providers.rapidMlx,
       config.providers.openaiCompat,
       config.providers.openrouter,
       config.providers.mimo,
