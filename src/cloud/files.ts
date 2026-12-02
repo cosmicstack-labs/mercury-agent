@@ -22,18 +22,40 @@ export interface CloudFileRef {
   size: number;
 }
 
-async function cloudPost<T>(path: string, body: unknown): Promise<T> {
+function cloudApiBase(): string {
   const store = getCloudTokenStore();
   if (!store) throw new Error('Mercury Cloud is not connected');
-  const jwt = await store.rotateIfExpired();
-  const res = await fetch(`${store.getApiUrl().replace(/\/$/, '')}${path}`, {
+  return store.getApiUrl().replace(/\/$/, '');
+}
+
+async function cloudJwt(): Promise<string> {
+  const store = getCloudTokenStore();
+  if (!store) throw new Error('Mercury Cloud is not connected');
+  return store.rotateIfExpired();
+}
+
+async function cloudPost<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${cloudApiBase()}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await cloudJwt()}` },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new Error(`${path} answered HTTP ${res.status}`);
   return res.json() as Promise<T>;
+}
+
+/** Cloud without R2: send the file to the API itself (kept there for a short while). */
+async function uploadDirect(path: string, data: Buffer, name: string, type: string): Promise<{ key: string }> {
+  const query = new URLSearchParams({ filename: name, type });
+  const res = await fetch(`${cloudApiBase()}${path}?${query.toString()}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', Authorization: `Bearer ${await cloudJwt()}` },
+    body: data,
+    signal: AbortSignal.timeout(120_000),
+  });
+  if (!res.ok) throw new Error(`${path} answered HTTP ${res.status}`);
+  return res.json() as Promise<{ key: string }>;
 }
 
 /** Upload a local file to the owner's Mercury Cloud storage. */
@@ -42,15 +64,22 @@ export async function uploadFileToCloud(path: string, mimeType: string, name = b
     const info = await stat(path);
     if (!info.isFile() || info.size === 0 || info.size > CLOUD_FILE_MAX_BYTES) return null;
     const type = mimeType || 'application/octet-stream';
-    const { key, url } = await cloudPost<{ key: string; url: string }>('/v1/files/upload-url', { filename: name, contentType: type, size: info.size });
-    const put = await fetch(url, {
+    const target = await cloudPost<{ mode?: string; key?: string; url?: string; uploadPath?: string }>('/v1/files/upload-url', { filename: name, contentType: type, size: info.size });
+    const data = await readFile(path);
+    // Cloud without R2 answers mode "direct": upload to the API instead.
+    if (target.mode === 'direct') {
+      const { key } = await uploadDirect(target.uploadPath || '/v1/files/upload', data, name, type);
+      return { key, name, mimeType: type, size: info.size };
+    }
+    if (!target.key || !target.url) throw new Error('Mercury Cloud gave no upload URL');
+    const put = await fetch(target.url, {
       method: 'PUT',
       headers: { 'Content-Type': type },
-      body: await readFile(path),
+      body: data,
       signal: AbortSignal.timeout(120_000),
     });
     if (!put.ok) throw new Error(`upload answered HTTP ${put.status}`);
-    return { key, name, mimeType: type, size: info.size };
+    return { key: target.key, name, mimeType: type, size: info.size };
   } catch (err) {
     logger.warn({ err: err instanceof Error ? err.message : String(err), name }, 'Mercury Cloud upload failed');
     return null;
@@ -66,7 +95,8 @@ export function cloudAttachmentsDir(): string {
 export async function downloadCloudFile(key: string, name: string): Promise<string | null> {
   try {
     const { url } = await cloudPost<{ url: string }>('/v1/files/download-url', { key });
-    const res = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+    // Without R2 the API answers with a signed path on itself.
+    const res = await fetch(url.startsWith('/') ? `${cloudApiBase()}${url}` : url, { signal: AbortSignal.timeout(120_000) });
     if (!res.ok) throw new Error(`download answered HTTP ${res.status}`);
     const data = Buffer.from(await res.arrayBuffer());
     if (data.length > CLOUD_FILE_MAX_BYTES) throw new Error('file is larger than the limit');
