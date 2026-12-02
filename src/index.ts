@@ -4342,6 +4342,12 @@ program
       const warnings = checkKeyShapes(loadConfig().providers as unknown as Record<string, { apiKey?: string; enabled?: boolean }>);
       for (const w of warnings) console.log(chalk.yellow(`  ⚠ ${w.provider} API key looks wrong: ${w.problem}. Fix it with \`mercury doctor\` → providers, or in ~/.mercury/mercury.yaml.`));
     }
+    {
+      // An unpatched runtime is the one advisory no config can work around (#227).
+      const { runtimeSecurityWarning } = await import('./utils/runtime-advisory.js');
+      const warning = runtimeSecurityWarning();
+      if (warning) console.log(chalk.yellow(`  ⚠ ${warning}`));
+    }
     if (opts.platform) {
       runPlatformDoctor();
       return;
