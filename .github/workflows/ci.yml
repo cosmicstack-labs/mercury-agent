@@ -97,7 +97,7 @@ jobs:
           cache: npm
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.4
       - run: npm ci
       # Uses an installed Chrome/Edge. No browser engine download or sandbox override.
       - run: npm test -- src/capabilities/browser/reader.integration.test.ts --maxWorkers=1
@@ -196,7 +196,7 @@ jobs:
           cache: npm
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: 1.4.4
       - run: npm ci
       - run: npm run build
 
