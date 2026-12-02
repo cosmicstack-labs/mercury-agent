@@ -29,7 +29,7 @@ export async function createProvider(pc: ProviderConfig, tokenStore?: import('..
     // catalogue is mostly third-party models reached through that surface.
     const { OpenAICompatProvider } = await import('./openai-compat.js');
     return new OpenAICompatProvider(pc, { useChatApi: true });
-  } else if (pc.name === 'atlascloud' || pc.name === 'runcrate' || pc.name === 'cloudgpu' || pc.name === 'ollamaCloud' || pc.name === 'openaiCompat' || pc.name === 'openrouter' || pc.name === 'litellm' || pc.name === 'lmStudio') {
+  } else if (pc.name === 'atlascloud' || pc.name === 'runcrate' || pc.name === 'cloudgpu' || pc.name === 'morse' || pc.name === 'ollamaCloud' || pc.name === 'openaiCompat' || pc.name === 'openrouter' || pc.name === 'litellm' || pc.name === 'lmStudio') {
     const { OpenAICompatProvider } = await import('./openai-compat.js');
     return new OpenAICompatProvider(pc, { useChatApi: true });
   } else if (pc.name === 'mimo' || pc.name === 'mimoTokenPlan') {
@@ -80,6 +80,7 @@ export class ProviderRegistry {
       config.providers.atlascloud,
       config.providers.runcrate,
       config.providers.cloudgpu,
+      config.providers.morse,
       config.providers.ollamaCloud,
       config.providers.ollamaLocal,
       config.providers.atomicChat,

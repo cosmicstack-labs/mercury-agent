@@ -124,6 +124,20 @@ describe('buildModelCatalog', () => {
     expect(catalog.models).toContain('another-chat-model');
   });
 
+  it('prefers the Morse GLM 5.3 Flash Uncensored model when available', () => {
+    const catalog = buildModelCatalog('morse', [
+      'deepseek/deepseek-v4.1-flash',
+      'z-ai/glm-5.3-flash-uncensored',
+      'google/gemma-4-26b-a4b-uncensored',
+      'another-chat-model',
+    ]);
+
+    expect(catalog.recommendedModel).toBe('z-ai/glm-5.3-flash-uncensored');
+    expect(catalog.models[0]).toBe('google/gemma-4-26b-a4b-uncensored');
+    expect(catalog.models).toContain('deepseek/deepseek-v4.1-flash');
+    expect(catalog.models).toContain('another-chat-model');
+  });
+
   it('falls back to the current Ollama Cloud model when no preferred default is available', () => {
     const catalog = buildModelCatalog(
       'ollamaCloud',
@@ -318,6 +332,31 @@ describe('fetchProviderModelCatalog', () => {
     expect(init.headers).toMatchObject({ Authorization: 'Bearer cgw-sk-test' });
     expect(catalog.recommendedModel).toBe('deepseek-v4.1-flash');
     expect(catalog.models).toEqual(['glm-5.2']);
+  });
+
+  it('keeps Morse chat models and sends the key as a bearer token', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      data: [
+        { id: 'z-ai/glm-5.3-flash-uncensored', type: 'chat' },
+        { id: 'deepseek/deepseek-v4.1-flash', type: 'chat' },
+        { id: 'example/embedding-model', type: 'embedding' },
+      ],
+    }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const catalog = await fetchProviderModelCatalog('morse', {
+      name: 'morse',
+      apiKey: 'sk-morse-test',
+      baseUrl: 'https://inference.trymorse.ai/v1/',
+      model: 'z-ai/glm-5.3-flash-uncensored',
+      enabled: true,
+    });
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://inference.trymorse.ai/v1/models');
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer sk-morse-test' });
+    expect(catalog.recommendedModel).toBe('z-ai/glm-5.3-flash-uncensored');
+    expect(catalog.models).toEqual(['deepseek/deepseek-v4.1-flash']);
   });
 });
 

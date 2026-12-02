@@ -89,6 +89,7 @@ export type ProviderName =
   | 'atlascloud'
   | 'runcrate'
   | 'cloudgpu'
+  | 'morse'
   | 'ollamaCloud'
   | 'ollamaLocal'
   | 'atomicChat'
@@ -148,6 +149,7 @@ export interface MercuryConfig {
     atlascloud: ProviderConfig;
     runcrate: ProviderConfig;
     cloudgpu: ProviderConfig;
+    morse: ProviderConfig;
     ollamaCloud: ProviderConfig;
     ollamaLocal: ProviderConfig;
     atomicChat: ProviderConfig;
@@ -508,6 +510,13 @@ export function getDefaultConfig(): MercuryConfig {
         baseUrl: getEnv('CLOUDGPU_BASE_URL', 'https://cloudgpu.app/v1'),
         model: getEnv('CLOUDGPU_MODEL', 'deepseek-v4.1-flash'),
         enabled: getEnvBool('CLOUDGPU_ENABLED', true),
+      },
+      morse: {
+        name: 'morse',
+        apiKey: getEnv('MORSE_API_KEY', ''),
+        baseUrl: getEnv('MORSE_BASE_URL', 'https://inference.trymorse.ai/v1'),
+        model: getEnv('MORSE_MODEL', 'z-ai/glm-5.3-flash-uncensored'),
+        enabled: getEnvBool('MORSE_ENABLED', true),
       },
       ollamaCloud: {
         name: 'ollamaCloud',
@@ -958,7 +967,7 @@ export function isProviderConfigured(provider: ProviderConfig): boolean {
   if (provider.name === 'ollamaCloud') {
     return provider.apiKey.length > 0 && provider.baseUrl.length > 0;
   }
-  if (provider.name === 'atlascloud' || provider.name === 'runcrate' || provider.name === 'cloudgpu') {
+  if (provider.name === 'atlascloud' || provider.name === 'runcrate' || provider.name === 'cloudgpu' || provider.name === 'morse') {
     return provider.apiKey.length > 0 && provider.baseUrl.length > 0 && provider.model.length > 0;
   }
   if (provider.name === 'openaiCompat' || provider.name === 'litellm') {
