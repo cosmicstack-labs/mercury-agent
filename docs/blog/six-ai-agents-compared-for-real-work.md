@@ -1,4 +1,4 @@
-# 9 AI Agents Compared for Real Work: Memory and Permissions
+# 9 Safest, Most Secure, and Permission-Aware AI Agents for Real-World Tasks
 
 > Nine AI agents compared on memory, where they run, what they can touch, scheduling, permissions, model choice and price.
 
