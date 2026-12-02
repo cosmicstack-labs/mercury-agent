@@ -6,10 +6,14 @@
  * runtime is a real exposure rather than a nag — `mercury doctor` should say so plainly.
  */
 
-const SECURE_RUNTIME_MIN: Record<'node' | 'bun', string> = {
-  node: '22.23.4',
-  bun: '1.4.4',
-};
+/**
+ * The first fixed release on each supported Node.js line. Each line is judged
+ * against its own fix: 24.10.0 is newer than 22.23.4 but still unpatched. A
+ * line not listed here (20 and older, 23, 25) is end-of-life and gets no fix.
+ */
+const NODE_FIXED_BY_LINE: Record<number, string> = { 22: '22.23.4', 24: '24.22.1', 26: '26.12.1' };
+const NEWEST_FIXED_LINE = 26;
+const BUN_FIXED = '1.4.4';
 
 /** Numeric, dot-separated comparison; non-numeric segments count as 0. */
 export function compareVersions(a: string, b: string): number {
@@ -35,7 +39,15 @@ export function runtimeSecurityWarning(versions?: { node?: string; bun?: string 
   };
   const kind: 'node' | 'bun' = reported.bun ? 'bun' : 'node';
   const current = (kind === 'bun' ? reported.bun : reported.node) ?? '';
-  const minimum = SECURE_RUNTIME_MIN[kind];
-  if (!current || compareVersions(current, minimum) >= 0) return null;
-  return `${kind} ${current} is older than ${minimum}, which fixes CVE-2026-111497 (CVSS 9.2, Brotli decoder). Upgrade the runtime, then run \`mercury restart\`.`;
+  if (!current) return null;
+  const fix = 'fixes CVE-2026-111497 (CVSS 9.2, Brotli decoder). Upgrade the runtime, then run `mercury restart`.';
+  if (kind === 'bun') return compareVersions(current, BUN_FIXED) >= 0 ? null : `bun ${current} is older than ${BUN_FIXED}, which ${fix}`;
+  const major = Number.parseInt(current, 10);
+  if (!Number.isFinite(major) || major > NEWEST_FIXED_LINE) return null; // a later line shipped with the fix
+  const minimum = NODE_FIXED_BY_LINE[major];
+  if (!minimum) {
+    const fixed = Object.values(NODE_FIXED_BY_LINE).join(', ');
+    return `node ${current} is on a Node.js line that gets no fix for CVE-2026-111497 (CVSS 9.2, Brotli decoder). Install Node.js ${fixed} or newer, then run \`mercury restart\`.`;
+  }
+  return compareVersions(current, minimum) >= 0 ? null : `node ${current} is older than ${minimum}, which ${fix}`;
 }

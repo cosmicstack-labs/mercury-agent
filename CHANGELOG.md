@@ -6,6 +6,13 @@
 - **The shell blocklist can't be dodged by spelling a command differently** (#331, thanks @parz1val-t). Mercury now reads a command the way the shell will before matching it: quotes and escapes removed, `/bin/rm` read as `rm`, `$HOME` as `~`, paths resolved, and the command inside `sudo`, `env`, `nice`, `timeout`, `xargs`, `find -exec`, `bash -c`, `eval` and similar wrappers checked too. `rm -rf "/"`, `/usr/bin/sudo`, `bash -c 'rm -rf /'` and the like are blocked in every mode. More is blocked: `doas`, `su`, `pkexec`, `mkfs.*`, `dd of=/dev/…`, `find / -delete`, `chmod`/`chown` on `/` or `~`, reboot and power-off commands, `kill -9 -1` and the fork bomb in any spacing.
 - **A command Mercury can't read before it runs is never auto-approved.** `curl … | sh`, `eval "$X"`, `rm -rf $DIR` or a program named by a variable (`$EDITOR file`) ask you even under Allow All, and are refused in scheduled runs and bots, where nobody can be asked. `python -c` and similar can still do anything under Allow All.
 
+- **Web pages can't exhaust memory by decompressing** (#326, thanks @SeashoreShi). `fetch_url` stops reading at 4 MB of decoded content and no longer asks servers for Brotli, whose decoder has CVE-2026-111497.
+- **`mercury doctor` warns when the runtime lacks the CVE-2026-111497 fix** (#330, thanks @SeashoreShi): Node.js older than 22.23.4, 24.22.1 or 26.12.1 on its line, an end-of-life line (20, 23, 25), or Bun older than 1.4.4.
+- **Release binaries are built with a pinned Bun 1.4.4** (#332, thanks @SeashoreShi) instead of whatever was latest, so every build has the Brotli fix and can be reproduced.
+
+### Providers
+- **Rapid-MLX** (#329, thanks @raullenchai): a keyless local provider for Apple Silicon Macs, at `http://127.0.0.1:8000/v1` by default. Off until you choose it.
+
 ### Fixed
 - **Anthropic default model.** With `ANTHROPIC_MODEL` unset, the Anthropic provider used `claude-sonnet-4-20250514`, which Anthropic retired on 2026-06-15, so every request failed. The default is now `claude-sonnet-5-5`; `.env.example` and the provider table say the same.
 

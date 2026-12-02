@@ -38,3 +38,17 @@ describe('runtime security advisory (#227)', () => {
     expect(runtimeSecurityWarning({ node: '' })).toBeNull();
   });
 });
+
+describe('each Node.js line is judged against its own fix', () => {
+  it('flags an unpatched 24.x or 26.x even though it is newer than 22.23.4', () => {
+    expect(runtimeSecurityWarning({ node: '24.10.0' })).toContain('24.22.1');
+    expect(runtimeSecurityWarning({ node: '26.1.0' })).toContain('26.12.1');
+    expect(runtimeSecurityWarning({ node: '24.22.1' })).toBeNull();
+  });
+
+  it('flags end-of-life lines that get no fix, and trusts lines released after it', () => {
+    expect(runtimeSecurityWarning({ node: '23.11.0' })).toContain('gets no fix');
+    expect(runtimeSecurityWarning({ node: '20.19.0' })).toContain('gets no fix');
+    expect(runtimeSecurityWarning({ node: '28.0.0' })).toBeNull();
+  });
+});
