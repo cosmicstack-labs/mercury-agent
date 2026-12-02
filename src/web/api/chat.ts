@@ -20,7 +20,7 @@ import { getMercuryHome, loadConfig, getActiveProviders, type ProviderConfig } f
 import { basicAuthHeaders } from '../../providers/basic-auth.js';
 import type { SessionMessage, SessionRepository } from '../../sessions/index.js';
 import { SessionTitleError } from '../../sessions/repository.js';
-import { loadPermissionMode, savePermissionMode } from '../../capabilities/permission-mode-store.js';
+import { loadPermissionMode, PERMISSION_MODE_LABEL, savePermissionMode } from '../../capabilities/permission-mode-store.js';
 import { discoverReasoningCaps } from '../../providers/reasoning-discovery.js';
 import { mediaService } from '../../media/runtime.js';
 import { isChatModelId } from '../../utils/provider-models.js';
@@ -468,7 +468,10 @@ chat.get('/api/chat/settings', async (c) => {
 
 chat.put('/api/chat/settings', async (c) => {
   if (!webChannel) return c.json({ error: 'Web channel not initialized' }, 503);
-  const body = await c.req.json<Partial<ChatWebSettings>>();
+  const body = await c.req.json<Partial<ChatWebSettings> & { permissionMode?: unknown }>();
+  // The three-way mode (ADR-053) wins over the older Allow All flag; Allow All is the flag.
+  const mode = body.permissionMode === 'auto' || body.permissionMode === 'ask-me' || body.permissionMode === 'allow-all' ? body.permissionMode : null;
+  if (mode) body.bypassPermissions = mode === 'allow-all';
   const current = webChannel.getSettings();
   const stored = loadSettings();
   // Allow All from a paired device needs no approval step: that device can already answer every
@@ -485,11 +488,13 @@ chat.put('/api/chat/settings', async (c) => {
   webChannel.setBypassPermissions(next.bypassPermissions);
   webChannel.setRestrictUser(next.restrictUser);
   saveSettings(next);
-  if (typeof body.bypassPermissions === 'boolean') {
-    savePermissionMode(body.bypassPermissions ? 'allow-all' : 'ask-me');
-    if (body.bypassPermissions !== current.bypassPermissions) {
+  if (mode || typeof body.bypassPermissions === 'boolean') {
+    const before = loadPermissionMode();
+    const chosen = mode ?? (body.bypassPermissions ? 'allow-all' : 'ask-me');
+    savePermissionMode(chosen);
+    if (chosen !== before) {
       const origin = originOf(c);
-      audit('permissions.mode', { who: principalLabel(principalOf(c)), ip: origin.clientIpKnown ? origin.clientIp : undefined, detail: body.bypassPermissions ? 'Allow All' : 'Ask Me' });
+      audit('permissions.mode', { who: principalLabel(principalOf(c)), ip: origin.clientIpKnown ? origin.clientIp : undefined, detail: PERMISSION_MODE_LABEL[chosen] });
     }
   }
   return c.json({ success: true, ...next, permissionMode: loadPermissionMode() });

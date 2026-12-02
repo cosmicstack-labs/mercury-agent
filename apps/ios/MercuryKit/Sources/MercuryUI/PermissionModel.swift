@@ -1,7 +1,7 @@
 import SwiftUI
 import MercuryCore
 
-/// Ask Me / Allow All for the composer (the model sheet's Permissions section and the pill's
+/// Auto / Ask Me / Allow All for the composer (the model sheet's Permissions section and the pill's
 /// indicator). Reads Mercury's setting when the screen appears, switches optimistically and puts
 /// it back with a message when Mercury refuses, and follows the runtime's live `status` events
 /// so a change made anywhere (Desktop, a terminal, another phone) shows here too.

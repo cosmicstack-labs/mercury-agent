@@ -67,7 +67,7 @@ final class ConversationModel {
   let dictation = DictationModel()
   /// The owner's go-ahead for a change an older Mercury gates (Allow All).
   let gate: OwnerGate
-  /// Ask Me / Allow All: the model sheet's Permissions and the indicator by the model pill.
+  /// Auto / Ask Me / Allow All: the model sheet's Permissions and the indicator by the model pill.
   let permissions: PermissionModel
 
   let client: MercuryClient
@@ -409,7 +409,7 @@ final class ConversationModel {
     case ServerEvent.reconnected:
       Task { await resync() }
     case "status":
-      // The runtime's live status: Ask Me / Allow All changed anywhere (Desktop, a terminal, a phone).
+      // The runtime's live status: Auto / Ask Me / Allow All changed anywhere (Desktop, a terminal, a phone).
       permissions.apply(status: data)
     case "queued":
       queued = data["position"] as? Int ?? 1

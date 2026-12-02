@@ -361,6 +361,12 @@ export interface MercuryConfig {
     publicUrl?: string;
   };
   mcp?: McpConfig;
+  /**
+   * Auto mode (ADR-053): the reviewer that decides instead of asking.
+   * `environment`: plain notes on what the owner trusts ("my company's GitHub org", "deploys go through CI").
+   * `provider`: which provider reviews (default: the chat default).
+   */
+  autoMode?: { environment?: string; provider?: string };
   /** Opt-in: discover plugin and MCP schemas on demand in the main agent's tool loop. */
   toolDiscovery?: { enabled?: boolean };
   /**

@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import QuickLook
 import MercuryCore
 
 /// One picture, video or sound in a MediaSlider.
@@ -9,10 +10,14 @@ public struct MediaSliderItem: Identifiable, Hashable {
   public let url: URL
   public let title: String?
   public let kind: Kind
+  /// The name it's saved under on the phone (with an extension), when it differs from the title.
+  public let fileName: String?
+  /// The file's size in bytes, when known: big files show how far they've downloaded.
+  public let size: Int?
   public enum Kind: Hashable { case image, video, audio }
 
-  public init(id: String, url: URL, title: String? = nil, kind: Kind = .image) {
-    self.id = id; self.url = url; self.title = title; self.kind = kind
+  public init(id: String, url: URL, title: String? = nil, kind: Kind = .image, fileName: String? = nil, size: Int? = nil) {
+    self.id = id; self.url = url; self.title = title; self.kind = kind; self.fileName = fileName; self.size = size
   }
 }
 
@@ -35,6 +40,8 @@ public struct MediaSlider: View {
   @State private var index: Int
   @State private var sharing: SharedFile?
   @State private var preparingShare = false
+  @State private var preview: URL?
+  @State private var preparingPreview = false
   @State private var confirmDelete = false
   @State private var error: String?
   @State private var chrome = true
@@ -42,6 +49,8 @@ public struct MediaSlider: View {
   @Environment(\.mercuryClient) private var envClient
 
   private let client: MercuryClient?
+  /// Where it opened: a video tapped in the reply starts playing.
+  private let startIndex: Int
   private let onDelete: ((MediaSliderItem) async throws -> Void)?
   private let deleteMessage: (MediaSliderItem) -> String
 
@@ -58,6 +67,7 @@ public struct MediaSlider: View {
               deleteMessage: @escaping (MediaSliderItem) -> String = { _ in "This can't be undone." }) {
     _items = State(initialValue: items)
     _index = State(initialValue: min(max(start, 0), max(items.count - 1, 0)))
+    startIndex = min(max(start, 0), max(items.count - 1, 0))
     self.client = client; self.onDelete = onDelete; self.deleteMessage = deleteMessage
   }
 
@@ -90,6 +100,7 @@ public struct MediaSlider: View {
     #if canImport(UIKit)
     .sheet(item: $sharing) { f in ShareSheet(url: f.url).presentationDetents([.medium, .large]) }
     #endif
+    .quickLookPreview($preview)
   }
 
   // MARK: Pages
@@ -98,13 +109,13 @@ public struct MediaSlider: View {
     #if os(iOS)
     TabView(selection: $index) {
       ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
-        MediaPage(item: item, loader: loader, active: i == index, chrome: $chrome).tag(i)
+        MediaPage(item: item, loader: loader, active: i == index, autoplay: i == startIndex, chrome: $chrome, openElsewhere: { Task { await share() } }).tag(i)
       }
     }
     .tabViewStyle(.page(indexDisplayMode: .never))
     .ignoresSafeArea()
     #else
-    if let current { MediaPage(item: current, loader: loader, active: true, chrome: $chrome) }
+    if let current { MediaPage(item: current, loader: loader, active: true, autoplay: false, chrome: $chrome, openElsewhere: { Task { await share() } }) }
     #endif
   }
 
@@ -123,7 +134,8 @@ public struct MediaSlider: View {
         }
         Spacer()
         if onDelete != nil { RoundButton(icon: "trash", label: "Delete") { confirmDelete = true } }
-        RoundButton(icon: preparingShare ? nil : "square.and.arrow.up", label: "Share") { Task { await share() } }
+        RoundButton(icon: preparingPreview ? nil : "doc.viewfinder", label: "Open in Quick Look") { Task { await openPreview() } }
+        RoundButton(icon: preparingShare ? nil : "square.and.arrow.up", label: "Share or open in another app") { Task { await share() } }
       }
       .padding(.horizontal, 16).padding(.top, 8)
       Spacer()
@@ -175,6 +187,18 @@ public struct MediaSlider: View {
     catch { self.error = "Couldn't get it to share: \(error.localizedDescription)" }
   }
 
+  /// Quick Look: the system viewer (Markup, Save to Files…); another app when it can't show it.
+  private func openPreview() async {
+    guard let current, !preparingPreview else { return }
+    preparingPreview = true
+    defer { preparingPreview = false }
+    do {
+      let file = try await loader.file(current)
+      if FileOpener.canPreview(file) { preview = file } else { sharing = SharedFile(url: file) }
+      error = nil
+    } catch { self.error = "Couldn't download it: \(error.localizedDescription)" }
+  }
+
   private func deleteCurrent() async {
     guard let current, let onDelete else { return }
     do {
@@ -193,11 +217,22 @@ public struct MediaSlider: View {
 struct MediaLoader {
   var client: MercuryClient?
 
+  /// The file, downloaded once and shared with the reply's tiles (they show how far it got).
   func file(_ item: MediaSliderItem) async throws -> URL {
     if item.url.isFileURL { return item.url }
-    let name = item.title.map { MediaLoader.fileName($0, item: item) }
-    if let client { return try await client.cachedFile(item.url, name: name) }
-    return try await MercuryClient(baseURL: item.url).cachedFile(item.url, name: name)
+    return try await MediaDownloads.shared.file(item.url, name: name(item), client: client ?? MercuryClient(baseURL: item.url))
+  }
+
+  /// The file if it's already on the phone.
+  func localFile(_ item: MediaSliderItem) -> URL? {
+    if item.url.isFileURL { return item.url }
+    let c = client ?? MercuryClient(baseURL: item.url)
+    let url = c.cachedFileLocation(item.url, name: name(item))
+    return FileManager.default.fileExists(atPath: url.path) ? url : nil
+  }
+
+  private func name(_ item: MediaSliderItem) -> String? {
+    item.fileName ?? item.title.map { MediaLoader.fileName($0, item: item) }
   }
 
   /// A player for video and sound: streamed (the server answers Range requests), with the token.
@@ -243,27 +278,39 @@ struct MediaImage: View {
   var item: MediaSliderItem
   var loader: MediaLoader
   var fill = false
+  /// The slider's page: shows how far a download got, and Retry / Open when it fails.
+  var showsLoading = false
+  var openElsewhere: (() -> Void)?
   @State private var image: PlatformImage?
   @State private var failed = false
+  @State private var attempt = 0
 
   var body: some View {
     Group {
       if let shown = image ?? MediaImageCache.cache.object(forKey: item.url as NSURL) {
         Image(platform: shown).resizable().aspectRatio(contentMode: fill ? .fill : .fit)
+      } else if showsLoading {
+        MediaLoadingView(progress: MediaDownloads.shared.progress[item.url], size: item.size, failed: failed, dark: true,
+                         retry: { failed = false; attempt += 1 }, openElsewhere: openElsewhere)
+          .frame(width: 220, height: 220).clipShape(RoundedRectangle(cornerRadius: 16))
       } else if failed {
         Image(systemName: "photo").font(.system(size: 34)).foregroundStyle(.white.opacity(0.4))
       } else {
         Color.clear
       }
     }
-    .task(id: item.url) { await load() }
+    .task(id: "\(item.url)#\(attempt)") { await load() }
   }
 
   private func load() async {
     if let hit = MediaImageCache.cache.object(forKey: item.url as NSURL) { image = hit; return }
-    guard let url = try? await loader.file(item), let img = PlatformImage(contentsOfFile: url.path) else { failed = true; return }
-    MediaImageCache.cache.setObject(img, forKey: item.url as NSURL)
-    image = img
+    do {
+      let url = try await loader.file(item)
+      guard let img = PlatformImage(contentsOfFile: url.path) else { failed = true; return }
+      MediaImageCache.cache.setObject(img, forKey: item.url as NSURL)
+      image = img
+    } catch is CancellationError {
+    } catch { failed = true }
   }
 }
 
@@ -275,10 +322,25 @@ private struct MediaThumb: View {
       Color.white.opacity(0.08)
       switch item.kind {
       case .image: MediaImage(item: item, loader: loader, fill: true)
-      case .video: Image(systemName: "play.fill").font(.system(size: 16)).foregroundStyle(.white.opacity(0.8))
+      case .video: VideoThumb(item: item, loader: loader)
       case .audio: Image(systemName: "waveform").font(.system(size: 16)).foregroundStyle(.white.opacity(0.8))
       }
     }
+  }
+}
+
+/// A video's first frame in the thumbnail strip (read over the network, never downloaded here).
+private struct VideoThumb: View {
+  var item: MediaSliderItem
+  var loader: MediaLoader
+  @State private var poster: PlatformImage?
+  var body: some View {
+    ZStack {
+      if let poster { Color.clear.overlay { Image(platform: poster).resizable().aspectRatio(contentMode: .fill) }.clipped() }
+      Image(systemName: "play.fill").font(.system(size: poster == nil ? 16 : 11)).foregroundStyle(.white.opacity(0.9))
+        .shadow(color: .black.opacity(0.5), radius: 3)
+    }
+    .task(id: item.url) { poster = await VideoPosters.poster(item, loader: loader) }
   }
 }
 
@@ -287,7 +349,9 @@ private struct MediaPage: View {
   var item: MediaSliderItem
   var loader: MediaLoader
   var active: Bool
+  var autoplay = false
   @Binding var chrome: Bool
+  var openElsewhere: (() -> Void)?
   @State private var scale: CGFloat = 1
   @State private var base: CGFloat = 1
   @State private var offset: CGSize = .zero
@@ -296,7 +360,7 @@ private struct MediaPage: View {
   var body: some View {
     switch item.kind {
     case .image:
-      MediaImage(item: item, loader: loader)
+      MediaImage(item: item, loader: loader, showsLoading: true, openElsewhere: openElsewhere)
         .scaleEffect(scale).offset(offset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
@@ -312,7 +376,7 @@ private struct MediaPage: View {
         .accessibilityLabel(item.title ?? "Picture")
         .accessibilityAddTraits(.isImage)
     case .video, .audio:
-      MediaPlayerPage(item: item, loader: loader, active: active)
+      MediaPlayerPage(item: item, loader: loader, active: active, autoplay: autoplay)
     }
   }
 
@@ -323,6 +387,8 @@ private struct MediaPlayerPage: View {
   var item: MediaSliderItem
   var loader: MediaLoader
   var active: Bool
+  /// The video that was tapped: it starts playing when the slider opens.
+  var autoplay = false
   @State private var player: AVPlayer?
 
   var body: some View {
@@ -342,7 +408,14 @@ private struct MediaPlayerPage: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .onAppear { if player == nil { player = AVPlayer(playerItem: AVPlayerItem(asset: loader.asset(item))) } }
+    .onAppear {
+      if player == nil {
+        // Downloaded already (a poster that had to download it): play the file, no streaming.
+        let asset = loader.localFile(item).map { AVURLAsset(url: $0) } ?? loader.asset(item)
+        player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+        if autoplay && active { player?.play() }
+      }
+    }
     .onChange(of: active) { if !active { player?.pause() } }
     .onDisappear { player?.pause() }
   }

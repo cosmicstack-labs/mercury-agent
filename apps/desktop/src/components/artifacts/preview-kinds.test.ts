@@ -20,3 +20,19 @@ describe("how an artifact is shown", () => {
     for (const name of ["setup.pkg", "Tool.app", "run.sh", "x.command", "a.exe", "s.py"]) expect(canOpenOutside({ name })).toBe(false);
   });
 });
+
+describe("pictures and videos in a reply", () => {
+  it("puts pictures and videos in the grid and slideshow, sounds apart", async () => {
+    const { isVisual } = await import("./ReplyMedia");
+    expect(isVisual({ kind: "image" })).toBe(true);
+    expect(isVisual({ kind: "video" })).toBe(true);
+    expect(isVisual({ kind: "audio" })).toBe(false);
+  });
+
+  it("names what the grid holds", async () => {
+    const { countLabel } = await import("./ArtifactCard");
+    expect(countLabel([{ kind: "image" }, { kind: "image" }])).toBe("2 images");
+    expect(countLabel([{ kind: "video" }, { kind: "video" }, { kind: "video" }])).toBe("3 videos");
+    expect(countLabel([{ kind: "image" }, { kind: "image" }, { kind: "video" }])).toBe("2 images and a video");
+  });
+});

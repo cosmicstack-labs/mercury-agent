@@ -15,7 +15,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -271,9 +273,10 @@ class MercuryClient(
 
   /**
    * Downloads [url] (with the token when it is this Mercury's) into [dest], through a temporary
-   * file so a broken download never leaves half a file behind.
+   * file so a broken download never leaves half a file behind. [progress] hears bytes received
+   * and the Content-Length (-1 when the server doesn't say), on the IO thread, as they arrive.
    */
-  suspend fun downloadTo(url: String, dest: java.io.File, timeoutSeconds: Long = 120) {
+  suspend fun downloadTo(url: String, dest: java.io.File, timeoutSeconds: Long = 120, progress: ((received: Long, expected: Long) -> Unit)? = null) {
     val u = url.toHttpUrlOrNull() ?: throw MercuryException.BadAddress()
     val b = Request.Builder().url(u)
     if (owns(url)) token?.let { b.header("Authorization", "Bearer $it") }
@@ -287,7 +290,30 @@ class MercuryClient(
       dest.parentFile?.mkdirs()
       val tmp = java.io.File(dest.parentFile, dest.name + ".part")
       kotlinx.coroutines.withContext(Dispatchers.IO) {
-        tmp.outputStream().use { out -> body.byteStream().use { inp -> inp.copyTo(out) } }
+        val expected = body.contentLength()
+        try {
+          tmp.outputStream().use { out ->
+            body.byteStream().use { inp ->
+              val buf = ByteArray(64 * 1024)
+              var received = 0L
+              progress?.invoke(0, expected)
+              while (true) {
+                currentCoroutineContext().ensureActive()
+                val n = inp.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                received += n
+                progress?.invoke(received, expected)
+              }
+            }
+          }
+        } catch (e: IOException) {
+          tmp.delete()
+          throw MercuryException.Unreachable(describe(e))
+        } catch (e: Throwable) {
+          tmp.delete()
+          throw e
+        }
         if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
       }
     }

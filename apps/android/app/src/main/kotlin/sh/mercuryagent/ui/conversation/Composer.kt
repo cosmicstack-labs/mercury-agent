@@ -50,9 +50,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.outlined.RemoveModerator
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.outlined.PanTool
+import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.selected
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Add
@@ -141,7 +142,7 @@ fun Composer(
   val attachments by vm.attachments.collectAsStateWithLifecycle()
   val composer by vm.composer.collectAsStateWithLifecycle()
   val permission by vm.permissions.state.collectAsStateWithLifecycle()
-  // Ask Me / Allow All: read when the composer appears and whenever the app comes back.
+  // Auto / Ask Me / Allow All: read when the composer appears and whenever the app comes back.
   androidx.lifecycle.compose.LifecycleResumeEffect(vm) { vm.refreshPermissions(); onPauseOrDispose {} }
   val canSend = draft.text.isNotBlank() || attachments.isNotEmpty()
   var sheet by remember { mutableStateOf(false) }
@@ -200,7 +201,7 @@ fun Composer(
       Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         CircleIcon(Icons.Outlined.Add, "Add a file, create media or set thinking effort") { dismissKeyboard(); sheet = true }
         Spacer(Modifier.width(8.dp))
-        // Ask Me / Allow All is chosen inside this same picker (no separate control here).
+        // Auto / Ask Me / Allow All is chosen inside this same picker (no separate control here).
         Row(Modifier.weight(1f).padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
           ModelPill(composer.catalog?.pill ?: "Auto", composer.switching, Modifier.weight(1f, fill = false)) { dismissKeyboard(); models = true }
         }
@@ -552,15 +553,27 @@ private fun ModelSheet(
   }
 }
 
-/** The model sheet's Permissions, at the top: Ask Me / Allow All, applied at once. */
+/** The model sheet's Permissions, at the top: Auto (recommended) / Ask Me / Allow All, applied at once. */
 private fun androidx.compose.foundation.lazy.LazyListScope.permissionItems(p: sh.mercuryagent.core.PermissionState, onPick: (sh.mercuryagent.core.PermissionMode) -> Unit) {
   item(key = "permissions") { SheetHeader("Permissions") }
   items(sh.mercuryagent.core.PermissionMode.entries, key = { "perm:${it.wire}" }) { m ->
     val on = p.mode == m
     ListItem(
-      headlineContent = { Text(m.title, maxLines = 1) },
-      supportingContent = { Text(m.detail, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-      leadingContent = { Icon(if (m.allowAll) Icons.Filled.Bolt else Icons.Outlined.PanTool, null, Modifier.size(20.dp)) },
+      headlineContent = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(m.title, maxLines = 1)
+          if (m.recommended) {
+            Text(
+              "recommended", style = MaterialTheme.typography.labelSmall, color = Mercury.colors.ink3, maxLines = 1,
+              modifier = Modifier.padding(start = 8.dp)
+                .border(0.5.dp, Mercury.colors.ink3.copy(alpha = 0.5f), androidx.compose.foundation.shape.RoundedCornerShape(50))
+                .padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+          }
+        }
+      },
+      supportingContent = { Text(m.detail, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+      leadingContent = { Icon(permissionIcon(m), null, Modifier.size(20.dp)) },
       trailingContent = {
         if (on && p.saving) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         else if (on) Icon(Icons.Outlined.Check, "Current")
@@ -576,6 +589,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.permissionItems(p: sh
       modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 12.dp),
     )
   }
+}
+
+/** Auto: sparkles; Ask Me: a shield; Allow All: the shield struck through. */
+private fun permissionIcon(m: sh.mercuryagent.core.PermissionMode) = when (m) {
+  sh.mercuryagent.core.PermissionMode.AUTO -> Icons.Outlined.AutoAwesome
+  sh.mercuryagent.core.PermissionMode.ASK_ME -> Icons.Outlined.Shield
+  sh.mercuryagent.core.PermissionMode.ALLOW_ALL -> Icons.Outlined.RemoveModerator
 }
 
 /** The model picker's voice line: what calls use, from the capabilities the mic already asked for. */

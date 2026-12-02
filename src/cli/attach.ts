@@ -278,22 +278,23 @@ export class AttachClient {
   }
 
   /** The owner's saved permission mode; null = never chosen, undefined = unknown (old runtime / error). */
-  async permissionMode(): Promise<'allow-all' | 'ask-me' | null | undefined> {
+  async permissionMode(): Promise<'auto' | 'allow-all' | 'ask-me' | null | undefined> {
     try {
       const res = await this.request('/api/chat/settings');
       if (!res.ok) return undefined;
       const body = await res.json() as { permissionMode?: unknown };
       if (!('permissionMode' in body)) return undefined;
-      return body.permissionMode === 'allow-all' || body.permissionMode === 'ask-me' ? body.permissionMode : null;
+      return body.permissionMode === 'auto' || body.permissionMode === 'allow-all' || body.permissionMode === 'ask-me' ? body.permissionMode : null;
     } catch { return undefined; }
   }
 
-  async setPermissionMode(mode: 'allow-all' | 'ask-me'): Promise<boolean> {
+  async setPermissionMode(mode: 'auto' | 'allow-all' | 'ask-me'): Promise<boolean> {
     try {
       const res = await this.request('/api/chat/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bypassPermissions: mode === 'allow-all' }),
+        // Both fields: a runtime from before Auto mode reads only the flag.
+        body: JSON.stringify({ permissionMode: mode, bypassPermissions: mode === 'allow-all' }),
       });
       return res.ok;
     } catch { return false; }

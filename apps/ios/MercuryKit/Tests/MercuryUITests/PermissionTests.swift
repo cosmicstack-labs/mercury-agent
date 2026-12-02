@@ -9,6 +9,11 @@ import Foundation
   @Test func readsTheModeOrTheOlderFlag() {
     #expect(PermissionMode.decode(json(#"{"bypassPermissions":true,"permissionMode":"allow-all"}"#)) == .allowAll)
     #expect(PermissionMode.decode(json(#"{"bypassPermissions":false,"permissionMode":"ask-me"}"#)) == .askMe)
+    #expect(PermissionMode.decode(json(#"{"bypassPermissions":false,"permissionMode":"auto"}"#)) == .auto)
+    // The flag wins: Allow All is on whatever the mode says.
+    #expect(PermissionMode.decode(json(#"{"bypassPermissions":true,"permissionMode":"auto"}"#)) == .allowAll)
+    #expect(PermissionMode.decode(json(#"{"bypassPermissions":false,"permissionMode":null}"#)) == .askMe)
+    #expect(PermissionMode.decode(json(#"{"permissionMode":"auto"}"#)) == .auto)
     // An older Mercury: only bypassPermissions.
     #expect(PermissionMode.decode(json(#"{"bypassPermissions":true,"restrictUser":false}"#)) == .allowAll)
     #expect(PermissionMode.decode(json(#"{"bypassPermissions":false}"#)) == .askMe)
@@ -19,16 +24,21 @@ import Foundation
   @Test func readsTheLiveStatus() {
     #expect(PermissionMode.fromStatus(["permission": "allow-all", "model": "x"]) == .allowAll)
     #expect(PermissionMode.fromStatus(["permission": "ask-me"]) == .askMe)
+    #expect(PermissionMode.fromStatus(["permission": "auto"]) == .auto)
     #expect(PermissionMode.fromStatus(["permission": "other"]) == nil)
     #expect(PermissionMode.fromStatus(["model": "x"]) == nil)
   }
 
   @Test func wordsTheOptions() {
+    #expect(PermissionMode.auto.title == "Auto")
+    #expect(PermissionMode.auto.detail == "Mercury checks risky steps itself; blocks are reported")
     #expect(PermissionMode.askMe.title == "Ask Me")
-    #expect(PermissionMode.askMe.detail == "Mercury asks before anything risky")
+    #expect(PermissionMode.askMe.detail == "Approve each risky step")
     #expect(PermissionMode.allowAll.title == "Allow All")
-    #expect(PermissionMode.allowAll.detail == "Mercury acts without asking")
-    #expect(PermissionMode.allCases == [.askMe, .allowAll])
+    #expect(PermissionMode.allowAll.detail == "Just do it (only MCP and sends still ask)")
+    // Auto first: the recommended one.
+    #expect(PermissionMode.allCases == [.auto, .askMe, .allowAll])
+    #expect(PermissionMode.allCases.map(\.symbol) == ["sparkles", "shield", "shield.slash"])
   }
 }
 
@@ -99,6 +109,8 @@ import Foundation
     #expect(p.allowAll)
     p.apply(status: ["permission": "ask-me"])
     #expect(p.mode == .askMe)
+    p.apply(status: ["permission": "auto"])
+    #expect(p.mode == .auto && !p.allowAll)
   }
 
   @Test func theConversationFollowsTheStatusStream() {
@@ -108,6 +120,8 @@ import Foundation
     #expect(c.permissions.allowAll)
     c.handle("status", #"{"permission":"ask-me"}"#)
     #expect(!c.permissions.allowAll)
+    c.handle("status", #"{"permission":"auto"}"#)
+    #expect(c.permissions.mode == .auto)
   }
 }
 
@@ -130,6 +144,8 @@ final class CannedSettings: URLProtocol {
     case ("GET", _, _): (200, #"{"bypassPermissions":false,"restrictUser":false,"workspace":"","permissionMode":"ask-me"}"#)
     case (_, 428, nil): (428, #"{"error":"Waiting for the owner.","approvalId":"ap1","code":"482913","where":"Mercury Desktop"}"#)
     case (_, 428, _?): (200, #"{"success":true,"bypassPermissions":true,"restrictUser":false,"workspace":""}"#)
+    case ("PUT", _, _) where Self.bodies.last?.contains(#""permissionMode":"auto""#) == true:
+      (200, #"{"success":true,"bypassPermissions":false,"restrictUser":false,"workspace":"","permissionMode":"auto"}"#)
     default: (200, #"{"success":true,"bypassPermissions":true,"restrictUser":false,"workspace":"","permissionMode":"allow-all"}"#)
     }
     let res = HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
@@ -153,7 +169,19 @@ final class CannedSettings: URLProtocol {
     let c = client()
     #expect(try await c.permissionMode() == .askMe)
     #expect(try await c.setPermissionMode(.allowAll) == .allowAll)
-    #expect(CannedSettings.bodies.last == #"{"bypassPermissions":true}"#)
+    #expect(sent() == ["permissionMode": "allow-all", "bypassPermissions": true])
+    #expect(try await c.setPermissionMode(.auto) == .auto)
+    #expect(sent() == ["permissionMode": "auto", "bypassPermissions": false])
+  }
+
+  /// The last PUT body: both fields, so an older Mercury that knows only the flag still follows.
+  func sent() -> NSDictionary? {
+    (try? JSONSerialization.jsonObject(with: Data((CannedSettings.bodies.last ?? "").utf8))) as? NSDictionary
+  }
+
+  @Test func anOlderMercuryAnswersWithTheFlag() async throws {
+    // A Mercury from before Auto ignores permissionMode and answers with what it applied.
+    #expect(PermissionMode.decode(Data(#"{"success":true,"bypassPermissions":false,"restrictUser":false}"#.utf8)) == .askMe)
   }
 
   @Test func anOlderMercuryAsksTheOwner() async throws {

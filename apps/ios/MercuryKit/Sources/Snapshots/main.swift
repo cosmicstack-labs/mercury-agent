@@ -13,7 +13,7 @@ MainActor.assumeIsolated {
   // --- Bots screens (08a–08g): BotsGallery.swift ---
   let botScreens = BotsGallery.screens()
   // --- end Bots ---
-  // --- Chat screens (02b–02d, 03c–03j, 03n–03o, 04b–04c): ChatGallery.swift ---
+  // --- Chat screens (02b–02d, 03c–03j, 03n–03o, 03x–03y, 04b–04c): ChatGallery.swift ---
   let chatScreens = ChatGallery.screens()
   // --- end Chat ---
   // --- Call screens (05a–05i): CallGallery.swift ---

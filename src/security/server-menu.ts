@@ -316,11 +316,11 @@ export async function runServerCommand(args: string, ops: ServerOps, ui: ServerU
 export const SERVER_HELP = [
   '/server — remote access and its security (this computer only):',
   '  /server                 open the menu',
+  '  /server pair [address]  pair a phone: show a QR code to scan with the Mercury app (one-time, 5 minutes)',
   '  /server status          what can connect, and how',
   '  /server on | off        allow or refuse other devices',
   '  /server approve <code>  let a waiting device or action through (deny <code> to refuse)',
   '  /server devices         paired devices · /server revoke <id|name> · /server revoke-all',
-  '  /server pair [address]  show a QR code to pair a phone (a one-time code, 5 minutes)',
   '  /server address <url|auto>  the address phones open Mercury at (pairing QR codes use it)',
   '  /server token <name>    make a token for a device by hand (shown once)',
   '  /server allow-ip <ip|range> · remove-ip <ip|range> · allow-any',
@@ -335,9 +335,10 @@ export async function serverMenu(ops: ServerOps, ui: ServerUi): Promise<void> {
     const s = await ops.status();
     const r = s.remote;
     const pick = await ui.choose(statusLine(s), [
+      // Connecting a phone is what most owners come here for: first, and said plainly.
+      { value: 'pair', label: '▸ Pair a phone: show a QR code to scan with the Mercury app' },
       ...(s.pending.length ? [{ value: 'pending', label: `Waiting for you (${s.pending.length})` }] : []),
       { value: 'devices', label: `Devices (${s.devices.length})` },
-      { value: 'pair', label: 'Pair a phone (QR code)' },
       ...(s.phone ? [{ value: 'address', label: `Phone address: ${phoneAddressLabel(s.phone)}` }] : []),
       { value: 'toggle', label: r.enabled ? 'Turn remote access off' : 'Turn remote access on' },
       { value: 'ips', label: `Allowed addresses: ${r.allowIps.length ? r.allowIps.join(', ') : 'any'}` },
