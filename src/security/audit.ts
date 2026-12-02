@@ -20,6 +20,7 @@ export type AuditKind =
   | 'permissions.mode'
   | 'device.reach' | 'reach.settings'
   | 'bot.auto.allowed' | 'bot.auto.refused'
+  | 'auto.allowed' | 'auto.blocked'
   | 'owner.task';
 
 export interface AuditEntry {

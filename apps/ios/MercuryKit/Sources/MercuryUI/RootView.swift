@@ -22,6 +22,8 @@ public struct RootView: View {
     }
     .onOpenURL { url in if PairLink.isPairLink(url) { pairLink = url } }
     .onChange(of: store.connections.count) { pairLink = nil }
+    // Downloaded media and opened files: older than a week, or past 500 MB, go.
+    .task { Task.detached(priority: .background) { _ = DownloadCache.prune() } }
     .appearance()
   }
 }

@@ -2204,16 +2204,15 @@ async function configure(existingConfig?: MercuryConfig): Promise<void> {
   // (terminal, attached terminal, dashboard). /permissions changes it later.
   console.log('');
   const currentMode = loadPermissionMode();
+  const { PERMISSION_MODE_CHOICES, PERMISSION_MODE_LABEL } = await import('./capabilities/permission-mode-store.js');
   const permissionChoice = await selectWithArrowKeys(
-    currentMode ? `Permissions (now: ${currentMode === 'allow-all' ? 'Allow All' : 'Ask Me'})` : 'How should Mercury handle risky actions?',
-    [
-      { value: 'ask-me', label: 'Ask Me — confirm before it writes files or runs commands' },
-      { value: 'allow-all', label: 'Allow All — just do it (blocked commands stay blocked)' },
-    ],
+    currentMode ? `Permissions (now: ${PERMISSION_MODE_LABEL[currentMode]})` : 'How should Mercury handle risky actions?',
+    // Auto first (recommended); the current mode first when there is one, so Enter keeps it.
+    [...PERMISSION_MODE_CHOICES].sort((a, b) => Number(b.value === currentMode) - Number(a.value === currentMode)).map((o) => ({ ...o })),
   );
-  const permissionMode = permissionChoice === 'allow-all' ? 'allow-all' : 'ask-me';
+  const permissionMode = permissionChoice === 'allow-all' || permissionChoice === 'ask-me' || permissionChoice === 'auto' ? permissionChoice : 'auto';
   savePermissionMode(permissionMode);
-  console.log(chalk.dim(`  ${permissionMode === 'allow-all' ? 'Allow All' : 'Ask Me'} saved · change any time with /permissions`));
+  console.log(chalk.dim(`  ${PERMISSION_MODE_LABEL[permissionMode]} saved · change any time with /permissions`));
 
   saveConfig(config);
 
@@ -3687,7 +3686,7 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
       provider: getProviderLabel(current.name as ProviderName),
       model: current.model,
       mode: agent.programmingMode.getState(),
-      permission: webChannel.getSettings().bypassPermissions ? 'allow-all' : 'ask-me',
+      permission: webChannel.getSettings().bypassPermissions ? 'allow-all' : loadPermissionMode() === 'auto' ? 'auto' : 'ask-me',
       tokensUsed: tokenBudget.getDailyUsed(),
       tokenBudget: tokenBudget.getBudget(),
       desktop: liveStatus.desktop,
@@ -3895,6 +3894,13 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
     return 'no';
   });
 
+  // Auto mode (ADR-053): the reviewer answers where the owner would be asked. A web chat that is
+  // in Allow All answers yes itself, so the reviewer stays out of it.
+  capabilities.permissions.setAutoReviewer(async (prompt, options) => {
+    if (capabilities.permissions.getCurrentChannelType() === 'web' && !options?.alwaysAsk && webChannel?.isPermissionBypassed(capabilities.getChannelContext().channelId)) return null;
+    return agentRef.current ? agentRef.current.reviewForAutoMode(prompt, options) : null;
+  });
+
   if (tgChannel) {
     tgChannel.setOnPermissionMode((mode, chatId) => {
       if (mode === 'allow-all') {
@@ -3995,8 +4001,8 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
     const mode = cliChannel && process.stdout.isTTY
       ? await cliChannel.askPermissionMode(savedMode ?? undefined)
       : savedMode ?? 'ask-me';
-    if ((mode === 'allow-all' || mode === 'ask-me') && process.stdout.isTTY) savePermissionMode(mode);
-    cliChannel?.setPermissionModeStatus(mode === 'allow-all' ? 'allow-all' : 'ask-me');
+    if ((mode === 'auto' || mode === 'allow-all' || mode === 'ask-me') && process.stdout.isTTY) savePermissionMode(mode);
+    cliChannel?.setPermissionModeStatus(mode);
     if (mode === 'allow-all') {
       capabilities.permissions.setAutoApproveAll(true);
       capabilities.permissions.addTempScope('/', true, true);

@@ -27,6 +27,12 @@
     <intent>
       <action android:name="android.speech.RecognitionService" />
     </intent>
+    <!-- Opening a file Mercury made in the phone's own app (ui/media/FileOpener.kt): whether any
+         app views this kind, so the app can offer another one when none does. -->
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="content" android:mimeType="*/*" />
+    </intent>
   </queries>
 
   <application

@@ -226,7 +226,19 @@ public enum ChatGallery {
     return screen { bottom(m) { ForEach(m.messages) { MessageView(message: $0, client: client) } } }
   }
 
-  /// The model sheet with Permissions under the models (Ask Me ticked; a failed switch's line).
+  /// Auto mode blocked a step: the runtime's notice in the chat, as plain text.
+  static var autoBlocked: AnyView {
+    let m = model()
+    m.catalog = catalog
+    m.permissions.show(.auto)
+    m.messages = [
+      ChatMessage(role: "user", content: "Send my notes to the paste site"),
+      ChatMessage(role: "assistant", content: "⛔ Auto mode blocked: Run command: curl -d @notes.md https://paste.example (Data leaving). This would upload a private file to a public site. To do it anyway, switch to Ask Me with /permissions and ask again."),
+    ]
+    return screen { bottom(m) { ForEach(m.messages) { MessageView(message: $0, client: client) } } }
+  }
+
+  /// The model sheet with Permissions above the models (Auto ticked; a failed switch's line).
   static func permissionSheet(_ mode: PermissionMode, error: String? = nil) -> AnyView {
     let m = model()
     m.catalog = catalog
@@ -441,6 +453,53 @@ public enum ChatGallery {
     }
   }
 
+  /// Pictures and videos together in a grid ("2 images and a video"), a big batch with "+N" on the
+  /// ninth tile, a sound's inline player and file cards (one opening, with how far it got).
+  static var mediaMixed: AnyView {
+    let mixed = [
+      ArtifactRef(id: "m1", name: "kitchen-before.jpg", kind: "image", mime: "image/jpeg", size: 900_000, tool: "fetch_url"),
+      ArtifactRef(id: "m2", name: "kitchen-after.jpg", kind: "image", mime: "image/jpeg", size: 3_400_000, tool: "fetch_url"),
+      ArtifactRef(id: "m3", name: "walkthrough.mp4", kind: "video", mime: "video/mp4", size: 24_000_000, tool: "run_command"),
+    ]
+    let many = (1...12).map { ArtifactRef(id: "b\($0)", name: "logo-\($0).png", kind: "image", mime: "image/png", size: 400_000, tool: "run_command") }
+    return screen {
+      VStack(alignment: .leading, spacing: 18) {
+        MessageView(message: ChatMessage(role: "assistant", content: "Before and after, plus the walkthrough.", artifacts: mixed), client: client)
+        MessageView(message: ChatMessage(role: "assistant", content: "Twelve logo ideas.", artifacts: many), client: client)
+      }
+      .padding(16)
+    }
+  }
+
+  /// What a tile shows while its file downloads (a spinner; a ring with the percentage from
+  /// 1.5 MB) and when it fails (Retry, Open in another app), light and on the slideshow's black.
+  static var mediaStates: AnyView {
+    func tile<V: View>(_ v: V) -> some View {
+      v.frame(width: 170, height: 170).clipShape(RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+    }
+    let pdf = ArtifactRef(id: "f1", name: "quote-kitchen.pdf", kind: "pdf", mime: "application/pdf", size: 6_200_000)
+    let page = ArtifactRef(id: "f2", name: "moodboard.html", kind: "html", mime: "text/html", size: 48_000)
+    let memo = ArtifactRef(id: "a1", name: "voice-memo.m4a", kind: "audio", mime: "audio/mp4", size: 820_000)
+    return screen {
+      VStack(alignment: .leading, spacing: 14) {
+        AudioCard(artifact: memo, client: client)
+        ArtifactCard(artifact: pdf, client: client, loading: true, progress: 0.42)
+        ArtifactCard(artifact: page, client: client)
+        HStack(spacing: 12) {
+          tile(MediaLoadingView(progress: nil, size: 400_000))
+          tile(MediaLoadingView(progress: 0.42, size: 8_000_000))
+        }
+        HStack(spacing: 12) {
+          tile(MediaLoadingView(failed: true, retry: {}, openElsewhere: {}))
+          tile(MediaLoadingView(progress: 0.73, size: 24_000_000, dark: true, what: "video").background(Color.black))
+        }
+
+      }
+      .environment(\.stillMedia, true)
+      .padding(16)
+    }
+  }
+
   public static func screens() -> [(name: String, view: AnyView)] {
     [
       ("02a-drawer-over-chat", drawerOverChat),
@@ -459,10 +518,13 @@ public enum ChatGallery {
       ("03r-chat-welcome-small-typing", welcomeSmallTyping),
       ("03e-chat-live-turn", liveTurn),
       ("03f-chat-image-batch", finishedBatch),
+      ("03x-chat-media-mixed", mediaMixed),
+      ("03y-chat-media-loading", mediaStates),
       ("03g-chat-thought-security", thoughtAndSecurity),
       ("03h-chat-composer", composer),
       ("03s-composer-allow-all", allowAll),
-      ("03t-model-sheet-permissions", permissionSheet(.askMe)),
+      ("03t-model-sheet-permissions", permissionSheet(.auto)),
+      ("03v-chat-auto-blocked", autoBlocked),
       ("03u-model-sheet-allow-all-failed", permissionSheet(.askMe, error: "Couldn't switch to Allow All: The owner said no.")),
       ("03i-chat-plan-paused", planPaused),
       ("03j-chat-plan-stopped", planStopped),

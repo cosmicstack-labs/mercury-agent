@@ -423,7 +423,8 @@ export class WebChannel extends BaseChannel {
     });
   }
 
-  private isPermissionBypassed(targetId?: string): boolean {
+  /** Allow All for this chat (the dashboard setting or the chat's own mode): permission questions answer yes. */
+  isPermissionBypassed(targetId?: string): boolean {
     if (this.bypassPermissions) return true;
     const sessionId = targetId ? this.cloudRequestSessions.get(targetId) : undefined;
     return !!sessionId && this.permissionModes.get(sessionId) === 'allow-all';

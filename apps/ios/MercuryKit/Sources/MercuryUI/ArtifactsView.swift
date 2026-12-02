@@ -112,8 +112,7 @@ final class ArtifactsModel {
 /// Screen 6: everything Mercury made, across every conversation.
 struct ArtifactsView: View {
   @State var model: ArtifactsModel
-  @State var preview: URL?
-  @State var opening: String?
+  @State var opener = FileOpener()
   @State var viewing: SliderRequest?
   @State var cleaningUp = false
   @State var confirmDelete: ArtifactGroup?
@@ -127,7 +126,7 @@ struct ArtifactsView: View {
 
   var body: some View {
     ScrollView {
-      ArtifactsContent(model: model, opening: opening, open: { g, i in Task { await open(g, at: i) } }, askDelete: { confirmDelete = $0 })
+      ArtifactsContent(model: model, opening: opener.opening, open: { g, i in Task { await open(g, at: i) } }, askDelete: { confirmDelete = $0 })
         .padding(.horizontal, 16).padding(.bottom, 16)
     }
     .background(Theme.bg)
@@ -148,7 +147,7 @@ struct ArtifactsView: View {
     .onChange(of: model.query) { if model.query.isEmpty { Task { await model.load() } } }
     .refreshable { await model.load() }
     .task { if !model.loaded { await model.load() } }
-    .quickLookPreview($preview)
+    .fileOpener(opener, client: model.client)
     .sheet(isPresented: $cleaningUp) {
       ArtifactCleanupSheet(model: model)
     }
@@ -200,11 +199,7 @@ struct ArtifactsView: View {
       viewing = SliderRequest(items: g.items.map { $0.sliderItem(model.client) }, start: i)
       return
     }
-    let a = g.items[i]
-    opening = a.id
-    defer { opening = nil }
-    do { preview = try await model.client.download(a.id, name: a.name) }
-    catch { model.error = error.localizedDescription }
+    opener.open(FileOpener.File(g.items[i]), client: model.client)
   }
 }
 
@@ -499,7 +494,8 @@ extension ArtifactItem {
 
   func sliderItem(_ client: MercuryClient) -> MediaSliderItem {
     MediaSliderItem(id: id, url: client.artifactFileURL(id), title: name,
-                    kind: kind == "video" ? .video : kind == "audio" ? .audio : .image)
+                    kind: kind == "video" ? .video : kind == "audio" ? .audio : .image,
+                    fileName: ArtifactFileName.name(name, kind: kind, mime: mime), size: size)
   }
 }
 

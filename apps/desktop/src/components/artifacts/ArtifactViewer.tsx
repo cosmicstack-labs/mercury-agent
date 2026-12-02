@@ -10,6 +10,7 @@ import { useConnections } from "~/shell/connections";
 import { isTauri } from "~/shell/tauri";
 import { cx } from "~/lib/cx";
 import { ArtifactIcon } from "./ArtifactCard";
+import { useArtifactBlob } from "./useArtifactBlob";
 
 /**
  * One artifact, previewed for its kind: an image, a video or audio player,
@@ -102,18 +103,6 @@ export function ArtifactViewer({ id, onOpenThread, onDeleted }: { id: string; on
   );
 }
 
-function useBlob(id: string): { url: string | null; failed: boolean } {
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let live = true;
-    setUrl(null);
-    setFailed(false);
-    artifactBlobUrl(id).then((u) => { if (!live) return; if (u) setUrl(u); else setFailed(true); });
-    return () => { live = false; };
-  }, [id]);
-  return { url, failed };
-}
 
 /** A web page Mercury saved or made (.html). */
 export function isWebPage(a: { name: string; mime: string }): boolean {
@@ -134,9 +123,16 @@ function Preview({ a }: { a: ArtifactItem }) {
 }
 
 function MediaPreview({ a }: { a: ArtifactItem }) {
-  const { url, failed } = useBlob(a.id);
-  if (failed) return <p className="text-sm text-red">Couldn't load the file.</p>;
-  if (!url) return <div className="flex items-center gap-2 text-sm text-ink3"><Spinner size={13} /> Loading {a.size > 20 * 1024 ** 2 ? `(${formatBytes(a.size)})` : ""}…</div>;
+  const { url, failed, progress, retry } = useArtifactBlob(a.id);
+  if (failed) return <div className="flex items-center gap-3 text-sm text-red">Couldn't load the file. <Button size="sm" variant="secondary" onClick={retry}>Retry</Button></div>;
+  if (!url) {
+    const pct = progress == null ? null : Math.round(progress * 100);
+    return (
+      <div className="flex items-center gap-2 text-sm text-ink3" role="progressbar" aria-valuenow={pct ?? undefined}>
+        <Spinner size={13} /> Loading{pct != null ? ` ${pct}%` : ""}{a.size > 1.5 * 1024 ** 2 ? ` of ${formatBytes(a.size)}` : ""}…
+      </div>
+    );
+  }
   if (a.kind === "image") return <img src={url} alt={a.name} className="mx-auto max-h-full max-w-full rounded-lg object-contain" />;
   if (a.kind === "video") return <video src={url} controls className="mx-auto max-h-full max-w-full rounded-lg bg-black" />;
   if (a.kind === "audio") return <audio src={url} controls className="w-full" />;

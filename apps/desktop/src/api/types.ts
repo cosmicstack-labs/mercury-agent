@@ -269,6 +269,8 @@ export interface ModelsResponse {
 
 export interface ChatSettings {
   bypassPermissions: boolean;
+  /** The owner's mode (ADR-053); older runtimes send only the flag. */
+  permissionMode?: "auto" | "ask-me" | "allow-all" | null;
   restrictUser: boolean;
   workspace: string;
 }

@@ -224,7 +224,8 @@ describe('/server pair', () => {
     const labels: string[] = [];
     const ui = { ...screen().ui, choose: async (_t: string, options: Array<{ value: string; label: string }>) => { labels.push(...options.map((o) => o.label)); return 'done'; } };
     await serverMenu(localServerOps(), ui);
-    expect(labels).toContain('Pair a phone (QR code)');
+    // First in the menu, said plainly.
+    expect(labels[0]).toMatch(/^▸ Pair a phone: show a QR code/);
   });
 
   function typing(answers: Array<string | null>) {

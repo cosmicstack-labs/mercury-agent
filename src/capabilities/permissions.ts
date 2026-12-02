@@ -45,7 +45,16 @@ export type { PermissionContext } from './permission-context.js';
 /** Owner-only approvals must not be answered by a channel's Allow All mode. */
 export interface AskOptions {
   alwaysAsk?: boolean;
+  /**
+   * For Auto mode (ADR-053): the action without the outside content that a
+   * prompt may quote. The injection guard sets it so the reviewer sees the
+   * call and a flag, never the text that may be trying to steer it.
+   */
+  review?: { action: string; outside?: { suspicious: boolean; leak?: string } };
 }
+
+/** Auto mode's decision for one question: 'yes' / 'no', or null when Auto mode doesn't apply here. */
+export type AutoReviewer = (prompt: string, options?: AskOptions) => Promise<'yes' | 'no' | null>;
 
 /**
  * Arguments as the owner sees them in an approval prompt. Up to 4,000
@@ -414,6 +423,12 @@ export class PermissionManager {
   private manifest: PermissionsManifest;
   private readonly cwd: string;
   private askHandler?: (prompt: string, options?: AskOptions) => Promise<string>;
+  private autoReviewer?: AutoReviewer;
+
+  /** Auto mode's reviewer (ADR-053), consulted before anyone is asked. */
+  setAutoReviewer(reviewer: AutoReviewer | undefined): void {
+    this.autoReviewer = reviewer;
+  }
   private approvedMcpResourcesByContext = new Map<string, Set<string>>();
   private turnAnswers: Array<{ action: string; answer: 'yes' | 'no' | 'always' }> = [];
   /**
@@ -657,6 +672,9 @@ export class PermissionManager {
       // The owner already said yes to this very call at the injection guard
       // (ADR-044): the tool's own approval doesn't ask a second time.
       if (ownerApprovedThisCall()) return 'yes';
+      // Auto mode (ADR-053): the reviewer answers instead of the owner, and never with "always".
+      const auto = this.autoReviewer ? await this.autoReviewer(prompt, options) : null;
+      if (auto) return auto;
       const answer = await (options ? handler(prompt, options) : handler(prompt));
       if (answer === 'yes' || answer === 'no' || answer === 'always') {
         const action = prompt.split('\n')[0].replace(/:.*$/, '').trim().slice(0, 40) || 'action';
