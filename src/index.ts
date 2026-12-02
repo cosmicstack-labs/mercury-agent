@@ -7,7 +7,11 @@ import { setMediaService } from './media/runtime.js';
 import { outputRoot } from './artifacts/output-dir.js';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { dirname, join, resolve as pathResolve } from 'node:path';
+import { basename, dirname, join, resolve as pathResolve } from 'node:path';
+import { ownerTasks, type OwnerTask } from './security/owner-tasks.js';
+import { ownerApprovals, type OwnerApproval } from './security/owner-approvals.js';
+import { uploadFileToCloud, downloadCloudFile } from './cloud/files.js';
+import type { ChannelAttachment } from './types/channel.js';
 import { Command } from 'commander';
 import { publishStatus, setStatusPublisher } from './core/provider-status.js';
 import { loadPermissionMode, savePermissionMode } from './capabilities/permission-mode-store.js';
@@ -139,6 +143,25 @@ import {
 import { runMcpDoctor, summarizeMcpConfig } from './capabilities/mcp/doctor.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+/**
+ * Upload the files a Cloud turn made (images, audio, video, PDFs) to Mercury
+ * Cloud storage and add their keys, so Cloud chat can show them. Anything that
+ * can't be uploaded is passed on without a key, as before.
+ */
+async function withCloudFileKeys(type: string, data: Record<string, unknown> | undefined): Promise<Record<string, unknown> | undefined> {
+  if (!data) return data;
+  const field = type === 'media_ready' ? 'artifacts' : 'items';
+  const items = Array.isArray(data[field]) ? data[field] as Array<Record<string, unknown>> : [];
+  const withKeys = await Promise.all(items.map(async (item) => {
+    const path = typeof item?.path === 'string' ? item.path : '';
+    const kind = typeof item?.kind === 'string' ? item.kind : '';
+    if (!path || !['image', 'audio', 'video', 'pdf'].includes(kind)) return item;
+    const ref = await uploadFileToCloud(path, typeof item.mime === 'string' ? item.mime : '', typeof item.name === 'string' ? item.name : basename(path));
+    return ref ? { ...item, cloudKey: ref.key } : item;
+  }));
+  return { ...data, [field]: withKeys };
+}
+
 let pkgVersion: string;
 try {
   // Dev-channel builds are stamped at compile time (MERCURY_CHANNEL_VERSION →
@@ -3074,9 +3097,45 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
             provider: getProviderLabel(config.providers.default),
             model: config.providers[config.providers.default]?.model ?? 'unknown',
             uptime: process.uptime(),
+            // Lets Mercury Cloud show the version and offer an update.
+            version: pkgVersion,
+            platform: `${process.platform}-${process.arch}`,
           },
           timestamp: new Date().toISOString(),
         });
+      });
+
+      // Owner tasks (ADR-048) and owner approvals reach Mercury Cloud too, so the
+      // owner sees them there. Cloud may answer an owner task (owner.task.answer);
+      // approvals are shown only, with no code, and are answered on the owner's
+      // own device or channel as before.
+      const sendOwnerTask = async (t: OwnerTask, change: 'new' | 'settled') => {
+        let media: Record<string, unknown> | undefined;
+        if (change === 'new' && t.media) {
+          const ref = await uploadFileToCloud(t.media.path, t.media.mimeType);
+          media = ref ? { kind: t.media.kind, mimeType: t.media.mimeType, key: ref.key } : { kind: t.media.kind, mimeType: t.media.mimeType, unavailable: true };
+        }
+        cloudClient?.send({
+          type: 'owner.task',
+          agentId: config.cloud.agentId,
+          payload: { change, id: t.id, title: t.title, prompt: t.prompt, who: t.who, link: t.link, answerKind: t.answerKind, expiresAt: t.expiresAt, status: t.status, ...(media ? { media } : {}) },
+          timestamp: new Date().toISOString(),
+        });
+      };
+      const sendOwnerApproval = (a: OwnerApproval, change: 'new' | 'decided') => {
+        cloudClient?.send({
+          type: 'owner.approval',
+          agentId: config.cloud.agentId,
+          payload: { change, id: a.id, kind: a.kind, title: a.title, detail: a.detail, who: a.who, expiresAt: a.expiresAt, status: a.status },
+          timestamp: new Date().toISOString(),
+        });
+      };
+      ownerTasks().onChange((t, change) => { void sendOwnerTask(t, change); });
+      ownerApprovals().onChange((a, change) => sendOwnerApproval(a, change));
+      // On every (re)connect Cloud starts from what is still waiting.
+      cloudClient.onConnected(() => {
+        for (const t of ownerTasks().pending()) void sendOwnerTask(t, 'new');
+        for (const a of ownerApprovals().pending()) sendOwnerApproval(a, 'new');
       });
 
       cloudClient.on('skill.install', async (msg) => {
@@ -3304,7 +3363,7 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
 
         const allowedControlTypes = new Set([
           'session.create', 'session.delete', 'session.archive', 'permission.resolve', 'choice.resolve',
-          'interaction.cancel', 'permission.mode', 'model.list', 'model.select', 'task.stop',
+          'interaction.cancel', 'permission.mode', 'model.list', 'model.select', 'task.stop', 'owner.task.answer',
         ]);
         if ((msg.agentId && msg.agentId !== config.cloud.agentId)
           || (controlType && (!allowedControlTypes.has(controlType) || typeof message === 'string'))
@@ -3429,6 +3488,25 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
           return;
         }
 
+        if (controlType === 'owner.task.answer') {
+          // The owner answering an owner task (a CAPTCHA, a code) from Mercury
+          // Cloud, their own account. Owner approvals are never answered here.
+          const taskId = typeof msg.payload?.taskId === 'string' ? msg.payload.taskId : '';
+          const answer = typeof msg.payload?.answer === 'string' ? msg.payload.answer : '';
+          const settled = !taskId ? null
+            : msg.payload?.decline === true ? ownerTasks().decline(taskId, 'cloud')
+            : ownerTasks().answer(taskId, answer, 'cloud');
+          cloudClient!.send({
+            type: 'owner.task.result',
+            agentId: config.cloud.agentId,
+            payload: settled
+              ? { requestId, taskId, ok: true, status: settled.status }
+              : { requestId, taskId, ok: false, error: 'This request is no longer waiting for an answer (it was answered, expired or cancelled).' },
+            timestamp: new Date().toISOString(),
+          });
+          return;
+        }
+
         const externalConversationId = `cloud:${conversationId || suppliedSessionId || 'default'}`;
         let cloudSession;
         try {
@@ -3509,7 +3587,26 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
                 return;
               }
             }
+            // Files the owner attached in Cloud chat: fetched from Cloud storage first.
+            const attachments: ChannelAttachment[] = [];
+            const attached = Array.isArray(msg.payload?.attachments) ? (msg.payload.attachments as Array<Record<string, unknown>>).slice(0, 5) : [];
+            for (const file of attached) {
+              if (typeof file?.key !== 'string' || typeof file?.name !== 'string') continue;
+              const path = await downloadCloudFile(file.key, file.name);
+              const mime = typeof file.mimeType === 'string' ? file.mimeType : undefined;
+              if (path) attachments.push({ kind: mime?.startsWith('image/') ? 'image' : 'document', path, mime, name: file.name });
+            }
+            if (attached.length > attachments.length) {
+              cloudClient!.sendStream({ conversationId, sessionId, requestId, event: 'notice', data: { message: `${attached.length - attachments.length} attached file(s) could not be fetched from Mercury Cloud.`, level: 'warning' } });
+            }
             webChannel.emitCloudMessage(message, requestId, sessionId, externalConversationId, messageId, (event) => {
+              // Files the turn made: uploaded to Cloud storage so Cloud chat can show them.
+              if (event.type === 'artifacts' || event.type === 'media_ready') {
+                void withCloudFileKeys(event.type, event.data).then((data) => {
+                  cloudClient!.sendStream({ conversationId, sessionId, requestId, event: event.type, data });
+                });
+                return true;
+              }
               const delivered = cloudClient!.sendStream({
                 conversationId,
                 sessionId,
@@ -3545,7 +3642,7 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
                 agent.researchMode.setOff();
               }
               return delivered;
-            });
+            }, attachments);
             cloudClient!.sendCommandAck(requestId);
           } catch (err: any) {
             cloudClient!.sendStream({

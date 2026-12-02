@@ -41,6 +41,10 @@ export type WSMessageType =
   | 'agent.heartbeat'
   | 'agent.state'
   | 'skill.ack'
+  // Owner tasks and approvals shown in Mercury Cloud; the result of answering a task there.
+  | 'owner.task'
+  | 'owner.approval'
+  | 'owner.task.result'
   | 'memory.dump'
   | 'conversation.dump'
   | 'agent.error'
