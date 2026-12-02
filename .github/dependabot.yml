@@ -1,0 +1,33 @@
+# Dependabot (#227): the October 2026 security release showed how much Mercury depends on the
+# runtime and its transitive tree for decoder-level fixes. Weekly, grouped, and with security
+# updates kept separate so a routine bump cannot hold one up.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One PR per week for routine bumps: a dozen separate PRs would go stale faster than they
+      # can be reviewed.
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+      # Security fixes land alone, so they never wait behind an unrelated breakage.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - "*"
