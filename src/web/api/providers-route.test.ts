@@ -69,6 +69,21 @@ describe('providers settings', () => {
     expect(body.setupRequired).toBe(false);
   });
 
+  it('lists and checks Rapid-MLX as a keyless local provider', async () => {
+    const res = await call('GET', '/api/providers/settings');
+    const body = await res.json() as ProviderSettingsBody;
+    expect(body.providers.find((p) => p.id === 'rapidMlx')).toMatchObject({
+      label: 'Rapid-MLX', kind: 'local', needsKey: false, baseUrl: 'http://127.0.0.1:8000/v1',
+    });
+
+    const model = 'qwen3.5-4b-4bit';
+    catalog.fn.mockResolvedValue({ recommendedModel: model, models: [] });
+    const check = await call('POST', '/api/providers/rapidMlx/check');
+    expect(await check.json()).toMatchObject({ ok: true, models: [model] });
+    const test = await call('POST', '/api/providers/rapidMlx/test');
+    expect(await test.json()).toMatchObject({ success: true, recommendedModel: model });
+  });
+
   it('checks an unsaved key: shape first, with no network call', async () => {
     const res = await call('POST', '/api/providers/anthropic/check', { apiKey: 'sk-wrong-shape-1234567890' });
     const body = await res.json() as CheckBody;

@@ -344,9 +344,9 @@ providers.post('/api/providers/:name/test', async (c) => {
     return c.json({ error: 'Provider not found' }, 400);
   }
 
-  // LiteLLM proxies, local Ollama, LM Studio, and Atomic Chat are keyless - only require baseUrl
+  // LiteLLM proxies, local Ollama, LM Studio, Atomic Chat, and Rapid-MLX are keyless.
   // Bedrock signs with AWS credentials and has a regional endpoint, so needs neither.
-  const needsKey = providerName !== 'bedrock' && providerName !== 'litellm' && providerName !== 'ollamaLocal' && providerName !== 'lmStudio' && providerName !== 'atomicChat';
+  const needsKey = providerName !== 'bedrock' && providerName !== 'litellm' && providerName !== 'ollamaLocal' && providerName !== 'lmStudio' && providerName !== 'atomicChat' && providerName !== 'rapidMlx';
   if (needsKey && !p.apiKey) {
     return c.json({ error: 'No API key configured' }, 400);
   }

@@ -92,6 +92,7 @@ export type ProviderName =
   | 'ollamaCloud'
   | 'ollamaLocal'
   | 'atomicChat'
+  | 'rapidMlx'
   | 'openaiCompat'
   | 'openrouter'
   | 'mimo'
@@ -151,6 +152,7 @@ export interface MercuryConfig {
     ollamaCloud: ProviderConfig;
     ollamaLocal: ProviderConfig;
     atomicChat: ProviderConfig;
+    rapidMlx: ProviderConfig;
     openaiCompat: ProviderConfig;
     openrouter: ProviderConfig;
     mimo: ProviderConfig;
@@ -529,6 +531,13 @@ export function getDefaultConfig(): MercuryConfig {
         baseUrl: getEnv('ATOMIC_CHAT_BASE_URL', 'http://127.0.0.1:1337/v1'),
         model: getEnv('ATOMIC_CHAT_MODEL', ''),
         enabled: getEnvBool('ATOMIC_CHAT_ENABLED', false),
+      },
+      rapidMlx: {
+        name: 'rapidMlx',
+        apiKey: '',
+        baseUrl: getEnv('RAPID_MLX_BASE_URL', 'http://127.0.0.1:8000/v1'),
+        model: getEnv('RAPID_MLX_MODEL', ''),
+        enabled: getEnvBool('RAPID_MLX_ENABLED', false),
       },
       openaiCompat: {
         name: 'openaiCompat',
@@ -952,7 +961,7 @@ export function isProviderConfigured(provider: ProviderConfig): boolean {
   if (provider.name === 'mercuryCloud') {
     return provider.model.length > 0;
   }
-  if (provider.name === 'ollamaLocal' || provider.name === 'atomicChat') {
+  if (provider.name === 'ollamaLocal' || provider.name === 'atomicChat' || provider.name === 'rapidMlx') {
     return provider.baseUrl.length > 0 && provider.model.length > 0;
   }
   if (provider.name === 'ollamaCloud') {

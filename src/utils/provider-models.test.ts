@@ -174,8 +174,8 @@ describe('buildModelCatalog', () => {
     expect(catalog.recommendedModel).toBe('qwen2.5-7b-instruct');
   });
 
-  it('uses the first model as recommended for Atomic Chat when no preferred list exists', () => {
-    const catalog = buildModelCatalog('atomicChat', [
+  it.each(['atomicChat', 'rapidMlx'] as const)('uses the first model as recommended for %s when no preferred list exists', (provider) => {
+    const catalog = buildModelCatalog(provider, [
       'ornith-9b',
       'qwen3-coder',
     ]);
@@ -186,6 +186,20 @@ describe('buildModelCatalog', () => {
 });
 
 describe('fetchProviderModelCatalog', () => {
+  it('lists Rapid-MLX models from /v1/models without credentials', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      data: [{ id: 'qwen3.5-4b-4bit' }, { id: 'custom-chat' }],
+    })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const catalog = await fetchProviderModelCatalog('rapidMlx', {
+      name: 'rapidMlx', apiKey: '', baseUrl: 'http://127.0.0.1:8000/v1', model: '', enabled: true,
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:8000/v1/models', expect.objectContaining({ headers: {} }));
+    expect(catalog).toEqual({ recommendedModel: 'qwen3.5-4b-4bit', models: ['custom-chat'] });
+  });
+
   const grokConfig = {
     name: 'grok' as const,
     apiKey: 'test-grok-key',
@@ -323,12 +337,12 @@ describe('fetchProviderModelCatalog', () => {
 
 describe('model lists behind Basic auth', () => {
   const expected = `Basic ${Buffer.from('alice:s3cret').toString('base64')}`;
-  const cfg = (name: 'ollamaLocal' | 'openaiCompat' | 'lmStudio' | 'litellm' | 'atomicChat') => ({
+  const cfg = (name: 'ollamaLocal' | 'openaiCompat' | 'lmStudio' | 'litellm' | 'atomicChat' | 'rapidMlx') => ({
     name, apiKey: '', baseUrl: 'https://ollama.example.test/v1', model: 'm', enabled: true,
     username: 'alice', password: 's3cret',
   });
 
-  it.each([['ollamaLocal'], ['openaiCompat'], ['lmStudio'], ['litellm'], ['atomicChat']] as const)('%s sends the Basic header when listing models', async (name) => {
+  it.each([['ollamaLocal'], ['openaiCompat'], ['lmStudio'], ['litellm'], ['atomicChat'], ['rapidMlx']] as const)('%s sends the Basic header when listing models', async (name) => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ models: [{ name: 'm' }], data: [{ id: 'm' }] }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
 

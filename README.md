@@ -234,6 +234,7 @@ Persistent specialists that run beside the main agent without blocking it.
 | Ollama Cloud | `gpt-oss:120b` | `OLLAMA_CLOUD_API_KEY` |
 | Ollama Local | your local model | none |
 | LM Studio | your local model | none |
+| Rapid-MLX | your local model | none |
 | OpenAI-compatible | any | `OPENAI_COMPAT_API_KEY` and `OPENAI_COMPAT_BASE_URL` |
 | OpenRouter | any namespaced id, e.g. `anthropic/claude-sonnet-4.6` | `OPENROUTER_API_KEY` |
 
@@ -243,7 +244,7 @@ LiteLLM, Atomic Chat and GitHub Copilot endpoints are also available through `me
 
 **Amazon Bedrock** uses the standard AWS credential chain, including IAM Identity Center (SSO) profiles. Set `BEDROCK_ENABLED=true`, `BEDROCK_REGION` and `BEDROCK_MODEL`, and optionally `BEDROCK_AWS_PROFILE`. Foundation model IDs and inference profile IDs both work. The Settings model check needs `bedrock:ListInferenceProfiles` and `bedrock:ListFoundationModels`; `BEDROCK_BASE_URL` overrides the endpoint.
 
-**A server behind a username and password** (for example Ollama behind nginx) works with Ollama Local, OpenAI-compatible, LM Studio, LiteLLM and Atomic Chat: set `username` and `password` on the provider in `mercury.yaml` and Mercury sends HTTP Basic auth. Use `https://` for anything not on your own machine (behind Cloudflare, use Full (strict) SSL).
+**A server behind a username and password** (for example Ollama behind nginx) works with Ollama Local, OpenAI-compatible, LM Studio, LiteLLM, Atomic Chat and Rapid-MLX: set `username` and `password` on the provider in `mercury.yaml` and Mercury sends HTTP Basic auth. Use `https://` for anything not on your own machine (behind Cloudflare, use Full (strict) SSL).
 
 ```yaml
 providers:
