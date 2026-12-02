@@ -3392,13 +3392,13 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
             return;
           }
           if (action === 'allow-all') {
-            // Acting without asking, switched on from Cloud: the owner confirms it first.
-            cloudClient!.sendStream({ conversationId, sessionId: suppliedSessionId, requestId, event: 'notice', data: { message: 'Waiting for the owner to approve Allow All on their own device…' } });
-            const { askOwner } = await import('./security/owner-approvals.js');
-            if (!(await askOwner({ title: 'Turn on Allow All for a chat, from Mercury Cloud', who: 'Mercury Cloud' }))) {
-              cloudClient!.sendStream({ conversationId, sessionId: suppliedSessionId, requestId, event: 'error', data: { message: 'The owner did not approve Allow All.' } });
-              return;
-            }
+            // Mercury Cloud is the owner's own paired account, so its choice of
+            // Allow All applies at once, as it does in the terminal or Mercury
+            // Desktop. Other remote requests (devices, skill installs from Cloud)
+            // still ask the owner. Kept in the security log either way.
+            const { audit } = await import('./security/audit.js');
+            audit('action.allowed', { who: 'Mercury Cloud', detail: `Turn on Allow All for chat ${suppliedSessionId}`, by: 'cloud' });
+            logger.info({ sessionId: suppliedSessionId }, 'Allow All turned on from Mercury Cloud');
           }
           webChannel.setSessionPermissionMode(suppliedSessionId, action);
           cloudClient!.sendStream({
