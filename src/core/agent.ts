@@ -21,6 +21,7 @@ import { ownerTasks, ownerTaskSettledText, ownerTaskText, parseOwnerTaskReply } 
 import { reachService } from '../reach/service.js';
 import { approvalAnsweredText, approvalRequestText, isOwnerSender, newLocationText, parseApprovalReply } from '../security/approval-messages.js';
 import { audit } from '../security/audit.js';
+import { loadPermissionMode } from '../capabilities/permission-mode-store.js';
 import { setApprovalRoutes } from '../web/owner-gate.js';
 import { onDeviceNewLocation } from '../web/middleware.js';
 import { artifactKindLabel, artifactRef, formatBytes } from '../artifacts/ref.js';
@@ -30,6 +31,7 @@ import { createProvider } from '../providers/registry.js';
 import type { BaseProvider } from '../providers/base.js';
 import { Lifecycle } from './lifecycle.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { BlockCounter, noteAutoBlock, reviewAction } from '../security/auto-mode.js';
 import { runInTurnScope } from '../utils/turn-scope.js';
 import { claimToolImagesForTurn } from '../capabilities/tool-images.js';
 import { TurnGovernor, machineFacts, resolveTurnLimit, type GovernedTurn } from './turn-governor.js';
@@ -1802,6 +1804,85 @@ export class Agent {
     turn.abortReason = 'stopped';
     turn.abort.abort();
     return { ok: true };
+  }
+
+  /** Repeated Auto mode blocks per chat (three in a row, or twenty, stop the turn). */
+  private readonly autoBlocks = new BlockCounter();
+
+  /**
+   * Auto mode (ADR-053): where Mercury would ask the owner, a reviewer model
+   * decides. Applies on the owner's own surfaces (the terminal and Mercury
+   * Code, Desktop, the web dashboard, the phone apps) when the saved mode is
+   * Auto; null everywhere else, so the usual question is asked. Bots keep
+   * their own rules (ADR-047), chat apps their Ask Me / Allow All.
+   */
+  async reviewForAutoMode(prompt: string, options?: import('../capabilities/permissions.js').AskOptions): Promise<'yes' | 'no' | null> {
+    if (!this.inAutoMode()) return null;
+    const channelType = this.capabilities.permissions.getCurrentChannelType();
+    const msg = this.currentMessage;
+    const action = options?.review?.action ?? prompt;
+    const verdict = await reviewAction({
+      action,
+      ownerMessages: this.ownerMessagesForReview(msg),
+      cwd: this.capabilities.getCwd(),
+      environment: this.config.autoMode?.environment,
+      ...(options?.review?.outside ? { outside: options.review.outside } : {}),
+    }, (system, user, maxOutputTokens) => this.reviewerCall(system, user, maxOutputTokens));
+    const what = action.split('\n')[0].slice(0, 160);
+    audit(verdict.allow ? 'auto.allowed' : 'auto.blocked', { who: channelType, by: 'auto', detail: `${what}${verdict.allow ? '' : ` — ${verdict.category ? `${verdict.category}: ` : ''}${verdict.reason}`}` });
+    logger.info({ allow: verdict.allow, stage: verdict.stage, category: verdict.category, what }, 'Auto mode decided');
+    if (verdict.allow) {
+      this.autoBlocks.record(this.turn()?.laneKey ?? channelType, true);
+      return 'yes';
+    }
+    noteAutoBlock(action, verdict);
+    if (this.autoBlocks.record(this.turn()?.laneKey ?? channelType, false)) {
+      // Blocked again and again: stop rather than keep trying (the owner changes the mode or the request).
+      noteAutoBlock(action, { allow: false, reason: 'Auto mode blocked several actions in this task, so the task was stopped. Switch to Ask Me with /permissions to approve them yourself, or ask for something else.', stage: 2 });
+      const turn = this.turn();
+      if (turn?.abort) { turn.abortReason = 'stopped'; turn.abort.abort(); }
+    }
+    return 'no';
+  }
+
+  /** Auto mode applies to the calling turn: the owner's own surface, with Auto saved (ADR-053). */
+  private inAutoMode(): boolean {
+    if (loadPermissionMode() !== 'auto') return false;
+    const p = this.capabilities.permissions;
+    const channelType = p.getCurrentChannelType();
+    return (channelType === 'cli' || channelType === 'web') && p.getCurrentSenderRole() !== 'member';
+  }
+
+  /** The owner's own words in this chat, oldest first, ending with the current message. */
+  private ownerMessagesForReview(msg: ChannelMessage | null): string[] {
+    if (!msg) return [];
+    const out: string[] = [];
+    try {
+      const external = msg.channelType === 'cli' ? 'current' : typeof msg.metadata?.externalConversationId === 'string' ? msg.metadata.externalConversationId : msg.channelId;
+      const sessionId = sessionOf(msg) ?? this.sessions.getByBinding(msg.channelType, external)?.id;
+      if (sessionId) {
+        for (const m of this.sessions.get(sessionId).messages) {
+          if (m.kind !== 'message' || m.role !== 'user' || m.metadata?.senderRole === 'member') continue;
+          if (m.externalMessageId === msg.id) continue;
+          out.push(m.content);
+        }
+      }
+    } catch (err) {
+      logger.debug({ err }, 'Chat history unavailable for Auto mode');
+    }
+    out.push(msg.content);
+    return out.slice(-8);
+  }
+
+  /** One reviewer call on the model the owner chose (autoMode.model, else the chat default), counted in the budget. */
+  private async reviewerCall(system: string, user: string, maxOutputTokens: number): Promise<string> {
+    const named = this.config.autoMode?.provider?.trim();
+    const provider = (named && this.providers.getUsable?.(named)) || this.providers.getDefault();
+    const result = await generateText({ model: provider.getModelInstance() as Parameters<typeof generateText>[0]['model'], system, messages: [{ role: 'user', content: user }], maxOutputTokens });
+    const inputTokens = result.usage?.inputTokens ?? 0;
+    const outputTokens = result.usage?.outputTokens ?? 0;
+    this.tokenBudget.recordUsage({ provider: provider.name, model: provider.getModel(), inputTokens, outputTokens, totalTokens: inputTokens + outputTokens, channelType: 'internal', agentId: this.config.cloud.agentId || undefined });
+    return result.text;
   }
 
   /** One small model call: does this message ask for a full research article? */
@@ -4401,7 +4482,7 @@ export class Agent {
                       }, 'Mercury Autopilot: productive iteration detected — continuing');
                     } else if (analysis.verdict === 'suspicious') {
                       // Suspicious but not definitively stuck — observe further
-                      if (this.capabilities.permissions.isAutoApproveAll()) {
+                      if (this.capabilities.permissions.isAutoApproveAll() || this.inAutoMode()) {
                         selfCheckCount++;
                         if (selfCheckCount >= MAX_SELF_CHECKS) {
                           // Escalate: ask AI for final verdict
@@ -4438,7 +4519,7 @@ export class Agent {
                       }
                     } else {
                       // verdict === 'stuck'
-                      if (this.capabilities.permissions.isAutoApproveAll()) {
+                      if (this.capabilities.permissions.isAutoApproveAll() || this.inAutoMode()) {
                         logger.warn({ tool: analysis.tool, count: analysis.count, diversity: analysis.paramDiversity, successRate: analysis.successRate }, 'Mercury Autopilot: stuck loop detected');
                         await channel.send(`☿ **Mercury Autopilot** · ${analysis.tool} is stuck (${analysis.count} calls, ${Math.round(analysis.paramDiversity * 100)}% diversity, ${Math.round(analysis.successRate * 100)}% success). Stopping this path.`, msg.channelId).catch((e) => logger.warn({ e }, 'channel send failed'));
                         loopAbortController.abort();
@@ -5030,7 +5111,8 @@ export class Agent {
             this.markProgress('Waiting for your decision...');
             this.pushLiveActivity('Waiting for your decision', 'continuation requires approval');
             const reason = `Mercury has already made ${continuationAttempt} automatic continuation attempts without completing the task (the runaway backstop).`;
-            const shouldContinue = channel && msg.channelType !== 'internal'
+            // Auto mode never asks (ADR-053): the backstop stops and says so.
+            const shouldContinue = channel && msg.channelType !== 'internal' && !this.inAutoMode()
               ? await channel.askToContinue(
                 `${reason} Existing files and completed tool work have been preserved. Continue with another inspected attempt?`,
                 msg.channelId,

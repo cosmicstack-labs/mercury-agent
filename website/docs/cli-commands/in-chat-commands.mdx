@@ -13,7 +13,7 @@ Type these during a conversation with Mercury. Most work in both CLI and Telegra
 | `/status` | Show agent name, provider, budget, and channels |
 | `/progress` | Show live status for the current long-running task |
 | `/` or `/menu` | CLI only: open the arrow-key command picker |
-| `/permissions` | Change permission mode (Ask Me / Allow All) |
+| `/permissions` | Change permission mode (Auto / Ask Me / Allow All); `/permissions auto` switches directly |
 | `/models` | List configured models/providers for this session |
 | `/models use <provider>` | Switch the current session model/provider |
 | `/image <prompt>` | Make an image with an image model; add `--landscape` or `--portrait`, or `--model provider::model`. Send a photo with it to edit that photo |
@@ -47,6 +47,8 @@ Type these during a conversation with Mercury. Most work in both CLI and Telegra
 | `/google connect <address>` | Finish a sign-in from another device: the address the browser ended on |
 | `/google status` | Show the Google account and the security checks |
 | `/google disconnect` | Sign gws out on the computer Mercury runs on |
+| `/server` | [Remote access and security](../desktop/remote-access): devices, approvals, allowed addresses (on the computer Mercury runs on) |
+| `/server pair [address]` | Show a QR code to [pair a phone](../desktop/remote-access#connect-a-phone) (a one-time code, 5 minutes) |
 | `/memory` | View and manage second brain memory |
 | `/tasks` | List scheduled tasks |
 | `/stream` | Toggle Telegram text streaming (on/off) |

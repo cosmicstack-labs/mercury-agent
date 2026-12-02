@@ -76,18 +76,70 @@ export const artifactsApi = {
 /**
  * The file, as a blob URL (an <img> or <video> can't send the auth header).
  * Kept for the session, the oldest released past 40 so memory stays bounded.
+ * While it downloads, artifactProgress / onArtifactProgress say how far it got.
  */
 const cache = new Map<string, Promise<string | null>>();
+const progress = new Map<string, number | null>();
+const listeners = new Map<string, Set<(p: number | null) => void>>();
+
+function setProgress(id: string, p: number | null): void {
+  progress.set(id, p);
+  for (const fn of listeners.get(id) ?? []) fn(p);
+}
+
+/** How far a download got: 0..1, or null when the size isn't known (or it hasn't started). */
+export function artifactProgress(id: string): number | null {
+  return progress.get(id) ?? null;
+}
+
+export function onArtifactProgress(id: string, fn: (p: number | null) => void): () => void {
+  const set = listeners.get(id) ?? new Set();
+  set.add(fn);
+  listeners.set(id, set);
+  return () => { set.delete(fn); if (!set.size) listeners.delete(id); };
+}
+
+/** Drop a failed (or stale) download so the next request fetches it again. */
+export function forgetArtifactBlob(id: string): void {
+  const hit = cache.get(id);
+  cache.delete(id);
+  progress.delete(id);
+  void hit?.then((u) => { if (u) URL.revokeObjectURL(u); });
+}
+
+async function download(id: string): Promise<string | null> {
+  const r = await fetch(apiUrl(`/api/artifacts/${encodeURIComponent(id)}/file`), { headers: authHeaders() });
+  if (!r.ok) return null;
+  const total = Number(r.headers.get("content-length")) || 0;
+  const type = r.headers.get("content-type") ?? "";
+  if (!r.body || !total) return URL.createObjectURL(await r.blob());
+  const reader = r.body.getReader();
+  const parts: BlobPart[] = [];
+  let got = 0;
+  setProgress(id, 0);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    got += value.byteLength;
+    setProgress(id, Math.min(1, got / total));
+  }
+  return URL.createObjectURL(new Blob(parts, { type }));
+}
+
 export function artifactBlobUrl(id: string): Promise<string | null> {
   let hit = cache.get(id);
   if (!hit) {
-    hit = fetch(apiUrl(`/api/artifacts/${encodeURIComponent(id)}/file`), { headers: authHeaders() })
-      .then(async (r) => (r.ok ? URL.createObjectURL(await r.blob()) : null))
-      .catch(() => null);
+    hit = download(id).catch(() => null).then((u) => {
+      // A failure isn't kept: the next look tries again.
+      if (!u) { cache.delete(id); progress.delete(id); }
+      return u;
+    });
     cache.set(id, hit);
     if (cache.size > 40) {
       const [oldest, url] = cache.entries().next().value as [string, Promise<string | null>];
       cache.delete(oldest);
+      progress.delete(oldest);
       void url.then((u) => { if (u) URL.revokeObjectURL(u); });
     }
   }

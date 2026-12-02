@@ -1,4 +1,4 @@
-import { Activity, Info, MessagesSquare, Palette, Server, Sparkles, UserRound } from "lucide-react";
+import { Activity, Info, MessagesSquare, Palette, QrCode, Server, Sparkles, UserRound } from "lucide-react";
 import { ImageSettings } from "./Images";
 import { UpdatesSettings } from "~/updates/UpdatesSettings";
 import { useEffect, useState } from "react";
@@ -24,13 +24,15 @@ import { ConcurrencySettings } from "./Concurrency";
 import { ChannelsSettings } from "./Channels";
 import { isVisible, orderedIds, useContributions, type ContributionArea } from "~/extensions/registry";
 import { NotificationsSettings } from "./Notifications";
+import { PairPhone, canPairHere } from "./PairPhone";
+import { RemoteAccess } from "~/components/ServerPanel";
 
 /**
  * Settings: a short list of groups on the left; a group with more than one
  * page shows them as tabs across the top. Everything about the models
  * (which ones, voice, what they may spend) sits together under AI.
  */
-type Section = "profile" | "models" | "images" | "voice" | "budgets" | "concurrency" | "channels" | "notifications" | "appearance" | "statusbar" | "startup" | "connections" | "devices" | "analytics" | "about";
+type Section = "profile" | "models" | "images" | "voice" | "budgets" | "concurrency" | "channels" | "notifications" | "appearance" | "statusbar" | "startup" | "connections" | "remote" | "devices" | "analytics" | "about";
 
 type GroupId = "profile" | "ai" | "messaging" | "app" | "connections" | "analytics" | "about";
 
@@ -39,7 +41,7 @@ const GROUPS: Array<{ id: GroupId; label: string; icon: typeof Palette; tabs: Ar
   { id: "ai", label: "AI", icon: Sparkles, tabs: [{ id: "models", label: "Models" }, { id: "images", label: "Media" }, { id: "voice", label: "Voice" }, { id: "budgets", label: "Budgets" }, { id: "concurrency", label: "Chats at once" }] },
   { id: "messaging", label: "Messaging", icon: MessagesSquare, tabs: [{ id: "channels", label: "Channels" }, { id: "notifications", label: "Notifications" }] },
   { id: "app", label: "App", icon: Palette, tabs: [{ id: "appearance", label: "Appearance" }, { id: "statusbar", label: "Status bar" }, { id: "startup", label: "Start-up" }] },
-  { id: "connections", label: "Connections", icon: Server, tabs: [{ id: "connections", label: "Runtimes" }, { id: "devices", label: "Paired devices" }] },
+  { id: "connections", label: "Connections", icon: Server, tabs: [{ id: "connections", label: "Runtimes" }, { id: "remote", label: "Remote access" }, { id: "devices", label: "Paired devices" }] },
   { id: "analytics", label: "Activity", icon: Activity, tabs: [{ id: "analytics", label: "Activity" }] },
   { id: "about", label: "About", icon: Info, tabs: [{ id: "about", label: "About" }] },
 ];
@@ -113,7 +115,8 @@ export function SettingsView({ connection, health, onSwitchConnection }: { conne
             {section === "statusbar" && <StatusBarSettings />}
             {section === "analytics" && <Analytics />}
             {section === "connections" && <Connections current={connection} health={health} onSwitchConnection={onSwitchConnection} />}
-            {section === "devices" && <Devices current={connection} />}
+            {section === "remote" && <RemoteAccessSettings />}
+            {section === "devices" && <Devices current={connection} health={health} />}
             {section === "startup" && <Startup />}
             {section === "about" && <About health={health} onAnalytics={() => go("analytics")} />}
           </div>
@@ -193,10 +196,22 @@ function Connections({ current, health, onSwitchConnection }: { current: Connect
   );
 }
 
-function Devices({ current }: { current: Connection }) {
+/** /server as a page: every control on Mercury's own computer; elsewhere, where to manage it. */
+function RemoteAccessSettings() {
+  const [pair, setPair] = useState<string | null>(null);
+  return (
+    <section className="flex flex-col gap-4">
+      <p className="text-sm text-ink3">Which other devices can reach this Mercury, and how. The same as typing /server in the chat.</p>
+      <RemoteAccess pair={pair} onPair={setPair} />
+    </section>
+  );
+}
+
+function Devices({ current, health }: { current: Connection; health: HealthInfo }) {
   const [devices, setDevices] = useState<DeviceSummary[]>([]);
   const [self, setSelf] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
+  const [pairing, setPairing] = useState(false);
   async function load() {
     try {
       const res = await api.auth.devices();
@@ -210,7 +225,13 @@ function Devices({ current }: { current: Connection }) {
   if (!supported) return <p className="text-sm text-ink3">This runtime does not support paired devices yet (needs Mercury 1.5).</p>;
   return (
     <section className="flex flex-col gap-3">
-      <p className="text-sm text-ink3">Devices paired with {current.name}. Revoke one and it is signed out at once.</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-ink3">Devices paired with {current.name}. Revoke one and it is signed out at once.</p>
+        {canPairHere(current.kind, health.features) && <Button size="md" variant="primary" className="shrink-0" onClick={() => setPairing(true)}><QrCode size={15} /> Pair a phone</Button>}
+      </div>
+      <Dialog open={pairing} onOpenChange={setPairing} title="Pair a phone" description="Scan the code with the Mercury app on your phone.">
+        {pairing && <PairPhone onPaired={() => void load()} onClose={() => setPairing(false)} />}
+      </Dialog>
       <div className="overflow-hidden rounded-lg border border-line bg-surface">
         {devices.length === 0 && <p className="px-4 py-3 text-xs text-ink4">No devices paired. This app attaches with the local token.</p>}
         {devices.map((d) => (

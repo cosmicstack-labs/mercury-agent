@@ -52,7 +52,7 @@ import { CLIChannel } from '../../channels/cli.js';
 import { formatToolStep, type NarrativeStep } from '../../utils/tool-label.js';
 import { getTelegramHelp, getDiscordHelp, getSlackHelp } from '../../utils/manual.js';
 import { WebChannel } from '../../channels/web.js';
-import { describePermissionMode, loadPermissionMode, savePermissionMode } from '../../capabilities/permission-mode-store.js';
+import { describePermissionMode, loadPermissionMode, PERMISSION_MODE_CHOICES, PERMISSION_MODE_LABEL, savePermissionMode } from '../../capabilities/permission-mode-store.js';
 import type { ArrowSelectOption } from '../../utils/arrow-select.js';
 import { PLAYER_CONTROLS, handlePlayerAction, formatNowPlaying } from '../../spotify/ui.js';
 import { getCloudTokenStore } from '../../cloud/token-store.js';
@@ -94,14 +94,8 @@ async function pickOnOwnerScreen(agent: Agent, channel: CLIChannel | WebChannel,
  */
 async function offerPermissionMode(agent: Agent, channel: CLIChannel | WebChannel, channelId: string, question: string): Promise<void> {
   if (channel instanceof CLIChannel) {
-    const mode = await channel.askPermissionMode(loadPermissionMode() ?? undefined);
-    if (mode === 'allow-all') {
-      agent.capabilities.permissions.setAutoApproveAll(true);
-      agent.capabilities.permissions.addTempScope('/', true, true);
-    } else {
-      agent.capabilities.permissions.setAutoApproveAll(false);
-    }
-    const chosen = mode === 'allow-all' ? 'allow-all' : 'ask-me';
+    const chosen = await channel.askPermissionMode(loadPermissionMode() ?? undefined);
+    applyOwnerPermissionMode(agent, chosen);
     savePermissionMode(chosen);
     channel.setPermissionModeStatus(chosen);
     publishStatus();
@@ -111,14 +105,11 @@ async function offerPermissionMode(agent: Agent, channel: CLIChannel | WebChanne
   // The attached terminal and the dashboard (channel type 'web').
   const current = loadPermissionMode() ?? (channel.getSettings().bypassPermissions ? 'allow-all' : 'ask-me');
   const picked = await channel.presentChoicePrompt(
-    `${question} (now: ${current === 'allow-all' ? 'Allow All' : 'Ask Me'})`,
-    [
-      { value: 'ask-me', label: 'Ask Me: ask before writing files or running commands' },
-      { value: 'allow-all', label: 'Allow All: just do it (blocked commands stay blocked)' },
-    ],
+    `${question} (now: ${PERMISSION_MODE_LABEL[current]})`,
+    PERMISSION_MODE_CHOICES.map((o) => ({ ...o })),
     channelId,
   );
-  if (picked !== 'ask-me' && picked !== 'allow-all') {
+  if (picked !== 'auto' && picked !== 'ask-me' && picked !== 'allow-all') {
     await channel.send(`${describePermissionMode(current)} Unchanged. /permissions switches any time.`, channelId);
     return;
   }
@@ -126,6 +117,15 @@ async function offerPermissionMode(agent: Agent, channel: CLIChannel | WebChanne
   savePermissionMode(picked);
   publishStatus();
   await channel.send(`${describePermissionMode(picked)} Saved: Mercury remembers this. Change it any time with /permissions.`, channelId);
+}
+
+/**
+ * The terminal's own grant for a mode: Allow All approves everything; Auto and Ask Me
+ * approve nothing up front (Auto's reviewer answers where Ask Me would ask, ADR-053).
+ */
+function applyOwnerPermissionMode(agent: Agent, mode: 'auto' | 'ask-me' | 'allow-all'): void {
+  agent.capabilities.permissions.setAutoApproveAll(mode === 'allow-all');
+  if (mode === 'allow-all') agent.capabilities.permissions.addTempScope('/', true, true);
 }
 
 export async function handleChatCommand(agent: Agent, content: string, channelType: string, channelId: string): Promise<boolean> {
@@ -246,12 +246,11 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
   }
 
   // Direct form: /permissions allow-all | /permissions ask-me (owner's terminal or dashboard).
-  const directMode = /^\/permissions\s+(allow-all|ask-me)$/.exec(cmd)?.[1] as 'allow-all' | 'ask-me' | undefined;
+  const directMode = /^\/permissions\s+(auto|allow-all|ask-me)$/.exec(cmd)?.[1] as 'auto' | 'allow-all' | 'ask-me' | undefined;
   if (directMode && (channel instanceof WebChannel || (channelType === 'cli' && channel instanceof CLIChannel))) {
     if (channel instanceof WebChannel) channel.setBypassPermissions(directMode === 'allow-all');
     else {
-      agent.capabilities.permissions.setAutoApproveAll(directMode === 'allow-all');
-      if (directMode === 'allow-all') agent.capabilities.permissions.addTempScope('/', true, true);
+      applyOwnerPermissionMode(agent, directMode);
       if (channel instanceof CLIChannel) channel.setPermissionModeStatus(directMode);
     }
     savePermissionMode(directMode);
@@ -1275,6 +1274,21 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
           // Shown in the menu, not the transcript.
           secret: (text, copy) => acknowledgeSecret(select, text, copy),
           ask: async (title, hint) => (await input(title, hint)) || null,
+          terminal: true,
+          waitFor: async (text, until) => {
+            const done = new AbortController();
+            let settled = false;
+            const finish = () => { settled = true; done.abort(); };
+            void until.then(finish, finish);
+            try {
+              await select(text, [{ value: 'cancel', label: 'Cancel this code' }], done.signal);
+              return null;
+            } catch (err) {
+              if (settled) return await until;
+              await ops.cancelPair();
+              throw err;
+            }
+          },
         });
       });
       return true;

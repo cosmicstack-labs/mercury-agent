@@ -225,7 +225,7 @@ export async function inputWithKeys(title: string, config: TextInputConfig = {})
       if (key?.ctrl && key.name === 'u') { value = ''; render(); return; }
       if (key?.ctrl || key?.meta) return;
       // Printable text, including a paste (several characters in one event).
-      const text = (input ?? '').replace(/[\x00-\x1f\x7f]/g, '');
+      const text = [...(input ?? '')].filter((ch) => ch.charCodeAt(0) >= 0x20 && ch.charCodeAt(0) !== 0x7f).join('');
       if (text) { value = (value + text).slice(0, 200); render(); }
     };
     if (canUseRawMode) stdin.setRawMode(true);

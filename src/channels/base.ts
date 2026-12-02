@@ -1,6 +1,6 @@
 import type { ChannelType, ChannelMessage } from '../types/channel.js';
 
-export type PermissionMode = 'allow-all' | 'ask-me';
+export type PermissionMode = 'auto' | 'allow-all' | 'ask-me';
 
 /** A tappable button that runs a slash command as if the user had typed it (ADR-023). */
 export interface ChannelAction {

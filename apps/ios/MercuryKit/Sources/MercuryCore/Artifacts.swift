@@ -209,18 +209,14 @@ extension MercuryClient {
     return try await decode(ArtifactPage.self, request("GET", "/api/artifacts?" + (c.percentEncodedQuery ?? "")))
   }
 
-  /// Downloads an artifact's file (it needs the Bearer token, so no plain URL loading) into the caches folder.
-  public func download(_ id: String, name: String) async throws -> URL {
+  /// Downloads an artifact's file (it needs the Bearer token, so no plain URL loading) into the
+  /// caches folder, under its real name. `progress` hears 0…1 as bytes arrive.
+  public func download(_ id: String, name: String, progress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
     let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "artifacts/\(id)")
-    let dest = dir.appending(path: name.isEmpty ? "file" : name)
+    let dest = dir.appending(path: name.isEmpty ? "file" : name.replacingOccurrences(of: "/", with: "-"))
     if FileManager.default.fileExists(atPath: dest.path) { return dest }
     let r = try request("GET", "/api/artifacts/\(id)/file", timeout: 120)
-    let (tmp, res) = try await session.download(for: r)
-    guard (res as? HTTPURLResponse)?.statusCode == 200 else { throw MercuryError.server((res as? HTTPURLResponse)?.statusCode ?? 0, "Couldn't download it.") }
-    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    try? FileManager.default.removeItem(at: dest)
-    try FileManager.default.moveItem(at: tmp, to: dest)
-    return dest
+    return try await downloadFile(r, to: dest, progress: progress)
   }
 
   /// An image's bytes, for thumbnails.

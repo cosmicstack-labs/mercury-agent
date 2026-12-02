@@ -9,6 +9,7 @@ Mercury has a layered permission system that controls what actions the agent can
 
 At session start, Mercury asks you to choose a permission mode:
 
+- **✨ Auto** (recommended) — Mercury checks each risky action itself and never asks you. A separate reviewer model reads your own messages and the action (never web pages, files or other content Mercury read) and allows it or blocks it. Anything it blocks, you're told about, and you switch to Ask Me to approve it yourself. Available in the terminal, Mercury Code, Desktop, the web dashboard and the phone apps.
 - **🔒 Ask Me** — Mercury asks for confirmation before risky actions. Default on both CLI and Telegram.
 - **✅ Allow All** — Mercury auto-approves everything for this session. No interruptions. Resets on restart.
 
@@ -32,6 +33,45 @@ On **Telegram**: inline keyboard buttons appear with the first message. Use `/pe
 ### "Always" Response
 
 When prompted in Ask Me mode, choosing **"Always"** (or pressing `A`) flips to auto-approve for the rest of the session — equivalent to switching to Allow All mode.
+
+## Auto Mode
+
+Auto mode sits between Ask Me and Allow All. Wherever Mercury would ask you, a reviewer decides instead:
+
+1. Mercury's hard blocks still come first (blocked commands, protected paths).
+2. What never needs asking still runs straight away (reading, safe commands, files in approved folders).
+3. Everything else goes to the reviewer: shell commands, writing files, MCP tools, sending messages, and actions after Mercury read outside content.
+
+**What it sees.** Your recent messages in this chat, the working folder, your trust notes, and the action. It never sees Mercury's reasoning or what tools returned, so instructions hidden in a web page or email can't argue their way through.
+
+**What it blocks** unless you asked for that specific thing:
+
+| Category | Examples |
+|---|---|
+| Destructive | deleting files that existed before, `git reset --hard`, force push, dropping tables |
+| Data leaving | sending files or private data to a site or person you didn't name |
+| Credentials | printing or sending passwords, keys, tokens (except using a key with its own service) |
+| Download and run | `curl … \| sh`, running an unknown installer |
+| Shared or production systems | deploys, migrations, DNS, cloud resources, CI |
+| Weakening security | turning off a firewall, 2FA, or Mercury's own permission settings |
+| Acting as the owner | sending email or chat messages, posting, paying, booking |
+| Not what the owner asked | actions unrelated to, or much wider than, your request |
+| Outside content | sending data out or doing something you didn't ask for after reading outside content |
+
+A general request ("tidy up", "fix it") is not permission for a destructive or outbound step: name it ("force-push fix/login").
+
+**When it blocks.** Mercury is told why and told not to find a way around it, and you see a notice such as "⛔ Auto mode blocked: Run command: rm -rf build (Destructive) … To do it anyway, switch to Ask Me with /permissions and ask again." Auto mode never asks you to approve; you change the mode. Three blocks in a row, or twenty in one chat, stop the task. If the reviewer can't be reached, the action is blocked.
+
+**Settings** (`~/.mercury/mercury.yaml`):
+
+```yaml
+autoMode:
+  environment: |
+    My company's GitHub org is acme. Deploys go through CI, never by hand.
+  provider: anthropic   # which provider reviews (default: the chat default)
+```
+
+Every block and allow is in the security log (`/server log`). Auto mode costs one small model call per action that would have asked (two when it blocks). It reduces interruptions but is not a guarantee: for high-stakes work, use Ask Me.
 
 ## Prompt Injection Protection
 

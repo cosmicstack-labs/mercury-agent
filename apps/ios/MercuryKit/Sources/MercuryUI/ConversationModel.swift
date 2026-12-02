@@ -67,7 +67,7 @@ final class ConversationModel {
   let dictation = DictationModel()
   /// The owner's go-ahead for a change an older Mercury gates (Allow All).
   let gate: OwnerGate
-  /// Ask Me / Allow All: the model sheet's Permissions and the indicator by the model pill.
+  /// Auto / Ask Me / Allow All: the model sheet's Permissions and the indicator by the model pill.
   let permissions: PermissionModel
 
   let client: MercuryClient
@@ -163,6 +163,25 @@ final class ConversationModel {
     live = t
     streaming = s.text ?? ""
     agent = t.runningStep != nil ? .working : streaming.isEmpty ? .thinking : .streaming
+  }
+
+  /// Back in the foreground (app switched, screen locked): the stream may have died without an
+  /// error and the reply may have finished meanwhile. Reconnect, then re-read the chat.
+  func resume() async {
+    guard threadId != nil, loaded else { return }
+    listen()
+    await resync()
+  }
+
+  /// Re-read the chat and its running turn from the runtime: the messages (a reply that finished
+  /// while nobody watched), and whether a turn still runs or waits in line.
+  func resync() async {
+    guard let id = threadId, let t = try? await client.thread(id), threadId == id else { return }
+    setMessages(t.messages)
+    title = t.displayTitle
+    savedAt = t.savedAt
+    queued = nil
+    await catchUp(id)
   }
 
   func listen() {
@@ -387,8 +406,10 @@ final class ConversationModel {
     if let s = data["sessionId"] as? String, let id = threadId, s != id { return }
     let now = Date.now
     switch event {
+    case ServerEvent.reconnected:
+      Task { await resync() }
     case "status":
-      // The runtime's live status: Ask Me / Allow All changed anywhere (Desktop, a terminal, a phone).
+      // The runtime's live status: Auto / Ask Me / Allow All changed anywhere (Desktop, a terminal, a phone).
       permissions.apply(status: data)
     case "queued":
       queued = data["position"] as? Int ?? 1

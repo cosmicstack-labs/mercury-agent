@@ -25,7 +25,7 @@ export interface StatusSegment {
 
 export interface StatusInputs {
   provider?: { name: string; model: string } | null;
-  permission?: 'allow-all' | 'ask-me' | '' | null;
+  permission?: 'auto' | 'allow-all' | 'ask-me' | '' | null;
   /** Today's budget use, 0–100+, or null when unknown. */
   tokensPct?: number | null;
   /** Mercury Code mode ('off' or a mode name). */
@@ -88,7 +88,8 @@ export function budgetBar(pct: number, cells = 8): string {
 export function statusSegments(i: StatusInputs): StatusSegment[] {
   const out: StatusSegment[] = [];
   if (i.desktop) out.push({ text: i.desktop, color: 'yellow', priority: 0 });
-  if (i.permission === 'allow-all') out.push({ text: 'Allow All', compact: 'Allow', color: 'yellow', priority: 1 });
+  if (i.permission === 'auto') out.push({ text: 'Auto', compact: 'Auto', color: 'cyan', priority: 1 });
+  else if (i.permission === 'allow-all') out.push({ text: 'Allow All', compact: 'Allow', color: 'yellow', priority: 1 });
   else if (i.permission === 'ask-me') out.push({ text: 'Ask Me', compact: 'Ask', color: 'gray', priority: 1 });
   // The model only: the provider name made the row too long, and the model
   // name already says who serves it (claude-…, gpt-…, minimax-…).

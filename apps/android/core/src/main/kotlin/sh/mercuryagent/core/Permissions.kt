@@ -8,44 +8,59 @@ import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-// Ask Me / Allow All: whether Mercury asks before anything risky, or acts without asking. One
-// setting for the whole Mercury, the same one Desktop's composer picker and status bar switch
-// (apps/desktop/src/app/permission.ts is the reference; iOS: MercuryCore/Permissions.swift).
+// Auto / Ask Me / Allow All (ADR-053): Mercury checks each risky action itself with a reviewer
+// model and never asks (anything it blocks is reported), asks before each risky step, or just
+// does it. One setting for the whole Mercury, the same one Desktop's composer picker and status
+// bar switch (apps/desktop/src/app/permission.ts is the reference; iOS: MercuryCore/Permissions.swift).
 
+/** In picker order: Auto first, the recommended one. */
 enum class PermissionMode(val wire: String, val title: String, val detail: String) {
-  ASK_ME("ask-me", "Ask Me", "Mercury asks before anything risky"),
-  ALLOW_ALL("allow-all", "Allow All", "Mercury acts without asking");
+  AUTO("auto", "Auto", "Mercury checks risky steps itself; blocks are reported"),
+  ASK_ME("ask-me", "Ask Me", "Approve each risky step"),
+  ALLOW_ALL("allow-all", "Allow All", "Just do it (only MCP and sends still ask)");
 
   val allowAll: Boolean get() = this == ALLOW_ALL
+  val recommended: Boolean get() = this == AUTO
 
   companion object {
-    fun of(allowAll: Boolean): PermissionMode = if (allowAll) ALLOW_ALL else ASK_ME
     fun fromWire(s: String?): PermissionMode? = entries.firstOrNull { it.wire == s }
 
-    /** GET/PUT /api/chat/settings: `permissionMode` when the Mercury sends it, else `bypassPermissions`. */
-    fun decode(body: String): PermissionMode? {
-      val j = parseObject(body)
-      return fromWire(j.str("permissionMode")) ?: j.bool("bypassPermissions")?.let(::of)
+    /**
+     * The mode a settings answer names: `bypassPermissions` wins (an older Mercury only sends
+     * that), then `permissionMode == "auto"`, else Ask Me; null when it says nothing about either.
+     */
+    fun from(bypassPermissions: Boolean?, permissionMode: String?): PermissionMode? = when {
+      bypassPermissions == true -> ALLOW_ALL
+      permissionMode == AUTO.wire -> AUTO
+      bypassPermissions != null || fromWire(permissionMode) != null -> ASK_ME
+      else -> null
     }
 
-    /** The runtime's live `status` event (`permission: "allow-all" | "ask-me"`), null when it doesn't say. */
+    /** GET/PUT /api/chat/settings. */
+    fun decode(body: String): PermissionMode? {
+      val j = parseObject(body)
+      return from(j.bool("bypassPermissions"), j.str("permissionMode"))
+    }
+
+    /** The runtime's live `status` event (`permission: "auto" | "allow-all" | "ask-me"`), null when it doesn't say. */
     fun fromStatus(raw: String): PermissionMode? = fromWire(parseObject(raw).str("permission"))
   }
 }
 
-/** GET /api/chat/settings: Ask Me or Allow All. */
+/** GET /api/chat/settings: Auto, Ask Me or Allow All. */
 suspend fun MercuryClient.permissionMode(): PermissionMode {
   val j = json(request("GET", "/api/chat/settings"))
   return PermissionMode.decode(j.toString()) ?: throw MercuryException.Server(200, "Mercury didn't say how it asks.")
 }
 
 /**
- * PUT /api/chat/settings { bypassPermissions }. A current Mercury switches at once for a paired
- * device; an older one answers 428 for Allow All ([MercuryException.NeedsOwner]: run it through an
+ * PUT /api/chat/settings { permissionMode, bypassPermissions } (both: a Mercury from before Auto
+ * reads only the flag, and its answer says what it really applied). A current Mercury switches at
+ * once for a paired device; an older one answers 428 for Allow All ([MercuryException.NeedsOwner]: run it through an
  * OwnerGate, [approval] then carries the owner's go-ahead). Returns the mode Mercury now has.
  */
 suspend fun MercuryClient.setPermissionMode(mode: PermissionMode, approval: String? = null): PermissionMode {
-  val j = json(gated("PUT", "/api/chat/settings", buildJsonObject { put("bypassPermissions", mode.allowAll) }, approval))
+  val j = json(gated("PUT", "/api/chat/settings", buildJsonObject { put("permissionMode", mode.wire); put("bypassPermissions", mode.allowAll) }, approval))
   return PermissionMode.decode(j.toString()) ?: mode
 }
 
@@ -55,7 +70,7 @@ data class PermissionState(val mode: PermissionMode? = null, val saving: Boolean
 }
 
 /**
- * Ask Me / Allow All for the composer (iOS: PermissionModel). Reads Mercury's setting when the
+ * Auto / Ask Me / Allow All for the composer (iOS: PermissionModel). Reads Mercury's setting when the
  * screen appears, switches optimistically and puts it back with a message when Mercury refuses,
  * and follows the runtime's live `status` events so a change made anywhere shows here too.
  */

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { logger } from '../utils/logger.js';
 import { authGuard, errorHandler } from './middleware.js';
 import { apiCors } from './cors.js';
-import { initWebAuth, getWebPort } from './auth.js';
+import { retirePasswordSignIn, getWebPort } from './auth.js';
 import { loadConfig } from '../utils/config.js';
 import authRoutes from './api/auth.js';
 import statusRoutes, { updateStatus } from './api/status.js';
@@ -105,8 +105,14 @@ app.use('*', async (c, next) => {
   c.res.headers.set('X-Content-Type-Options', 'nosniff');
   c.res.headers.set('Referrer-Policy', 'no-referrer');
   if ((c.res.headers.get('Content-Type') ?? '').startsWith('text/html')) {
-    c.res.headers.set('X-Frame-Options', 'DENY');
-    if (!c.res.headers.has('Content-Security-Policy')) c.res.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+    // A page that names its own ancestors has already answered the question, and every browser
+    // that reads `frame-ancestors` ignores `X-Frame-Options` when it is present. Sending both
+    // would make the pair contradict itself the moment a route allows a frame.
+    const csp = c.res.headers.get('Content-Security-Policy') ?? '';
+    if (!/frame-ancestors/i.test(csp)) {
+      c.res.headers.set('X-Frame-Options', 'DENY');
+      if (!csp) c.res.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+    }
   }
 });
 // Sign-in bodies are tiny: refuse big ones before reading them (they arrive without a credential).
@@ -307,7 +313,8 @@ process.on('unhandledRejection', (reason: any) => {
 
 export function startWebServer(): { port: number; url: string } {
   const port = getWebPort();
-  initWebAuth();
+  // No password any more (ADR-050): an old install's password file goes.
+  if (retirePasswordSignIn()) logger.info('Removed the old dashboard password: sign in with mercury web or a device token');
   // Devices from before idle expiry start their clock now (they keep working).
   try { migrateDevices(); } catch { /* checked again next start */ }
 

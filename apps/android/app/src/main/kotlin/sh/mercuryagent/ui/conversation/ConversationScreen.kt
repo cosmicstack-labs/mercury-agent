@@ -475,7 +475,7 @@ private fun MessageRow(m: ChatMessage, trace: TurnTrace?, onEdit: (String) -> Un
         Icon(Icons.Outlined.StopCircle, null, Modifier.size(16.dp), tint = Mercury.colors.ink3)
         Text("Stopped", style = MaterialTheme.typography.bodySmall, color = Mercury.colors.ink3)
       }
-      if (m.artifacts.isNotEmpty()) ReplyMedia(m.artifacts, fresh = Reveal.isFresh(m), onError = onError)
+      if (m.artifacts.isNotEmpty()) ReplyMedia(m.artifacts, fresh = Reveal.isFresh(m))
       if (m.content.isNotBlank()) ReplyActions(m)
     }
   }

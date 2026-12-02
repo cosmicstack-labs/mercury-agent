@@ -20,24 +20,23 @@ extension MercuryClient {
   }
 
   /// A file at `url` downloaded (with the token when it is this Mercury's) into the caches folder.
-  /// Local file URLs come back as they are.
-  public func cachedFile(_ url: URL, name: String? = nil) async throws -> URL {
+  /// Local file URLs come back as they are. `progress` hears 0…1 as bytes arrive (when the size
+  /// is known); a file already downloaded comes back at once.
+  public func cachedFile(_ url: URL, name: String? = nil, progress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
     if url.isFileURL { return url }
-    let key = String(url.absoluteString.hashValueStable, radix: 36)
-    let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "media/\(key)")
-    let fallback = url.lastPathComponent == "file" ? "file" : url.lastPathComponent
-    let dest = dir.appending(path: (name?.isEmpty == false ? name! : fallback).replacingOccurrences(of: "/", with: "-"))
+    let dest = cachedFileLocation(url, name: name)
     if FileManager.default.fileExists(atPath: dest.path) { return dest }
     var r = URLRequest(url: url, timeoutInterval: 120)
     for (k, v) in headers(for: url) { r.setValue(v, forHTTPHeaderField: k) }
-    let (tmp, res) = try await session.download(for: r)
-    guard (res as? HTTPURLResponse)?.statusCode ?? 200 == 200 else {
-      throw MercuryError.server((res as? HTTPURLResponse)?.statusCode ?? 0, "Couldn't download it.")
-    }
-    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    try? FileManager.default.removeItem(at: dest)
-    try FileManager.default.moveItem(at: tmp, to: dest)
-    return dest
+    return try await downloadFile(r, to: dest, progress: progress)
+  }
+
+  /// Where `cachedFile` keeps `url` (it may not be there yet).
+  public func cachedFileLocation(_ url: URL, name: String? = nil) -> URL {
+    let key = String(url.absoluteString.hashValueStable, radix: 36)
+    let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "media/\(key)")
+    let fallback = url.lastPathComponent == "file" ? "file" : url.lastPathComponent
+    return dir.appending(path: (name?.isEmpty == false ? name! : fallback).replacingOccurrences(of: "/", with: "-"))
   }
 
   /// DELETE /api/artifacts/:id: Mercury's copy, and the original when Mercury owns it. A file that

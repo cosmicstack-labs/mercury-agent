@@ -224,15 +224,17 @@ fun MercuryClient.artifactFileUrl(id: String): String = "${baseUrl.trimEnd('/')}
 
 /**
  * A file at [url] downloaded (with the token when it is this Mercury's) into [cacheDir]/media,
- * kept there so viewing, sharing and thumbnails reuse one download.
+ * kept there so viewing, sharing and thumbnails reuse one download. [progress] hears bytes
+ * received and the Content-Length (-1 when unknown) while it downloads.
  */
-suspend fun MercuryClient.cachedFile(url: String, name: String?, cacheDir: File): File {
-  val key = java.lang.Long.toString(fnv1a(url) ushr 1, 36)
-  val fallback = url.substringAfterLast('/').substringBefore('?').let { if (it.isEmpty()) "file" else it }
-  val clean = (name?.takeIf { it.isNotEmpty() } ?: fallback).replace('/', '-')
-  val dest = File(File(cacheDir, "media/$key"), clean)
-  if (dest.exists() && dest.length() > 0) return dest
-  downloadTo(url, dest)
+suspend fun MercuryClient.cachedFile(url: String, name: String?, cacheDir: File, progress: ((Long, Long) -> Unit)? = null): File {
+  val dest = DownloadCache.location(url, name, cacheDir)
+  if (dest.exists() && dest.length() > 0) {
+    // Used again: pruning by age goes by when it was last used.
+    dest.setLastModified(System.currentTimeMillis())
+    return dest
+  }
+  downloadTo(url, dest, timeoutSeconds = 900, progress = progress)
   return dest
 }
 

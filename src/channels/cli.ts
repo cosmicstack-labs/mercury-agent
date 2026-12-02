@@ -2006,14 +2006,17 @@ export class CLIChannel extends BaseChannel {
 
   showPrompt(): void {}
 
-  async withMenu<T>(runner: (select: (title: string, options: Array<{ value: string; label: string }>) => Promise<string>, input: (title: string, helperText?: string) => Promise<string>) => Promise<T>): Promise<T | undefined> {
+  async withMenu<T>(runner: (select: (title: string, options: Array<{ value: string; label: string }>, signal?: AbortSignal) => Promise<string>, input: (title: string, helperText?: string) => Promise<string>) => Promise<T>): Promise<T | undefined> {
     this.menuDepth += 1;
     const { selectWithArrowKeys, inputWithKeys } = await import('../utils/arrow-select.js');
     this.menuAbortController = new AbortController();
 
     try {
       return await runner(
-        (title, options) => selectWithArrowKeys(title, options, { signal: this.menuAbortController?.signal }),
+        (title, options, signal) => {
+          const menu = this.menuAbortController?.signal;
+          return selectWithArrowKeys(title, options, { signal: signal && menu ? AbortSignal.any([menu, signal]) : signal ?? menu });
+        },
         (title, helperText) => inputWithKeys(title, { helperText, signal: this.menuAbortController?.signal }),
       );
     } catch (error) {
@@ -2092,15 +2095,13 @@ export class CLIChannel extends BaseChannel {
    */
   async askPermissionMode(current?: PermissionMode): Promise<PermissionMode> {
     if (!process.stdout.isTTY) return current ?? 'ask-me';
-    const options = [
-      { value: 'allow-all', label: 'Allow All — auto-approve everything (scopes, commands, loop continuation)' },
-      { value: 'ask-me', label: 'Ask Me — confirm before file writes, shell commands, and scope changes' },
-    ];
-    if (current === 'ask-me') options.reverse();
+    const { PERMISSION_MODE_CHOICES, PERMISSION_MODE_LABEL } = await import('../capabilities/permission-mode-store.js');
+    // Auto first (recommended); the current mode first when there is one, so Enter keeps it.
+    const options = [...PERMISSION_MODE_CHOICES].sort((a, b) => Number(b.value === current) - Number(a.value === current)).map((o) => ({ ...o }));
     return this.enqueuePrompt({
       type: 'mode',
       message: current
-        ? `Permission mode for this session? (now: ${current === 'allow-all' ? 'Allow All' : 'Ask Me'} — Enter keeps it)`
+        ? `Permission mode for this session? (now: ${PERMISSION_MODE_LABEL[current]} — Enter keeps it)`
         : 'Choose how Mercury handles risky actions this session.',
       options,
     }, (val) => val as PermissionMode);

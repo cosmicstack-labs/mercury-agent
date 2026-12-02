@@ -156,7 +156,7 @@ export function handleEvent(store: ConversationStore, event: string, raw: string
     case "status":
       // The runtime's live status: a permission change made anywhere (a toggle here, /permissions
       // in a terminal, another device) reaches every toggle on screen.
-      if (data.permission === "allow-all" || data.permission === "ask-me") useRuntimeState.getState().setAllowAll(data.permission === "allow-all");
+      if (data.permission === "auto" || data.permission === "allow-all" || data.permission === "ask-me") useRuntimeState.getState().setPermission(data.permission);
       break;
     case "queued":
       // Waiting behind another chat's turn: say so, instead of "Thinking".

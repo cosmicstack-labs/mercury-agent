@@ -837,3 +837,115 @@
   - **One owner-in-the-loop path for CAPTCHAs, codes and manual steps**, on every device the owner uses.
   - **Out-of-process plugins** don't get `owner.ask` or `models.lookAt` yet; that needs a host JSON-RPC method.
   - **Desktop and the phone apps** receive `owner_task` events and the API. Their answer screens come next; until then, the owner answers from a chat or the terminal.
+
+## ADR-049: Pairing a phone with a code the owner shows — showing it is the approval
+
+- **Context**: Issue #311. ADR-035 listed QR pairing as a follow-up, and the iOS and Android apps shipped in 1.5.3. Connecting a phone took two hard steps:
+  - **An address.** Mercury binds `127.0.0.1`, so a phone needs a tunnel, and the apps refuse plain `http://` outside the local network: iOS through `NSAllowsLocalNetworking`, Android through `LocalNetwork.allowsCleartext`.
+  - **A token.** Either sign in with the password and wait for the owner to approve a 5-character code, or copy a 77-character `mdt_…` token by hand. Since 1.5.5, password sign-in from other devices is off by default (ADR-035's amendment), so copying a token became the default way in.
+
+  People gave up at the address.
+- **Decision**:
+  - **A new approval path: a code the owner shows.** Only `POST /api/security/pair` makes one, and it works only on this computer (ADR-035): the attach token, never through a tunnel. The phone uses it at the public `POST /api/auth/pair`. Holding the code is the owner's approval, so no second question follows. The phone gets the same device token as `/api/auth/token`.
+  - **The code** (`src/security/pair-codes.ts`):
+    - 25 characters from Crockford base32 via `crypto.randomInt`, which is 125 bits, shown as five groups of five. Typed input ignores case, spaces and dashes, and reads `O` as `0` and `I`/`L` as `1`.
+    - Only its SHA-256 is kept, in memory, so a restart ends it. It's compared in constant time, against a random decoy when no code exists.
+    - One code at a time: a new one replaces the old. It works once and ends after 5 minutes.
+    - The security log records `pair.code.created`, `pair.code.redeemed` (device name, platform, IP) and `pair.code.expired` (unused, replaced or cancelled).
+  - **Using the code.** `POST /api/auth/pair { code, deviceName, platform }` answers `{ token, device, apiVersion, features }`.
+    - The guard still applies the remote-access switch and `allowIps` first.
+    - It doesn't depend on `passwordSignIn`: using a code isn't password sign-in, so pairing works while password sign-in is off.
+    - It has its own per-client limiter, separate from sign-in: 10 failures in 15 minutes lock the client out for 15 minutes.
+    - A wrong, used or expired code always gets the same 401.
+    - The device limit is checked after the code matches and before it's used up, so a 409 leaves the code valid.
+    - Matching, creating the device and using the code run without an `await` between them, so one code can't pair twice.
+    - Feature flag `auth.pairCode`.
+  - **The QR** holds `mercury://pair?u=<origin>&c=<code>`, with `:` and `/` left unescaped in `u` to keep it short. It never holds a token.
+    - Terminals: half-block characters in white on black with a 2-module border, and the address and code above it. A long Tailscale name gives 41×21 characters, so it fits 80×24.
+    - Mercury Desktop: an SVG the runtime renders. Both use the QR encoder Mercury already ships in `qrcode-terminal`.
+  - **The address** (`src/security/tunnel.ts`), first found:
+    1. One the owner gives.
+    2. Tailscale Serve over HTTPS. Mercury reads `tailscale status --json --peers=false` and `tailscale serve status --json`, which only talk to the local Tailscale service, and takes a `Web` entry whose `/` handler proxies to Mercury's port. A 2-second timeout, a 30-second cache, and nothing at all when Tailscale is missing or stopped.
+    3. `web.publicUrl`.
+
+    It's reduced to an origin. Refused: anything not http(s), loopback addresses, and plain http to a host outside the phone apps' local-network rule, which is ported exactly.
+
+    An address on this computer itself (one of its own IP addresses, Tailscale's included, or its name or `name.local`) must have something listening there. Mercury only listens on `127.0.0.1`, so it opens a TCP connection to that address and port, with a 0.8 s limit, and refuses the address (`loopback`) if nothing answers. A proxy listening there is accepted. Addresses on other machines aren't probed.
+  - **The owner's screens.** `mercury server pair [address]`, `/server pair` and the `/server` menu, Mercury Desktop's `/server` window (1.5.5), and its Settings → Paired devices → Pair a phone.
+    - `/api/security/pair` (this computer only): POST makes a code and answers with the code, link and SVG, or 409 with a reason (`remote-off`, `limit`, `none`, `insecure`, `loopback`, `invalid`). `GET /:id` waits up to 25 s for the outcome. DELETE cancels.
+    - The screens wait for the outcome and change to "✓ Paired with …". Cancelling ends the code.
+    - If remote access is off, the command offers to turn it on.
+    - When no address is found, or the one given is refused, the terminal screens ask for one with 1.5.5's typed input (up to 5 tries; Esc stops). Screens that can't take typing show the reason only.
+    - In Mercury Desktop's chat, `/server pair [address]` opens the `/server` window straight on pairing. In `mercury attach`, the screen is posted as a message and the outcome follows.
+  - **`mercury doctor --security`.**
+    - `request-origin.ts` records each request's scheme, from `X-Forwarded-Proto`, `Forwarded` or `CF-Visitor`. A Tailscale request without a proto header counts as plain http, since Serve sets it only over TLS. It also records the tunnel: Tailscale, Funnel, Cloudflare or another proxy.
+    - The middleware keeps the last plain-http request from a public address.
+    - New findings: plain http from the internet (risk); no tunnel reaches Mercury (warn with paired devices, info without); Tailscale Serve without HTTPS or with MagicDNS/HTTPS Certificates off (warn); devices paired while remote access is off (info); the HTTPS address that works (ok).
+    - Doctor asks the running Mercury first, because only it has seen remote requests. It contacts nothing but that Mercury and the local Tailscale service.
+- **Alternatives considered**:
+  - **Sending "paired" on the `owner_approval` event stream:** Mercury Desktop listens to it, but `mercury server` doesn't. One long-poll serves both.
+  - **An https link the apps open (universal or app links):** needs association files on a domain we control, which each Mercury's own address can't serve. A later option is a link on mercuryagent.sh that carries the data in the URL fragment, which never reaches the site.
+  - **A short numeric code:** easy to type, but only safe with a global attempt limit that ends the code, and that would let anyone cancel the owner's code by guessing. At 125 bits, guessing is pointless without one.
+  - **Keeping codes on disk:** they would survive a restart, but it puts a secret at rest for a 5-minute window.
+  - **Probing the tunnel address from this computer:** `/api/health` answers 404 to anonymous remote callers, so a probe can't prove it reached this Mercury. Tailscale's proxy target and recent HTTPS requests say so instead.
+  - **Warning about "no tunnel" whenever remote access is on:** remote access is on by default, so it would nag every owner who never uses it.
+- **Consequence**: A phone pairs in one scan, and the owner sees which device paired. Phones never get an address they'd refuse, and the security check says how other devices reach Mercury. Known limits:
+  - Whoever sees the QR within its 5 minutes can pair once. The owner sees it and can revoke the device.
+  - In `mercury attach` the code stays in the transcript. It's dead after use or after 5 minutes.
+  - The `/server` menu inside the terminal chat needs about 30 rows to show the whole QR; `mercury server pair` fits 80×24.
+  - A hung `tailscale` command can hold a security check for up to 4 s. The answer is cached for 30 s.
+  - Tailscale Services (`svc:` names) aren't read.
+  - On Windows a closed port isn't refused at once, so checking an address on this computer where nothing listens takes the full 0.8 s.
+  - A name the home network resolves to this computer by another route, such as a router's DNS name, isn't recognised as this computer, so it isn't checked.
+  - Scheme detection trusts proxy headers, so a misconfigured proxy can make the plain-http finding wrong.
+  - Follow-ups: Scan to connect in the phone apps, and an https pairing link on mercuryagent.sh.
+
+## ADR-050: No password — devices connect with a pairing code or a device token
+
+- **Status:** accepted, 2026-11-28.
+- **Context:** a password is the one credential anyone online can try. Many owners never change it or choose a weak one, and a reachable Mercury is then a few guesses from being taken. Device tokens and pairing codes are long and random, and are made only on the computer Mercury runs on.
+- **Decision:** Mercury has no password.
+  - Phones and Desktop elsewhere connect with a QR pairing code (`/server pair`, ADR-049) or a device token (`/server token <name>`). The phone apps have one fallback, "Enter a code or token".
+  - A browser on this computer opens the dashboard with `mercury web` (or Desktop's "Open in browser"): `GET /login/once?c=…`, which works once, for 5 minutes, and only from this computer. It gives the browser a session cookie.
+  - A browser elsewhere signs in on `/login` with a device token (`POST /api/auth/login { token }`), rate-limited per address and refused from another site. The token itself becomes the cookie, so revoking the device signs the browser out.
+  - `POST /api/auth/token`, `/api/auth/token/pending`, `/api/auth/password` and `/api/auth/username` answer 410 `password_removed`. The `passwordSignIn` setting and `/server password` are gone. `mercury web-reset-password` only explains the change.
+  - On start, Mercury deletes `~/.mercury/web-config.json`, the old password hash.
+- **Consequences:**
+  - Older phone and Desktop builds that only sign in with a password can no longer connect; they need a device token or an update.
+  - Browser sessions made before the upgrade stay valid until they expire (7 days), or until the owner signs everything out.
+  - `mercury web` needs Mercury running, and only a browser on this computer can use its link.
+
+## ADR-051: Alerts go to ntfy, natively — the phone is not a chat
+
+- **Context**: `alertOwner()` (`bot-manager.ts`) fires on permanent failure, budget pause, per-turn limit, crash and routine cooldown, and `agent.ts` routes it through `getNotificationChannel()` (`channels/registry.ts`). That list is chat channels only — signal, telegram, discord, slack, whatsapp, then CLI, and the CLI is deliberately excluded so an alert cannot leak into the main session. An instance with no remote channel enabled silently keeps its alerts in the bot's own thread. Enabling Discord to fix that needs a bot token, a guild, an admin role and a pairing dance, and it puts bot alerts inside a conversation.
+- **Decision**: A native `ntfy` channel: `NTFY_ENABLED`, `NTFY_URL`, `NTFY_TOPIC`, optional `NTFY_TOKEN`, `NTFY_PRIORITY`, `NTFY_TAGS`. `NTFY_URL` is required and has no default: a topic on a shared public server is readable by anyone who guesses its name, so alerts must never leave for a third party unless the owner names the server. `send()` POSTs plain text to `<url>/<topic>` with `Title`, `Priority`, `Tags` and `Authorization: Bearer`; files go as real ntfy attachments (`PUT` with `Filename`) and fall back to naming the file when the server refuses. `noBroadcast`, and it wins the notification priority ahead of telegram, discord, slack and whatsapp — both for `alertOwner()` and for the scheduled-task notices `agent.ts` sends when a task starts — because it exists only to receive alerts, while the chat channels are surfaces doing double duty.
+- **Consequence**: Push on a phone without a bot registration, without FCM and without a chat: ntfy's own Android app (or any UnifiedPush distributor) subscribes and stays reachable while Mercury and every client are closed. Deliberately one-way — nothing inbound is parsed, `askToContinue` answers false, `typing` is a no-op: a doorbell, not a chat. The topic is a path segment and is validated as one, because a slash would silently publish elsewhere. No retry or queue: a dead server must not grow a backlog that replays days-old alerts. Not here: ntfy as an inbound chat surface, and any filtering beyond the topic.
+
+## ADR-052: A plugin draws a fenced block — the core learns no syntax
+
+- **Context**: The dashboard could only draw what the client compiled in. Rendering an OpenUI-style block meant a parser inside `ui/` plus a spec-to-DOM path written against the app's own React tree, so a second language was another client change and another Mercury release, and the contract existed twice — once to validate a spec, once to draw it. Any design that runs a third party's drawing code inside the dashboard also has to answer what that code can reach: the conversation, `localStorage`, the session cookie, the network.
+- **Decision**: One contribution point: `contributes.renderers: [{ language, title?, asset, sandbox: "iframe" }]`, plugin API 1.3, four at most. Mercury serves the declared HTML out of the plugin package at `/api/ui/renderers/<id>/<language>` with `sandbox allow-scripts`, `default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'`, `frame-ancestors 'self'` (and the desktop origins) and nosniff, and the dashboard draws it in `<iframe sandbox="allow-scripts">`: an opaque origin, so no same-origin, no cookie, no storage, no reachable network. The host sends the fence's **text** — never a parsed tree — with `complete` and a theme, and the frame answers `ready` / `height` / `error`; the height is reported by the frame and never guessed by the client. The asset route stays public while the listing (`GET /api/ui/renderers`) requires the session: a sandboxed frame can never present a cookie, so the alternative was an authenticated URL that no renderer could load. Install and `plugins validate` refuse a language claimed twice, an asset that is missing or not HTML, a path that leaves the package and anything over 768 KB. With no renderer installed, or with the plugin disabled, `MarkdownRenderer` renders the code block it always rendered, and no core file names a fence language.
+- **Alternatives considered**: running a plugin's React or JS in the app's origin (shares the session, the DOM and the network with the dashboard — the one thing the sandbox removes); a client-side parser per language, which is what the prototype did and why the same grammar had two implementations; rendering the block server-side to HTML (no interactivity, no self-measurement, one server template per language).
+- **Consequence**: A language can ship, be updated and be removed without touching the core, and a hostile renderer's blast radius is one frame with no origin and no network. Two costs are deliberate. A renderer measures itself, so a frame that never reports stays at the minimum height instead of being re-laid out by the host; and the dashboard draws plugin content only while that plugin is enabled, so the same message can look different on two machines. First-party work goes through the same contribution point as a plugin's, so there is no privileged path to drift.>>>>>>> 383f96c (feat(plugins): a plugin can draw a fenced block in the dashboard)
+
+## ADR-053: Auto mode — a reviewer decides where Mercury would ask, and the owner is never interrupted
+
+- **Status:** accepted, 2026-11-30.
+- **Context:** Ask Me interrupts the owner for every risky step, and Allow All asks nothing at all. Owners want Mercury to get on with the work without either. Claude Code's auto mode shows a safer middle: a separate classifier reviews each action before it runs and blocks what looks risky.
+- **Decision:** a third mode, **Auto**, listed first and recommended, beside Ask Me and Allow All.
+  - **Where it applies:** the owner's own surfaces: the terminal (Mercury Code included), the attached terminal, Desktop, the web dashboard and the phone apps (channels `cli` and `web`). It is saved like the other modes (`~/.mercury/permission-mode.json`). Bots keep their own rules (ADR-047). Telegram, Signal and other chat apps keep Ask Me / Allow All for now.
+  - **Order (Mercury's gates):**
+    1. Mercury's hard blocks (blocked commands, protected paths) stay first.
+    2. What Mercury already allows without asking runs as before (reads, safe commands, scopes).
+    3. Everything that would ask the owner goes to the reviewer instead (`PermissionManager.setAutoReviewer`, consulted inside `onAsk`). That includes what asks "even in Allow All": MCP tools, sends, the prompt-injection guard (ADR-044).
+  - **What the reviewer sees:** the owner's own recent messages in this chat (members' messages never), the working folder, the owner's `autoMode.environment` notes and the action. It never sees Mercury's reasoning or tool results. When the turn read outside content, the injection guard passes only a flag (`AskOptions.review`), never the text, so planted instructions can't argue for their own action.
+  - **Two stages** (`src/security/auto-mode.ts`): a one-word ALLOW/BLOCK that errs toward blocking; a BLOCK gets a reasoned look that ends in `{"decision","category","reason"}`. A failure, a timeout (30 s) or an answer that can't be read is a block.
+  - **Categories:** Destructive, Data leaving, Credentials, Download and run, Shared or production systems, Weakening security, Acting as the owner (messages, posts, payments, bookings), Not what the owner asked, and Outside content. A general request is not permission for a destructive or outbound step, and the owner forbidding something means block it.
+  - **On a block:** Auto mode never turns a block into a question. The agent's tool result gets `[Blocked by Auto mode: <category>] <reason>` with an instruction not to route around it. The owner sees "⛔ Auto mode blocked: … switch to Ask Me with /permissions", and the audit log records `auto.blocked` (and `auto.allowed`). To approve it, the owner changes the mode. Three blocks in a row, or twenty in one chat, stop the turn.
+  - **No other questions either:** in Auto, the Autopilot loop check uses the model's self-check as in Allow All, and the runaway backstop stops instead of asking.
+  - **Model:** the chat default, or `autoMode.provider`. Calls count toward the token budget.
+  - **Clients:** `GET/PUT /api/chat/settings` carry `permissionMode` (`auto` | `ask-me` | `allow-all`). `bypassPermissions` stays as the Allow All flag, so older clients keep working. The live `status` event says `permission: "auto"`.
+- **Consequences:**
+  - Fewer interruptions, at the cost of one reviewer call (two on a block) per action that would have asked.
+  - A reviewer can be wrong both ways. Anthropic measured a 0.4% false-positive and a 17% false-negative rate on real overeager actions for theirs, so Auto is not a replacement for review on high-stakes systems. Ask Me remains for that.
+  - Mercury's hard blocks never depend on the reviewer.

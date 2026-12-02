@@ -1,4 +1,4 @@
-import { Check, Copy, Plus, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { Check, Cloud, Copy, ExternalLink, Lock, Plus, QrCode, ShieldAlert, ShieldCheck, Smartphone, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { create } from "zustand";
 import * as api from "~/api/mercury";
@@ -8,6 +8,10 @@ import { Dialog } from "~/components/ui/Dialog";
 import { Input } from "~/components/ui/Input";
 import { Switch } from "~/components/ui/Switch";
 import { Spinner } from "~/components/ui/bits";
+import { useHealth } from "~/app/health";
+import { PairPhone } from "~/views/settings/PairPhone";
+import { desktop } from "~/shell/tauri";
+import { useConnections } from "~/shell/connections";
 
 /**
  * Remote access (/server) as a window of its own: typed in the chat, it
@@ -16,15 +20,23 @@ import { Spinner } from "~/components/ui/bits";
  * /api/security/*, which answers only on the computer Mercury runs on.
  */
 
-export const useServerPanel = create<{ open: boolean; show: () => void; hide: () => void }>((set) => ({
+export const useServerPanel = create<{ open: boolean; pair: string | null; show: (pair?: string | null) => void; hide: () => void; startPair: (address?: string) => void; endPair: () => void }>((set) => ({
   open: false,
-  show: () => set({ open: true }),
-  hide: () => set({ open: false }),
+  pair: null,
+  show: (pair = null) => set({ open: true, pair }),
+  hide: () => set({ open: false, pair: null }),
+  startPair: (address = "") => set({ pair: address }),
+  endPair: () => set({ pair: null }),
 }));
 
 /** The composer hands "/server …" here. */
 export function isServerCommand(text: string): boolean {
   return /^\/server(\s|$)/i.test(text.trim());
+}
+
+export function pairRequest(text: string): string | null {
+  const m = /^\/server\s+pair(?:\s+(\S+))?\s*$/i.exec(text.trim());
+  return m ? m[1] ?? "" : null;
 }
 
 const TAILSCALE = "100.64.0.0/10";
@@ -60,11 +72,34 @@ function Toggle({ id, label, detail, checked, onChange, busy }: { id: string; la
   );
 }
 
+/** The /server window: the same controls as Settings → Remote access, opened from the chat. */
 export function ServerPanel() {
   const open = useServerPanel((s) => s.open);
   const hide = useServerPanel((s) => s.hide);
+  const pair = useServerPanel((s) => s.pair);
+  const startPair = useServerPanel((s) => s.startPair);
+  const endPair = useServerPanel((s) => s.endPair);
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) hide(); }} title="Remote access" description="Which other devices can reach this Mercury, and how." width={560}>
+      {open && <RemoteAccess pair={pair} onPair={(p) => (p === null ? endPair() : startPair(p))} />}
+    </Dialog>
+  );
+}
+
+/**
+ * Everything /server does, for the owner on the computer Mercury runs on: remote access on or
+ * off, allowed addresses, the phone address, paired devices, QR pairing, device tokens, the
+ * security check. Mercury decides what "this computer" is: when Desktop is connected to a
+ * Mercury elsewhere (another computer, a server, the cloud), it says these are managed there.
+ */
+export function RemoteAccess({ pair, onPair }: { pair: string | null; onPair: (address: string | null) => void }) {
+  const startPair = (address = "") => onPair(address);
+  const endPair = () => onPair(null);
+  const connection = useConnections((st) => st.connections.find((c) => c.id === st.activeId));
+  const canPair = !!useHealth()?.features?.includes("auth.pairCode");
   const [status, setStatus] = useState<SecurityStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [phoneAddress, setPhoneAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [ip, setIp] = useState("");
@@ -81,11 +116,8 @@ export function ServerPanel() {
     }
   }, []);
 
-  // Fresh every time it opens; nothing lingers once it's closed (a token least of all).
-  useEffect(() => {
-    if (!open) { setToken(null); setNote(null); setIp(""); setTokenName(""); setStatus(null); return; }
-    void load();
-  }, [open, load]);
+  // Fresh every time it shows; nothing lingers once it's gone (a token least of all: it unmounts).
+  useEffect(() => { void load(); }, [load, connection?.id]);
 
   async function act(fn: () => Promise<unknown>, done?: string) {
     setBusy(true);
@@ -103,6 +135,16 @@ export function ServerPanel() {
     const rule = value.trim();
     if (!rule || !r) return;
     void act(async () => { await api.server.setRemote({ allowIps: [...new Set([...r.allowIps, rule])] }); setIp(""); }, `Allowed ${rule}. Only listed addresses can connect now.`);
+  }
+
+  function savePhoneAddress(e?: FormEvent, value: string | null = phoneAddress) {
+    e?.preventDefault();
+    if (value !== null && !value.trim()) return;
+    void act(async () => {
+      const saved = await api.server.setAddress(value === null ? null : value.trim());
+      setNote(saved.message);
+      setPhoneAddress("");
+    });
   }
 
   function makeToken(e: FormEvent) {
@@ -124,9 +166,9 @@ export function ServerPanel() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) hide(); }} title="Remote access" description="Which other devices can reach this Mercury, and how." width={560}>
+    <>
       {elsewhere ? (
-        <p className="text-sm text-ink2">Remote access is managed on the computer Mercury runs on: open Mercury Desktop there, or type /server in its terminal.</p>
+        <ManagedElsewhere name={connection?.name} />
       ) : !status ? (
         error ? <p className="text-sm text-red">{error}</p> : <div className="flex justify-center py-8"><Spinner /></div>
       ) : (
@@ -134,6 +176,20 @@ export function ServerPanel() {
           {(note || error) && (
             // Pinned to the top of the window: a result is seen wherever the owner scrolled to.
             <div role="status" className={`sticky top-0 z-10 rounded-md border px-2.5 py-1.5 text-xs shadow-sm ${error ? "border-red/30 bg-raised text-red" : "border-accent/40 bg-raised text-ink2"}`}>{error ?? note}</div>
+          )}
+
+          {canPair && (
+            <div className="flex flex-col gap-3 rounded-xl border border-accent/40 bg-accent/[0.06] p-4 sm:flex-row sm:items-center">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent" aria-hidden="true"><Smartphone size={22} /></span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-ink">Connect a phone</p>
+                <p className="mt-0.5 text-xs text-ink3">
+                  Show a QR code here and scan it with the Mercury app. No password: showing the code is your approval.
+                  {status.devices.length ? ` ${status.devices.length} device${status.devices.length === 1 ? "" : "s"} paired.` : ""}
+                </p>
+              </div>
+              <Button size="md" variant="primary" className="shrink-0" disabled={busy || !!token} onClick={() => startPair()}><QrCode size={15} /> Pair a phone</Button>
+            </div>
           )}
 
           {status.pending.length > 0 && (
@@ -156,10 +212,15 @@ export function ServerPanel() {
           <Section title="Access">
             <Toggle id="srv-remote" label="Remote access" detail={r!.enabled ? "Approved devices can connect from other computers and phones." : "Only this computer can use Mercury."} checked={r!.enabled} busy={busy}
               onChange={(v) => void act(() => api.server.setRemote({ enabled: v }), v ? "Remote access is on." : "Remote access is off: every other device is refused.")} />
-            <Toggle id="srv-password" label="Password sign-in from other devices" detail={r!.passwordSignIn ? "The apps may also sign in with the username and password (you approve each new one)." : "Off: devices connect with a device token made here."} checked={r!.passwordSignIn} busy={busy}
-              onChange={(v) => void act(() => api.server.setRemote({ passwordSignIn: v }), v ? "Password sign-in is on for other devices." : "Password sign-in is off: devices use a device token.")} />
             <Toggle id="srv-shell" label="Terminal for remote devices" detail={r!.allowShell ? "On: each command still asks you first." : "Off: remote devices can't run commands."} checked={r!.allowShell} busy={busy}
               onChange={(v) => void act(() => api.server.setRemote({ allowShell: v }), v ? "Remote devices may use the terminal; each command asks you." : "The terminal is off for remote devices.")} />
+            <div className="flex items-start justify-between gap-4 py-1.5">
+              <div className="min-w-0">
+                <p className="text-sm text-ink">Web dashboard</p>
+                <p className="text-xs text-ink3">Opens signed in on this computer. Other devices sign in with a device token.</p>
+              </div>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void act(async () => { const { url } = await api.server.browserLink(); await desktop.openExternal(url); }, "Opened the dashboard in your browser.")}><ExternalLink size={13} /> Open in browser</Button>
+            </div>
           </Section>
 
           <Section title="Allowed addresses" hint={r!.allowIps.length ? "Only these addresses can connect." : "Any address (approved devices from anywhere)."}>
@@ -183,6 +244,21 @@ export function ServerPanel() {
             )}
           </Section>
 
+          {status.phone && (
+            <Section title="Phone address" hint="Pairing QR codes send phones here: your https tunnel to Mercury (Tailscale Serve, Cloudflare Tunnel…).">
+              <div className="flex items-center justify-between gap-2 py-0.5">
+                <span className="truncate font-mono text-sm text-ink">{status.phone.address ?? "Not set"}</span>
+                <span className="shrink-0 text-xs text-ink4">{status.phone.address ? (status.phone.source === "saved" ? "saved" : "found through Tailscale Serve") : ""}</span>
+              </div>
+              {status.phone.problem && <p className="mt-1 text-xs text-amber">{status.phone.problem}</p>}
+              <form className="mt-1.5 flex gap-2" onSubmit={(e) => savePhoneAddress(e)}>
+                <Input value={phoneAddress} onChange={(e) => setPhoneAddress(e.target.value)} placeholder="https://mac.tail1234.ts.net" mono aria-label="Address phones open Mercury at" autoComplete="off" spellCheck={false} />
+                <Button type="submit" size="md" variant="outline" disabled={busy || !phoneAddress.trim()}>{status.phone.saved ? "Change" : "Save"}</Button>
+              </form>
+              {status.phone.saved && <Button className="mt-2" size="sm" variant="ghost" disabled={busy} onClick={() => savePhoneAddress(undefined, null)}>Clear (find it through Tailscale Serve)</Button>}
+            </Section>
+          )}
+
           <Section title={`Devices (${status.devices.length} of ${r!.maxDevices})`} hint={r!.idleDays ? `Unused devices stop working after ${r!.idleDays} days.` : "Devices never expire."}>
             {status.devices.length === 0 && <p className="text-sm text-ink3">No devices are paired.</p>}
             {status.devices.map((d: PairedDevice) => (
@@ -205,10 +281,13 @@ export function ServerPanel() {
                 </div>
               </div>
             ) : (
-              <form className="mt-2 flex gap-2" onSubmit={makeToken}>
+              <>
+              <p className="mt-3 text-xs text-ink3">No camera, or another computer? Make a device token and paste it there.</p>
+              <form className="mt-1.5 flex gap-2" onSubmit={makeToken} aria-label="Make a device token by hand">
                 <Input value={tokenName} onChange={(e) => setTokenName(e.target.value)} placeholder="Device name, e.g. My phone" aria-label="Name of the device" autoComplete="off" />
                 <Button type="submit" size="md" variant="outline" disabled={busy}>Make a token</Button>
               </form>
+              </>
             )}
             {status.devices.length > 1 && (
               <Button className="mt-2" size="sm" variant="ghost" disabled={busy} onClick={() => void act(() => api.server.revokeAll(), "Signed out every device.")}>Sign out every device</Button>
@@ -231,6 +310,36 @@ export function ServerPanel() {
           {busy && <div className="flex justify-end"><Spinner size={12} /></div>}
         </div>
       )}
-    </Dialog>
+      <Dialog open={canPair && !elsewhere && pair !== null} onOpenChange={(o) => { if (!o) { endPair(); void load(); } }} title="Pair a phone" description="Scan the code with the Mercury app on your phone.">
+        {canPair && !elsewhere && pair !== null && <PairPhone initialAddress={pair || undefined} onPaired={() => void load()} onClose={() => { endPair(); void load(); }} />}
+      </Dialog>
+    </>
+  );
+}
+
+/** Desktop is connected to a Mercury on another computer or in the cloud: what can be done, and where. */
+function ManagedElsewhere({ name }: { name?: string }) {
+  const items = ["Turning remote access on or off", "Allowed addresses and the phone address", "Pairing a phone with a QR code", "Making device tokens and signing devices out", "The security check"];
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start gap-3 rounded-lg border border-line bg-soft p-3.5">
+        <Cloud size={18} className="mt-0.5 shrink-0 text-ink3" />
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-ink">Managed where {name ? `“${name}”` : "this Mercury"} runs</p>
+          <p className="mt-0.5 text-sm text-ink3">
+            This Mercury runs on another computer or in the cloud, not on this one. For safety its remote access can only be changed there: open Mercury Desktop on that computer, or type <code className="font-mono text-xs">/server</code> in its terminal.
+          </p>
+        </div>
+      </div>
+      <div>
+        <p className="text-xs font-medium uppercase tracking-wide text-ink4">Available there</p>
+        <ul className="mt-1.5 flex flex-col gap-1">
+          {items.map((t) => (
+            <li key={t} className="flex items-center gap-2 text-sm text-ink4"><Lock size={12} className="shrink-0" /> {t}</li>
+          ))}
+        </ul>
+      </div>
+      <p className="text-xs text-ink3">Paired devices for this connection are listed in Settings → Connections → Paired devices.</p>
+    </div>
   );
 }
