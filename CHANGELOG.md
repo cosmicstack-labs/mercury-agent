@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Performance
+- **`npm install` is about 7× smaller and starts faster.** Every library Mercury uses is now built into its one bundle, so installing it downloads a 4 MB package instead of 250 packages: about 27 MB on disk instead of 177 MB, and ~14 MB without the optional native SQLite addon. `mercury --version` starts in 0.33 s instead of 0.46 s. The 11 MB debug source map is no longer published, and two unused packages are gone. Nothing else changes: npm installs, Termux and the standalone binaries run the same code, and `verify-package` now fails a release whose install grows past 40 MB or that needs any runtime dependency.
+
 ### Security
 - **The shell blocklist can't be dodged by spelling a command differently** (#331, thanks @parz1val-t). Mercury now reads a command the way the shell will before matching it: quotes and escapes removed, `/bin/rm` read as `rm`, `$HOME` as `~`, paths resolved, and the command inside `sudo`, `env`, `nice`, `timeout`, `xargs`, `find -exec`, `bash -c`, `eval` and similar wrappers checked too. `rm -rf "/"`, `/usr/bin/sudo`, `bash -c 'rm -rf /'` and the like are blocked in every mode. More is blocked: `doas`, `su`, `pkexec`, `mkfs.*`, `dd of=/dev/…`, `find / -delete`, `chmod`/`chown` on `/` or `~`, reboot and power-off commands, `kill -9 -1` and the fork bomb in any spacing.
 - **A command Mercury can't read before it runs is never auto-approved.** `curl … | sh`, `eval "$X"`, `rm -rf $DIR` or a program named by a variable (`$EDITOR file`) ask you even under Allow All, and are refused in scheduled runs and bots, where nobody can be asked. `python -c` and similar can still do anything under Allow All.

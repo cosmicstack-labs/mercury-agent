@@ -27,9 +27,11 @@ function copyDirSync(src, dest) {
   const bundle = fs.readFileSync(path.join(__dirname, '..', 'dist', 'mercury.js'), 'utf8');
   const problems = [];
   if (/(?:from|import\()\s*["']ink["']/.test(bundle)) problems.push('dist/mercury.js imports "ink" at runtime (tsup alias/noExternal missing)');
-  for (const marker of ['__mercuryFrameGate', '__mercuryCursorAnchor', 'maxLiveRows', 'setCommitTick', 'vendored: true']) {
+  for (const marker of ['__mercuryFrameGate', '__mercuryCursorAnchor', 'maxLiveRows', 'setCommitTick']) {
     if (!bundle.includes(marker)) problems.push(`vendored ink marker missing from the bundle: ${marker}`);
   }
+  // `vendored: true`, or `vendored:!0` once the bundle is syntax-minified.
+  if (!/vendored:\s*(?:true|!0)\b/.test(bundle)) problems.push('vendored ink marker missing from the bundle: vendored: true');
   if (problems.length) {
     for (const p of problems) console.error(`  ✗ ${p}`);
     process.exit(1);
@@ -46,7 +48,10 @@ function copyDirSync(src, dest) {
   const { builtinModules } = require('node:module');
   const bundle = fs.readFileSync(path.join(__dirname, '..', 'dist', 'mercury.js'), 'utf8');
   const runtime = new Set([...bundle.matchAll(/__require\("([^"]+)"\)/g)].map((m) => m[1]));
-  const foreign = [...runtime].filter((id) => !id.startsWith('node:') && !builtinModules.includes(id.split('/')[0]));
+  // Optional native speed-ups that their libraries load inside try/catch and
+  // fall back from when absent (ws, discord.js, node-fetch).
+  const optional = new Set(['bufferutil', 'utf-8-validate', 'zlib-sync', 'encoding']);
+  const foreign = [...runtime].filter((id) => !id.startsWith('node:') && !builtinModules.includes(id.split('/')[0]) && !optional.has(id));
   if (foreign.length) {
     console.error(`  ✗ runtime require of bundled-away packages (breaks standalone binaries): ${foreign.join(', ')}`);
     console.error('    add them to tsup noExternal so they are bundled');
