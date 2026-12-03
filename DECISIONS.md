@@ -974,6 +974,11 @@
     4. Before anything is changed, the current state is saved in the journal (`undone/`), so an undo can itself be reversed by hand.
   - **Surfaces:** `/undo` (the last task in this chat) and `/undo list` on every chat surface; the owner only, never a member of a group. `GET /api/undo`, `POST /api/undo/:id` for Desktop and the phone apps. Desktop shows "N files changed · Undo" under a finished task.
   - **Not covered:** bots (they have their own backups, ADR-047), sub-agents' own turns, and anything outside the machine.
+  - **Robustness (amended the same day):**
+    - **Crash-safe:** the manifest is written as each change is recorded. A task cut short by a crash or restart (its process gone) is finished on the next start (`recoverJournals`) and marked `interrupted`. Folders left without any manifest are removed after an hour. A running task can't be undone.
+    - **Private:** `~/.mercury/undo` and each task folder are 0700, manifests 0600: a copy of a `.env` is never readable by another account.
+    - **Bounded by the disk, not only by caps:** copies are clones (`COPYFILE_FICLONE`: free on APFS, btrfs and XFS until the original changes). A task copies at most 500 MB or a tenth of the free space; all journals at most 2 GB or a tenth of the free space; below 2 GB free nothing is copied. Whatever wasn't kept is listed with why ("low disk space", "this task's copies reached their limit"), and what needs no copy (removing what the task created) is still undone.
+    - Shell coverage adds `rsync` and `{a,b}` lists.
 - **Consequences:**
   - A copy of every file Mercury changes is kept for two weeks (bounded by the caps above).
   - Each `run_command` gains a parse and, for commands that write, a copy of their targets before they run.

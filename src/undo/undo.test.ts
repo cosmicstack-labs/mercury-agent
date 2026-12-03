@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -18,7 +18,8 @@ const root = await vi.hoisted(async () => {
 });
 
 import { vi } from 'vitest';
-const { beginTaskJournal, finishTaskJournal, listTasks, noteUndoable, recordBeforeChange, recordCreation, recordGitHead } = await import('./journal.js');
+const journal = await import('./journal.js');
+const { beginTaskJournal, finishTaskJournal, listTasks, noteUndoable, recordBeforeChange, recordCreation, recordGitHead } = journal;
 const { planUndo, undoTask, describeUndo } = await import('./undo.js');
 const { commandTargets, recordCommand } = await import('./shell-targets.js');
 const { splitShellSegments } = await import('../capabilities/permissions.js');
@@ -257,3 +258,103 @@ describe('the web API (Desktop and phones)', () => {
     expect((await api.request('/api/undo/tasks/..%2F..%2Fetc', { method: 'POST' })).status).toBe(404);
   });
 });
+
+describe('robustness', () => {
+  const { recoverJournals, undoRoot, TASK_BUDGET } = await_import();
+
+  it('a task cut short by a crash can still be undone after the restart', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'draft.md'), 'mine');
+    let id = '';
+    await runInTurnScope(async () => {
+      beginTaskJournal({ title: 'crashes midway', channelType: 'web', channelId: 'chat-1' });
+      recordBeforeChange(join(d, 'draft.md'));
+      writeFileSync(join(d, 'draft.md'), 'half-written');
+      // The process dies here: finishTaskJournal never runs.
+      const dir = readdirSync(undoRoot()).find((n) => readFileSync(join(undoRoot(), n, 'manifest.json'), 'utf8').includes('crashes midway'))!;
+      id = dir;
+      const m = JSON.parse(readFileSync(join(undoRoot(), dir, 'manifest.json'), 'utf8'));
+      m.pid = 999_999_9; // a process that no longer exists
+      writeFileSync(join(undoRoot(), dir, 'manifest.json'), JSON.stringify(m));
+    });
+    expect(planUndo(id)).toEqual({ error: 'This task is still running. Undo it once it has finished.' });
+    expect(recoverJournals()).toBe(1);
+    const r = undoTask(id);
+    if ('error' in r) throw new Error(r.error);
+    expect(readFileSync(join(d, 'draft.md'), 'utf8')).toBe('mine');
+  });
+
+  it('removes copies a crash left without any record', () => {
+    const stray = join(undoRoot(), 'zzz-000000');
+    mkdirSync(join(stray, 'files'), { recursive: true });
+    writeFileSync(join(stray, 'files', '0'), 'leftover');
+    recoverJournals(Date.now() + 2 * 60 * 60 * 1000);
+    expect(existsSync(stray)).toBe(false);
+  });
+
+  it('keeps copies private to the owner', async () => {
+    const d = workdir();
+    writeFileSync(join(d, '.env'), 'SECRET=1');
+    const m = await task(() => { recordBeforeChange(join(d, '.env')); writeFileSync(join(d, '.env'), 'SECRET=2'); });
+    const mode = (p: string) => statSync(p).mode & 0o777;
+    expect(mode(undoRoot())).toBe(0o700);
+    expect(mode(join(undoRoot(), m!.id))).toBe(0o700);
+    expect(mode(join(undoRoot(), m!.id, 'files'))).toBe(0o700);
+    expect(mode(join(undoRoot(), m!.id, 'manifest.json'))).toBe(0o600);
+  });
+
+  it('keeps no copies when the disk is nearly full, and says so', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'big.txt'), 'x');
+    const m = await runInTurnScope(async () => {
+      beginTaskJournal({ title: 'low disk', channelType: 'web', channelId: 'chat-1' }, Date.now(), { free: 500 * 1024 * 1024 });
+      recordBeforeChange(join(d, 'big.txt'));
+      writeFileSync(join(d, 'big.txt'), 'y');
+      recordCreation(join(d, 'new.txt'));
+      writeFileSync(join(d, 'new.txt'), 'n');
+      return finishTaskJournal();
+    });
+    expect(m!.paths.find((e) => e.path === join(d, 'big.txt'))).toMatchObject({ tooBig: true, notKept: 'low disk space' });
+    expect(m!.notes.join(' ')).toContain("wasn't kept (low disk space)");
+    const r = undoTask(m!.id);
+    if ('error' in r) throw new Error(r.error);
+    // What needs no copy (removing a file it created) is still undone.
+    expect(existsSync(join(d, 'new.txt'))).toBe(false);
+    expect(readFileSync(join(d, 'big.txt'), 'utf8')).toBe('y');
+    expect(r.skipped).toEqual([{ path: join(d, 'big.txt'), why: 'low disk space' }]);
+  });
+
+  it("stops copying once a task's limit is reached", async () => {
+    const d = workdir();
+    // 1 MB each, and a task allowed 2.5 MB: the third doesn't fit.
+    for (const n of ['a.bin', 'b.bin', 'c.bin']) writeFileSync(join(d, n), Buffer.alloc(1024 * 1024));
+    const m = await runInTurnScope(async () => {
+      beginTaskJournal({ title: 'budget', channelType: 'web', channelId: 'chat-1' }, Date.now(), { budget: 2.5 * 1024 * 1024 });
+      for (const n of ['a.bin', 'b.bin', 'c.bin']) { recordBeforeChange(join(d, n)); writeFileSync(join(d, n), 'changed'); }
+      return finishTaskJournal();
+    });
+    expect(TASK_BUDGET).toBeGreaterThan(0);
+    const kept = m!.paths.filter((e) => !e.tooBig).map((e) => e.path);
+    expect(kept).toEqual([join(d, 'a.bin'), join(d, 'b.bin')]);
+    expect(m!.paths.find((e) => e.path === join(d, 'c.bin'))?.notKept).toBe("this task's copies reached their limit");
+  });
+
+  it('reads rsync and {a,b} lists', () => {
+    const d = workdir();
+    mkdirSync(join(d, 'backup'));
+    const t = (c: string) => commandTargets(c, d, splitShellSegments).paths;
+    expect(t('touch notes-{mon,tue}.md')).toEqual([join(d, 'notes-mon.md'), join(d, 'notes-tue.md')]);
+    expect(t('rsync -a photos backup')).toEqual([join(d, 'backup', 'photos')]);
+    expect(t('rsync -a photos/ backup')).toEqual([join(d, 'backup')]);
+    expect(t('rsync a.txt b.txt')).toEqual([join(d, 'b.txt')]);
+    expect(commandTargets('rsync -a photos user@host:/srv', d, splitShellSegments).opaque.length).toBe(1);
+  });
+});
+
+function await_import() {
+  return {
+    recoverJournals: (now?: number) => journal.recoverJournals(now),
+    undoRoot: () => journal.undoRoot(),
+    TASK_BUDGET: journal.TASK_BUDGET,
+  };
+}

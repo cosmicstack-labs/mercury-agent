@@ -12,10 +12,10 @@
  * undone/ folder, so the undo can itself be reversed by hand.
  */
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, cpSync, lstatSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
-import { fingerprint, loadTask, saveTask, undoRoot, type PathEntry, type TaskManifest } from './journal.js';
+import { cloneFile, cloneTree, fingerprint, loadTask, saveTask, undoRoot, type PathEntry, type TaskManifest } from './journal.js';
 
 export interface UndoReport {
   task: TaskManifest;
@@ -39,7 +39,7 @@ const depth = (p: string) => p.split(/[\\/]/).length;
 
 /** Why a recorded path can't be put back, or null when it can. */
 function blocker(e: PathEntry): string | null {
-  if (e.tooBig) return 'too large to have kept a copy';
+  if (e.tooBig) return e.notKept ?? 'too large to have kept a copy';
   if (e.after !== undefined && fingerprint(e.path) !== e.after) return 'changed again after the task';
   return null;
 }
@@ -66,6 +66,7 @@ export function planUndo(id: string): UndoPlan | { error: string } {
   const task = loadTask(id);
   if (!task) return { error: 'No such task to undo.' };
   if (task.undoneAt) return { error: 'This task was already undone.' };
+  if (!task.finishedAt) return { error: 'This task is still running. Undo it once it has finished.' };
   const skipped: UndoReport['skipped'] = [];
   const restore: string[] = [];
   const remove: string[] = [];
@@ -88,9 +89,9 @@ function keepCurrent(taskDir: string, path: string, n: number): void {
   let st;
   try { st = lstatSync(path); } catch { return; }
   const dest = join(taskDir, 'undone', String(n));
-  mkdirSync(dirname(dest), { recursive: true });
-  if (st.isDirectory()) cpSync(path, dest, { recursive: true, verbatimSymlinks: true });
-  else if (st.isFile()) copyFileSync(path, dest);
+  mkdirSync(dirname(dest), { recursive: true, mode: 0o700 });
+  if (st.isDirectory()) cloneTree(path, dest);
+  else if (st.isFile()) cloneFile(path, dest);
 }
 
 function putBack(taskDir: string, e: PathEntry): void {
@@ -99,10 +100,10 @@ function putBack(taskDir: string, e: PathEntry): void {
   if (e.kind === 'link') {
     symlinkSync(e.target!, e.path);
   } else if (e.kind === 'file') {
-    copyFileSync(join(taskDir, e.snapshot!), e.path);
+    cloneFile(join(taskDir, e.snapshot!), e.path);
     if (e.mode !== undefined) chmodSync(e.path, e.mode);
   } else if (e.kind === 'dir') {
-    cpSync(join(taskDir, e.snapshot!), e.path, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
+    cloneTree(join(taskDir, e.snapshot!), e.path);
   }
 }
 

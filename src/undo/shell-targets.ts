@@ -43,8 +43,19 @@ function expandHome(p: string): string {
   return p === '~' ? homedir() : p.startsWith('~/') ? join(homedir(), p.slice(2)) : p;
 }
 
-/** A word as a path: `~` expanded, relative to `cwd`; a glob in the last part matched against the folder. */
+/** `a{1,2}b` → a1b, a2b (one level, as the shell does for a plain list). */
+function braces(word: string): string[] {
+  const m = /^(.*?)\{([^{}]*,[^{}]*)\}(.*)$/.exec(word);
+  return m ? m[2].split(',').flatMap((part) => braces(`${m[1]}${part}${m[3]}`)) : [word];
+}
+
+/** A word as paths: braces expanded, `~` expanded, relative to `cwd`; a glob in the last part matched against the folder. */
 function pathsOf(word: string, cwd: string): string[] {
+  const words = braces(word);
+  return words.length > 1 ? words.flatMap((w) => pathOf(w, cwd)) : pathOf(word, cwd);
+}
+
+function pathOf(word: string, cwd: string): string[] {
   const abs = resolve(cwd, expandHome(word));
   const name = basename(abs);
   if (!/[*?[]/.test(name) || /[*?[]/.test(dirname(abs))) return [abs];
@@ -82,7 +93,12 @@ export function commandTargets(command: string, cwd: string, split: (c: string) 
   const out: CommandTargets = { paths: [], commits: [], opaque: [] };
   let here = cwd;
   let segments: string[];
-  try { segments = split(command); } catch { return { ...out, opaque: [command.slice(0, 120)] }; }
+  // The splitter reads `{` and `}` as command grouping; keep a `{a,b}` list in one word.
+  const lists: string[] = [];
+  const shielded = command.replace(/\{([^{}\s]*,[^{}\s]*)\}/g, (_, inner: string) => `\uE000${lists.push(inner) - 1}\uE001`);
+  try {
+    segments = split(shielded).map((seg) => seg.replace(/\uE000(\d+)\uE001/g, (_, i: string) => `{${lists[Number(i)]}}`));
+  } catch { return { ...out, opaque: [command.slice(0, 120)] }; }
   for (const segment of segments) {
     try {
       readSegment(segment);
@@ -187,6 +203,20 @@ export function commandTargets(command: string, cwd: string, split: (c: string) 
         // The last plain word is the output file.
         const last = plain[plain.length - 1];
         if (last) out.paths.push(...targetWords([last]));
+        return;
+      }
+      case 'rsync': {
+        // The last plain word is the destination: `src` lands in dest/src, `src/` (its contents) in dest itself.
+        const dest = plain[plain.length - 1];
+        const sources = plain.slice(0, -1).filter((a) => !/^[^/]*:/.test(a.text));
+        if (!dest || !sources.length || /^[^/]*:/.test(dest.text)) { out.opaque.push(segment.slice(0, 120)); return; }
+        if (dest.expands || sources.some((a) => a.expands)) { out.opaque.push(segment.slice(0, 120)); return; }
+        const destPath = resolve(here, expandHome(dest.text));
+        const intoFolder = isDir(destPath) || dest.text.endsWith('/') || sources.length > 1;
+        for (const src of sources) {
+          out.paths.push(src.text.endsWith('/') || !intoFolder ? destPath : join(destPath, basename(src.text)));
+          if (args.some((a) => a.text === '--remove-source-files')) out.paths.push(...pathsOf(src.text, here));
+        }
         return;
       }
       case 'zip': case 'tar': case 'unzip': case '7z': case 'gzip': case 'gunzip':
