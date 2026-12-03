@@ -19,7 +19,7 @@
  * scanner all still run first; this only answers what would have asked.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { splitShellSegments } from '../capabilities/permissions.js';
 
@@ -59,27 +59,52 @@ const yes = (reason: string, backup?: string): AutoDecision => ({ answer: 'yes',
 const no = (reason: string): AutoDecision => ({ answer: 'no', reason });
 
 // ---- paths ------------------------------------------------------------------
+//
+// Paths are compared in one spelling — forward slashes, and ignoring case on
+// Windows and macOS, whose file systems do — so `C:\Users\me\.ssh\id_rsa` and
+// `~/.SSH/id_rsa` are caught like `/Users/me/.ssh/id_rsa`.
+
+const CASE_INSENSITIVE = process.platform === 'win32' || process.platform === 'darwin';
+
+function slashes(p: string): string {
+  return p.replace(/\\/g, '/');
+}
+
+/** `p` relative to `root` with forward slashes ('' for root itself), or null when it isn't inside. */
+function within(p: string, root: string): string | null {
+  const a = slashes(p);
+  const b = slashes(root).replace(/\/+$/, '');
+  const [x, y] = CASE_INSENSITIVE ? [a.toLowerCase(), b.toLowerCase()] : [a, b];
+  if (x === y) return '';
+  return x.startsWith(y + '/') ? a.slice(b.length + 1) : null;
+}
+
+const TEMP_ROOTS = ['/tmp', '/private/tmp', '/var/folders'];
+function inTemp(p: string): boolean {
+  return [...TEMP_ROOTS, tmpdir()].some((root) => within(p, root) !== null);
+}
 
 /** Secrets: never read or written by a bot, whatever its grants asked for. */
 function isSecretPath(p: string, home: string): boolean {
-  const rel = p.startsWith(home + '/') ? p.slice(home.length + 1) : null;
-  if (rel !== null && /^(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.password-store|\.config\/(gh|gcloud|op)|Library\/Keychains|Library\/Cookies)(\/|$)/.test(rel)) return true;
-  if (rel !== null && /^\.mercury\/(\.env|mercury\.yaml|permissions\.yaml|devices\.json|auth|secrets?)/.test(rel)) return true;
-  if (/\/(Cookies|Login Data|Web Data)(-journal)?$/.test(p)) return true;
-  const base = p.split('/').pop() ?? '';
-  if (/^\.env(\..+)?$/.test(base) && !/\.(example|sample|template)$/.test(base)) return true;
-  if (/^(\.netrc|\.pgpass|\.npmrc|\.pypirc|credentials(\.json)?|id_(rsa|ed25519|ecdsa|dsa))$/.test(base)) return true;
-  if (/\.(pem|key|p12|pfx|keystore|kdbx)$/.test(base)) return true;
+  const rel = within(p, home);
+  const full = slashes(p);
+  if (rel !== null && /^(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.password-store|\.config\/(gh|gcloud|op)|Library\/Keychains|Library\/Cookies)(\/|$)/i.test(rel)) return true;
+  if (rel !== null && /^\.mercury\/(\.env|mercury\.yaml|permissions\.yaml|devices\.json|auth|secrets?)/i.test(rel)) return true;
+  if (/\/(Cookies|Login Data|Web Data)(-journal)?$/i.test(full)) return true;
+  const base = full.split('/').pop() ?? '';
+  if (/^\.env(\..+)?$/i.test(base) && !/\.(example|sample|template)$/i.test(base)) return true;
+  if (/^(\.netrc|\.pgpass|\.npmrc|\.pypirc|credentials(\.json)?|id_(rsa|ed25519|ecdsa|dsa))$/i.test(base)) return true;
+  if (/\.(pem|key|p12|pfx|keystore|kdbx)$/i.test(base)) return true;
   return false;
 }
 
 /** Places a bot must not write: the system, and files that run code at login or on a schedule. */
 function isUnsafeWritePath(p: string, home: string): boolean {
-  if (!p.startsWith(home + '/')) return !p.startsWith('/tmp/') && !p.startsWith('/private/tmp/') && !p.startsWith('/var/folders/');
-  const rel = p.slice(home.length + 1);
-  if (/^\.(zshrc|zprofile|zshenv|bashrc|bash_profile|profile|login)$/.test(rel)) return true;
-  if (/^(Library\/LaunchAgents|\.config\/autostart|\.config\/systemd)(\/|$)/.test(rel)) return true;
-  if (/^\.git\/hooks\//.test(rel) || /\/\.git\/(hooks|config)(\/|$)/.test(p)) return true;
+  const rel = within(p, home);
+  if (rel === null) return !inTemp(p);
+  if (/^\.(zshrc|zprofile|zshenv|bashrc|bash_profile|profile|login)$/i.test(rel)) return true;
+  if (/^(Library\/LaunchAgents|\.config\/autostart|\.config\/systemd|AppData\/Roaming\/Microsoft\/Windows\/Start Menu)(\/|$)/i.test(rel)) return true;
+  if (/^\.git\/hooks\//i.test(rel) || /\/\.git\/(hooks|config)(\/|$)/i.test(slashes(p))) return true;
   return false;
 }
 
@@ -90,7 +115,8 @@ function backupExisting(path: string, ctx: AutoContext): { ok: true; backup?: st
   if (st.size > MAX_BACKUP_BYTES) return { ok: false, reason: `overwriting ${path} (${Math.round(st.size / 1048576)} MB) can't be undone: too large to back up` };
   const now = ctx.now ?? Date.now();
   pruneBackups(ctx.backupDir, now);
-  const dest = join(ctx.backupDir, String(now), path.replace(/^\/+/, ''));
+  // `C:\\x\\y` keeps its drive as a plain folder name: a colon can't appear inside a Windows path.
+  const dest = join(ctx.backupDir, String(now), path.replace(/^([A-Za-z]):/, '$1').replace(/^[\\/]+/, ''));
   try {
     mkdirSync(dirname(dest), { recursive: true });
     copyFileSync(path, dest);
@@ -111,8 +137,8 @@ function pruneBackups(dir: string, now: number): void {
 }
 
 function decidePath(mode: 'read' | 'write', raw: string, ctx: AutoContext): AutoDecision {
-  const home = ctx.home ?? homedir();
-  const path = resolve(ctx.cwd, raw.replace(/^~(?=\/|$)/, home));
+  const home = resolve(ctx.home ?? homedir());
+  const path = resolve(ctx.cwd, raw.replace(/^~(?=[\\/]|$)/, home));
   if (isSecretPath(path, home)) return no(`${path} holds credentials`);
   if (mode === 'read') return yes(`reading ${path}`);
   if (isUnsafeWritePath(path, home)) return no(`${path} is a system or start-up file`);
