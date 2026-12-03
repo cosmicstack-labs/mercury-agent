@@ -41,6 +41,7 @@ import reachRoutes from './api/reach.js';
 import securityRoutes from './api/security.js';
 import updatesRoutes from './api/updates.js';
 import undoRoutes from './api/undo.js';
+import voiceRelayRoutes from './api/voice-relay.js';
 import { bodyLimit } from 'hono/body-limit';
 import { migrateDevices } from './devices.js';
 import { BoardManager } from '../core/board-manager.js';
@@ -158,6 +159,7 @@ app.route('/', deviceRoutes);
 app.route('/', securityRoutes);
 app.route('/', updatesRoutes);
 app.route('/', undoRoutes);
+app.route('/', voiceRelayRoutes);
 
 // ── Legacy static assets (vendor fonts, icons, wasm — still needed by React SPA) ──
 app.get('/vendor/*', (c) => {

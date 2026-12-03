@@ -132,23 +132,32 @@ struct CallScreen: View {
 
   var body: some View {
     VStack(spacing: 6) {
-      MercuryMark(color: tint)
-        .frame(width: 44, height: 56)
-        .scaleEffect(pulse ? 1.08 : 1)
-        .animation(pulse ? .easeInOut(duration: 0.6).repeatForever(autoreverses: true) : .default, value: pulse)
-        .onTapGesture { call.cutInNow() }
+      ZStack {
+        // Your voice as a ring around the mark: you can see it hears you.
+        Circle().stroke(Color.mercuryGreen.opacity(0.25), lineWidth: 3)
+        Circle().trim(from: 0, to: call.phase == .listening ? call.level : 0)
+          .stroke(Color.mercuryGreen, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+          .rotationEffect(.degrees(-90))
+          .animation(.linear(duration: 0.1), value: call.level)
+        MercuryMark(color: tint)
+          .frame(width: 34, height: 44)
+          .scaleEffect(call.phase == .speaking ? 1.08 : 1)
+          .animation(call.phase == .speaking ? .easeInOut(duration: 0.5).repeatForever(autoreverses: true) : .default, value: call.phase == .speaking)
+      }
+      .frame(width: 62, height: 62)
       Text(status).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
       if let started = call.started, call.active {
         Text(started, style: .timer).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
       }
-      if !call.heard.isEmpty || !call.caption.isEmpty {
+      if call.active, !(call.said.isEmpty && call.heard.isEmpty) {
         ScrollView {
-          VStack(alignment: .leading, spacing: 4) {
-            if !call.heard.isEmpty { Text("“\(call.heard)”").font(.caption2).foregroundStyle(.secondary) }
-            if !call.caption.isEmpty { WatchMarkdown(text: call.caption) }
+          VStack(alignment: .leading, spacing: 3) {
+            if !call.heard.isEmpty { Text("You: \(call.heard)").font(.caption2).foregroundStyle(.secondary) }
+            if !call.said.isEmpty { Text(call.said).font(.caption2) }
           }
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxHeight: 60)
+        .frame(maxHeight: 44)
       }
       Spacer(minLength: 0)
       if call.active {
@@ -165,11 +174,9 @@ struct CallScreen: View {
     .padding(.horizontal, 6)
   }
 
-  private var pulse: Bool { call.phase == .speaking || call.phase == .hearing }
-
   private var tint: Color {
     switch call.phase {
-    case .listening, .hearing, .speaking: .mercuryGreen
+    case .listening, .speaking: .mercuryGreen
     case .working: .yellow
     case .ended: .gray
     default: .mercuryGreen.opacity(0.5)
@@ -179,10 +186,9 @@ struct CallScreen: View {
   private var status: String {
     switch call.phase {
     case .idle, .connecting: "Calling Mercury…"
-    case .listening: call.muted ? "Muted" : "Listening…"
-    case .hearing: "Hearing you…"
+    case .listening: call.muted ? "Muted" : "Listening"
+    case .speaking: "Mercury"
     case .working: "Mercury is on it…"
-    case .speaking: "Mercury is speaking · tap to cut in"
     case .ended(let why): why ?? "Call ended"
     }
   }
@@ -218,12 +224,23 @@ struct AskScreen: View {
       do {
         let (text, _) = try await model.ask(question)
         reply = text
-        speak(WatchCall.spokenOnly(text))
+        speak(Self.spokenOnly(text))
       } catch {
         failed = WatchModel.message(error)
       }
     }
     .onDisappear { speaker.stopSpeaking(at: .immediate); player?.stop() }
+  }
+
+  /// What gets read aloud: the answer without code, links and tables.
+  static func spokenOnly(_ reply: String) -> String {
+    var t = reply.replacingOccurrences(of: #"```[\s\S]*?```"#, with: " ", options: .regularExpression)
+    t = t.replacingOccurrences(of: #"\[([^\]]+)\]\([^)]+\)"#, with: "$1", options: .regularExpression)
+    t = t.replacingOccurrences(of: #"https?://\S+"#, with: " ", options: .regularExpression)
+    t = t.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("|") }.joined(separator: "\n")
+    t = t.replacingOccurrences(of: #"[*_#>`]"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+    if t.count > 900 { t = String(t.prefix(900)) + "… The rest is in your Mercury chat." }
+    return t.isEmpty ? "Done. The details are in your Mercury chat." : t
   }
 
   private func speak(_ text: String) {

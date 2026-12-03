@@ -128,6 +128,21 @@ final class WatchModel: NSObject, WCSessionDelegate {
     return json
   }
 
+  /// One exchange of a live call (POST /api/voice/relay/:id): your audio in, Mercury's audio and news out.
+  func relay(_ id: String, _ audio: Data) async throws -> [String: Any] {
+    guard let baseURL, let token, let url = URL(string: baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/api/voice/relay/\(id)") else { throw WatchError.notPaired }
+    var r = URLRequest(url: url, timeoutInterval: 8)
+    r.httpMethod = "POST"
+    r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+    let (body, res) = try await URLSession.shared.upload(for: r, from: audio)
+    let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+    let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+    if code == 404 { return ["state": "ended", "ended": ""] }
+    guard (200..<300).contains(code) else { throw WatchError.server(json["error"] as? String ?? "Mercury answered \(code).") }
+    return json
+  }
+
   /// POST raw bytes (speech for /api/transcribe).
   func upload(_ path: String, data: Data, type: String) async throws -> [String: Any] {
     guard let baseURL, let token, let url = URL(string: baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + path) else { throw WatchError.notPaired }

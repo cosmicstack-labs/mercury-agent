@@ -380,6 +380,24 @@ async function mintDictation(engine: DictationEngine, keys: Keys, language: stri
   return { token: body.token, expiresAt: new Date(Date.now() + ELEVENLABS_TOKEN_SECONDS * 1000).toISOString(), model };
 }
 
+/**
+ * Everything a server-held call needs (the watch's relay, src/voice/watch-relay.ts): the engine
+ * and its API key, model and voice, and the phone call's instructions and tools. null: no
+ * realtime voice is set up.
+ */
+export function realtimeCallSetup(asked?: string): { engine: MobileVoiceEngine; apiKey: string; baseUrl?: string; model: string; voice: string; instructions: string; tools: typeof PHONE_VOICE_TOOLS } | null {
+  const keys = availableKeys();
+  const settings = voiceSettings();
+  const engine = pickEngine(keys, settings, asked);
+  if (!engine) return null;
+  if (engine === 'openai') {
+    return { engine, apiKey: keys.openai!.apiKey, baseUrl: keys.openai!.baseUrl, model: str(settings.voiceModel) ?? VOICE_DEFAULTS.openai.model,
+      voice: str(settings.voice) ?? VOICE_DEFAULTS.openai.voice, instructions: phoneInstructions(), tools: PHONE_VOICE_TOOLS };
+  }
+  return { engine, apiKey: keys.gemini!.apiKey, model: str(settings.geminiModel) ?? VOICE_DEFAULTS.gemini.model,
+    voice: str(settings.geminiVoice) ?? VOICE_DEFAULTS.gemini.voice, instructions: phoneInstructions(), tools: PHONE_VOICE_TOOLS };
+}
+
 const mobileVoice = new Hono();
 
 /** What the phone shows on the call button and the dictation mic (and Settings → Voice): read live, so a newly saved key counts at once. */
