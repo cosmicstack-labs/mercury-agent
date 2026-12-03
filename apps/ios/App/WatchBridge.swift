@@ -1,33 +1,63 @@
 import Foundation
 import MercuryCore
+import Observation
 import WatchConnectivity
 
-/// Hands the Apple Watch app the active Mercury: its address and this phone's device token.
-/// A watch has no camera for the pairing code, so it uses the phone's pairing. Sent as the
-/// application context (the watch gets the latest even if it was asleep) and in reply when the
-/// watch asks. Nothing is sent when no watch is paired or the Watch app isn't installed.
+/// Keeps the Apple Watch on the same Mercury as the phone.
+///
+/// The phone sends the watch every paired Mercury (name, address, this phone's device token) and
+/// which one is active, as the application context (the watch gets the latest even when it was
+/// asleep), whenever the list or the active one changes. When you switch on the watch, it tells the
+/// phone (a message now, and a queued transfer in case the phone is away), and the phone switches
+/// too, so whichever you open next shows the same Mercury. A watch's message wakes this app in the
+/// background, so nobody has to open it.
 @MainActor
 final class WatchBridge: NSObject, WCSessionDelegate {
   static let shared = WatchBridge()
+  private var store: ConnectionStore { ConnectionStore.shared }
 
   func start() {
     guard WCSession.isSupported() else { return }
     WCSession.default.delegate = self
     WCSession.default.activate()
+    follow()
   }
 
-  /// The active Mercury, as the watch needs it; empty when none is paired.
-  private func credentials() -> [String: Any] {
-    let store = ConnectionStore()
-    guard let c = store.active, let token = store.client(for: c).token else { return [:] }
-    return ["baseURL": c.baseURL.absoluteString, "token": token, "name": c.name]
+  /// Re-send whenever the phone's Mercurys or the active one change.
+  private func follow() {
+    withObservationTracking {
+      _ = store.activeId
+      _ = store.connections
+    } onChange: {
+      Task { @MainActor in
+        self.sync()
+        self.follow()
+      }
+    }
   }
 
-  /// Send the active Mercury to the watch (on launch and whenever the app comes forward).
+  /// Every Mercury and the active one, as the watch needs them.
+  private func context() -> [String: Any] {
+    let list: [[String: Any]] = store.connections.compactMap { c in
+      guard let token = store.client(for: c).token else { return nil }
+      return ["id": c.id, "name": c.name, "baseURL": c.baseURL.absoluteString, "token": token, "logo": c.logo ?? ""]
+    }
+    guard let active = store.active, list.contains(where: { $0["id"] as? String == active.id }) else { return list.isEmpty ? [:] : ["connections": list] }
+    // The active one's fields at the top too: a watch app from before the switcher reads only these.
+    let first = list.first { $0["id"] as? String == active.id } ?? [:]
+    return ["connections": list, "activeId": active.id, "baseURL": first["baseURL"] ?? "", "token": first["token"] ?? "", "name": first["name"] ?? ""]
+  }
+
   func sync() {
     let s = WCSession.default
     guard WCSession.isSupported(), s.activationState == .activated, s.isPaired, s.isWatchAppInstalled else { return }
-    try? s.updateApplicationContext(credentials())
+    try? s.updateApplicationContext(context())
+  }
+
+  /// The watch switched Mercury: the phone follows.
+  private func apply(_ message: [String: Any]) {
+    guard let id = message["activate"] as? String, id != store.activeId, store.connections.contains(where: { $0.id == id }) else { return }
+    store.activate(id)
   }
 
   nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
@@ -35,9 +65,15 @@ final class WatchBridge: NSObject, WCSessionDelegate {
   }
 
   nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any], replyHandler: @escaping ([String: Any]) -> Void) {
-    // The watch asks for the Mercury when it has none yet.
     let reply = replyHandler
-    Task { @MainActor in reply(self.credentials()) }
+    Task { @MainActor in
+      self.apply(message)
+      reply(self.context())
+    }
+  }
+
+  nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+    Task { @MainActor in self.apply(userInfo) }
   }
 
   nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}

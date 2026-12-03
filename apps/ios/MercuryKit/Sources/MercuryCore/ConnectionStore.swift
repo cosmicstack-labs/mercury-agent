@@ -9,6 +9,10 @@ public final class ConnectionStore {
   let defaults: UserDefaults
   static let key = "mercury-connections"
 
+  /// The app's one store: its screens and the Apple Watch bridge see the same Mercurys and the
+  /// same active one (a switch from the watch shows on the phone at once).
+  public static let shared = ConnectionStore()
+
   public init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
     if let data = defaults.data(forKey: Self.key), let saved = try? JSONDecoder().decode(Saved.self, from: data) {

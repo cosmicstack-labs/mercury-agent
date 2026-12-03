@@ -21,6 +21,13 @@ struct WatchThread: Identifiable, Equatable {
   let updatedAt: Date
 }
 
+/// One of your Mercurys (the iPhone's list).
+struct WatchConnection: Identifiable, Equatable, Codable {
+  let id: String
+  let name: String
+  let baseURL: String
+}
+
 /// One line of a chat, as the watch shows it.
 struct WatchLine: Identifiable, Equatable {
   let id: String
@@ -34,6 +41,9 @@ struct WatchLine: Identifiable, Equatable {
 @MainActor @Observable
 final class WatchModel: NSObject, WCSessionDelegate {
   var name: String?
+  /// Every Mercury the iPhone is paired with, and the one in use (the same as the iPhone's).
+  var connections: [WatchConnection] = []
+  var activeId: String?
   var prompts: [WatchPrompt] = []
   var threads: [WatchThread] = []
   var error: String?
@@ -47,9 +57,17 @@ final class WatchModel: NSObject, WCSessionDelegate {
 
   override init() {
     super.init()
-    if let url = UserDefaults.standard.string(forKey: "baseURL") { baseURL = URL(string: url) }
-    name = UserDefaults.standard.string(forKey: "name")
-    token = Keychain.get()
+    let d = UserDefaults.standard
+    if let data = d.data(forKey: "connections"), let list = try? JSONDecoder().decode([WatchConnection].self, from: data) { connections = list }
+    activeId = d.string(forKey: "activeId")
+    if let c = connections.first(where: { $0.id == activeId }) ?? connections.first {
+      use(c)
+    } else if let url = d.string(forKey: "baseURL") {
+      // Saved before the switcher: the one Mercury the phone handed over.
+      baseURL = URL(string: url)
+      name = d.string(forKey: "name")
+      token = Keychain.get()
+    }
     if WCSession.isSupported() {
       WCSession.default.delegate = self
       WCSession.default.activate()
@@ -58,16 +76,58 @@ final class WatchModel: NSObject, WCSessionDelegate {
 
   // MARK: The iPhone's handover
 
+  /// The iPhone's Mercurys: keep them all, and follow the one it uses.
   private func adopt(_ context: [String: Any]) {
-    guard let url = (context["baseURL"] as? String).flatMap(URL.init(string:)), let t = context["token"] as? String, !t.isEmpty else { return }
-    baseURL = url
-    token = t
-    name = context["name"] as? String
+    var list: [WatchConnection] = []
+    for e in context["connections"] as? [[String: Any]] ?? [] {
+      guard let id = e["id"] as? String, let url = e["baseURL"] as? String, let t = e["token"] as? String, !t.isEmpty else { continue }
+      list.append(WatchConnection(id: id, name: (e["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Mercury", baseURL: url))
+      Keychain.set(t, for: id)
+    }
+    if list.isEmpty, let url = context["baseURL"] as? String, let t = context["token"] as? String, !t.isEmpty {
+      // An iPhone app from before the switcher sends only the active one.
+      list = [WatchConnection(id: "phone", name: context["name"] as? String ?? "Mercury", baseURL: url)]
+      Keychain.set(t, for: "phone")
+    }
+    guard !list.isEmpty else { return }
+    connections = list
+    let follow = (context["activeId"] as? String).flatMap { id in list.first { $0.id == id } } ?? list.first { $0.id == activeId } ?? list[0]
+    let changed = follow.id != activeId
+    use(follow)
+    save()
     connecting = false
     error = nil
-    UserDefaults.standard.set(url.absoluteString, forKey: "baseURL")
-    UserDefaults.standard.set(name, forKey: "name")
-    Keychain.set(t)
+    if changed { prompts = []; threads = [] }
+    Task { await refresh() }
+  }
+
+  /// Talk to this Mercury from now on.
+  private func use(_ c: WatchConnection) {
+    activeId = c.id
+    baseURL = URL(string: c.baseURL)
+    token = Keychain.get(c.id)
+    name = c.name
+  }
+
+  private func save() {
+    let d = UserDefaults.standard
+    d.set(try? JSONEncoder().encode(connections), forKey: "connections")
+    d.set(activeId, forKey: "activeId")
+  }
+
+  /// Switch Mercury on the watch: the iPhone switches too (now if it's nearby, else when it next is).
+  func switchTo(_ id: String) {
+    guard id != activeId, let c = connections.first(where: { $0.id == id }) else { return }
+    use(c)
+    save()
+    prompts = []
+    threads = []
+    error = nil
+    let s = WCSession.default
+    if s.activationState == .activated {
+      if s.isReachable { s.sendMessage(["activate": id], replyHandler: nil, errorHandler: { _ in s.transferUserInfo(["activate": id]) }) }
+      else { s.transferUserInfo(["activate": id]) }
+    }
     Task { await refresh() }
   }
 
@@ -271,12 +331,12 @@ enum WatchError: Error {
   }
 }
 
-/// The device token, in the watch's own Keychain.
+/// Device tokens, in the watch's own Keychain (one per Mercury).
 enum Keychain {
   private static let account = "mercury-token"
 
-  static func set(_ value: String) {
-    let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: account]
+  static func set(_ value: String, for id: String? = nil) {
+    let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: id.map { "\(account):\($0)" } ?? account]
     SecItemDelete(base as CFDictionary)
     var add = base
     add[kSecValueData as String] = Data(value.utf8)
@@ -284,8 +344,8 @@ enum Keychain {
     SecItemAdd(add as CFDictionary, nil)
   }
 
-  static func get() -> String? {
-    let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: account,
+  static func get(_ id: String? = nil) -> String? {
+    let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: id.map { "\(account):\($0)" } ?? account,
                             kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
     var out: AnyObject?
     guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }

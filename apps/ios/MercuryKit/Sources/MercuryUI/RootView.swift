@@ -3,7 +3,7 @@ import MercuryCore
 
 /// Connect when no Mercury is saved yet, otherwise the app.
 public struct RootView: View {
-  @State var store = ConnectionStore()
+  @State var store = ConnectionStore.shared
   /// A `mercury://pair?…` link opened from outside (the iPhone's Camera scanning the computer's QR code).
   @State var pairLink: URL?
   public init() {}

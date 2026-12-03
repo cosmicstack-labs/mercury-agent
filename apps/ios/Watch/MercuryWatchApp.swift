@@ -85,13 +85,21 @@ struct Home: View {
     .fullScreenCover(item: $call) { c in CallScreen(call: c) { call = nil } }
   }
 
-  private var header: some View {
-    HStack(spacing: 8) {
+  /// The logo and which Mercury this is; with more than one, tap to switch (the iPhone follows).
+  @ViewBuilder private var header: some View {
+    let row = HStack(spacing: 8) {
       MercuryMark().frame(width: 26, height: 32)
       VStack(alignment: .leading, spacing: 0) {
-        Text("Mercury").font(.headline)
-        if let n = model.name, !n.isEmpty, n != "Mercury" { Text(n).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+        Text(model.name ?? "Mercury").font(.headline).lineLimit(1)
+        if model.connections.count > 1 {
+          Text("Switch Mercury ›").font(.caption2).foregroundStyle(.secondary)
+        }
       }
+    }
+    if model.connections.count > 1 {
+      NavigationLink { ServerPicker(model: model) } label: { row }
+    } else {
+      row
     }
   }
 }
@@ -102,6 +110,31 @@ extension WatchCall: Identifiable {
 
 extension String: @retroactive Identifiable {
   public var id: String { self }
+}
+
+/// Your Mercurys (the iPhone's list). Switching here switches the iPhone too.
+struct ServerPicker: View {
+  @Bindable var model: WatchModel
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    List(model.connections) { c in
+      Button {
+        model.switchTo(c.id)
+        dismiss()
+      } label: {
+        HStack {
+          VStack(alignment: .leading, spacing: 1) {
+            Text(c.name).font(.footnote.weight(.semibold)).lineLimit(1)
+            Text(URL(string: c.baseURL)?.host() ?? c.baseURL).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+          }
+          Spacer()
+          if c.id == model.activeId { Image(systemName: "checkmark").foregroundStyle(Color.mercuryGreen) }
+        }
+      }
+    }
+    .navigationTitle("Mercury")
+  }
 }
 
 /// The first time only: the iPhone hands its Mercury to the watch.
