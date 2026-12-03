@@ -202,6 +202,21 @@ export class MercuryCloudClient {
     }
   }
 
+  /**
+   * Like send, but waits for the socket to drain (up to timeoutMs) instead of
+   * skipping the message. For file chunks, which come in bursts.
+   */
+  async sendPaced(message: WSMessage, timeoutMs = 15_000): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const socket = this.ws;
+      if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+      if (socket.bufferedAmount <= MAX_BUFFERED_AMOUNT / 2) return this.send(message);
+      if (Date.now() > deadline) return false;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  }
+
   sendResponse(payload: { message: string; conversationId?: string; sessionId?: string; requestId?: string; inReplyTo?: string }): void {
     this.send({
       type: 'agent.response',

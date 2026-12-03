@@ -1,89 +1,155 @@
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { getCloudTokenStore } from './token-store.js';
+import { artifactStore } from '../artifacts/store.js';
 import { getMercuryHome } from '../utils/config.js';
 import { logger } from '../utils/logger.js';
 
 /**
- * Files to and from Mercury Cloud storage: media the agent makes (so Cloud
- * chat can show it), owner-task images, and files the owner attaches in Cloud
- * chat. Cloud hands out short-lived signed URLs (POST /v1/files/upload-url
- * and /download-url); keys live under the owner's account. Every failure is
- * logged and returns null: a file that can't move never breaks the turn.
+ * Files Mercury Cloud chat shows (media the agent makes, owner-task images,
+ * files the owner attaches) stay on this computer. Cloud keeps no copy: when a
+ * chat shows a file it asks for it by id (file.read) and this computer sends
+ * it back in chunks (file.data); an attachment arrives the same way
+ * (file.write) and is saved here (file.saved). Only files registered here
+ * under a random id, or kept in the artifact store, can be sent, never an
+ * arbitrary path.
  */
 
-export const CLOUD_FILE_MAX_BYTES = 50 * 1024 * 1024;
+export const CLOUD_FILE_MAX_BYTES = 25 * 1024 * 1024;
+/** File bytes per message (sent base64-encoded, so about 340 KB on the wire). */
+export const CLOUD_FILE_CHUNK_BYTES = 256 * 1024;
+const MAX_SHARED_FILES = 2000;
+const MAX_INCOMING = 10;
+const INCOMING_IDLE_MS = 60_000;
 
 export interface CloudFileRef {
-  key: string;
+  id: string;
   name: string;
   mimeType: string;
   size: number;
 }
 
-function cloudApiBase(): string {
-  const store = getCloudTokenStore();
-  if (!store) throw new Error('Mercury Cloud is not connected');
-  return store.getApiUrl().replace(/\/$/, '');
+/** Sends a file message to Cloud; resolves false when it could not be sent. */
+export type CloudFileSender = (type: 'file.data' | 'file.saved' | 'file.error', payload: Record<string, unknown>) => Promise<boolean>;
+
+interface SharedFile {
+  path: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  mtimeMs: number;
+  addedAt: number;
 }
 
-async function cloudJwt(): Promise<string> {
-  const store = getCloudTokenStore();
-  if (!store) throw new Error('Mercury Cloud is not connected');
-  return store.rotateIfExpired();
+function registryPath(): string {
+  return join(getMercuryHome(), 'cloud-files.json');
 }
 
-async function cloudPost<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${cloudApiBase()}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await cloudJwt()}` },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) throw new Error(`${path} answered HTTP ${res.status}`);
-  return res.json() as Promise<T>;
-}
+let registry: Record<string, SharedFile> | null = null;
+let saving: Promise<void> = Promise.resolve();
 
-/** Cloud without R2: send the file to the API itself (kept there for a short while). */
-async function uploadDirect(path: string, data: Buffer, name: string, type: string): Promise<{ key: string }> {
-  const query = new URLSearchParams({ filename: name, type });
-  const res = await fetch(`${cloudApiBase()}${path}?${query.toString()}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream', Authorization: `Bearer ${await cloudJwt()}` },
-    body: data,
-    signal: AbortSignal.timeout(120_000),
-  });
-  if (!res.ok) throw new Error(`${path} answered HTTP ${res.status}`);
-  return res.json() as Promise<{ key: string }>;
-}
-
-/** Upload a local file to the owner's Mercury Cloud storage. */
-export async function uploadFileToCloud(path: string, mimeType: string, name = basename(path)): Promise<CloudFileRef | null> {
+function sharedFiles(): Record<string, SharedFile> {
+  if (registry) return registry;
   try {
-    const info = await stat(path);
+    const parsed = JSON.parse(readFileSync(registryPath(), 'utf8')) as { files?: unknown };
+    registry = parsed.files && typeof parsed.files === 'object' ? parsed.files as Record<string, SharedFile> : {};
+  } catch {
+    registry = {};
+  }
+  return registry;
+}
+
+function saveSharedFiles(): Promise<void> {
+  const snapshot = JSON.stringify({ version: 1, files: sharedFiles() });
+  saving = saving.then(async () => {
+    const target = registryPath();
+    const temporary = `${target}.${process.pid}.tmp`;
+    await writeFile(temporary, snapshot, { mode: 0o600 });
+    await rename(temporary, target);
+  }).catch((err) => {
+    logger.warn({ err: err instanceof Error ? err.message : String(err) }, 'Could not save the list of files shared with Mercury Cloud');
+  });
+  return saving;
+}
+
+/** Keep the newest entries only, so the list doesn't grow forever. */
+function prune(files: Record<string, SharedFile>): void {
+  const ids = Object.keys(files);
+  if (ids.length <= MAX_SHARED_FILES) return;
+  ids.sort((a, b) => files[a].addedAt - files[b].addedAt);
+  for (const id of ids.slice(0, ids.length - MAX_SHARED_FILES)) delete files[id];
+}
+
+/**
+ * Let Mercury Cloud chat show a local file: registers it under a random id
+ * (the same id again for the same unchanged file). Nothing is uploaded.
+ * Returns null for anything that isn't a file or is over the size limit.
+ */
+export async function shareFileWithCloud(path: string, mimeType: string, name = basename(path)): Promise<CloudFileRef | null> {
+  try {
+    const fullPath = resolve(path);
+    const info = await stat(fullPath);
     if (!info.isFile() || info.size === 0 || info.size > CLOUD_FILE_MAX_BYTES) return null;
+    const files = sharedFiles();
     const type = mimeType || 'application/octet-stream';
-    const target = await cloudPost<{ mode?: string; key?: string; url?: string; uploadPath?: string }>('/v1/files/upload-url', { filename: name, contentType: type, size: info.size });
-    const data = await readFile(path);
-    // Cloud without R2 answers mode "direct": upload to the API instead.
-    if (target.mode === 'direct') {
-      const { key } = await uploadDirect(target.uploadPath || '/v1/files/upload', data, name, type);
-      return { key, name, mimeType: type, size: info.size };
-    }
-    if (!target.key || !target.url) throw new Error('Mercury Cloud gave no upload URL');
-    const put = await fetch(target.url, {
-      method: 'PUT',
-      headers: { 'Content-Type': type },
-      body: data,
-      signal: AbortSignal.timeout(120_000),
-    });
-    if (!put.ok) throw new Error(`upload answered HTTP ${put.status}`);
-    return { key: target.key, name, mimeType: type, size: info.size };
+    const known = Object.entries(files).find(([, file]) => file.path === fullPath && file.size === info.size && file.mtimeMs === info.mtimeMs);
+    if (known) return { id: known[0], name: known[1].name, mimeType: known[1].mimeType, size: known[1].size };
+    const id = randomUUID();
+    files[id] = { path: fullPath, name: name.slice(0, 255) || basename(fullPath), mimeType: type, size: info.size, mtimeMs: info.mtimeMs, addedAt: Date.now() };
+    prune(files);
+    await saveSharedFiles();
+    return { id, name: files[id].name, mimeType: type, size: info.size };
   } catch (err) {
-    logger.warn({ err: err instanceof Error ? err.message : String(err), name }, 'Mercury Cloud upload failed');
+    logger.warn({ err: err instanceof Error ? err.message : String(err), path }, 'Could not share a file with Mercury Cloud');
     return null;
   }
+}
+
+/** A file shared with Cloud (an attachment the owner sent, say), if it's still listed. */
+export function resolveCloudFile(id: string): { path: string; name: string; mimeType: string } | null {
+  const file = sharedFiles()[id];
+  if (!file) return null;
+  return { path: file.path, name: file.name, mimeType: file.mimeType };
+}
+
+/**
+ * A file Cloud may read: one shared here, or one the agent made and keeps in
+ * its artifact store. Artifacts are shared by their artifact id, the id the
+ * session history records, so a chat reopened in Cloud loads them too.
+ */
+function readableFile(id: string): { path: string; name: string; mimeType: string } | null {
+  const shared = resolveCloudFile(id);
+  if (shared) return shared;
+  try {
+    const artifact = id ? artifactStore().get(id) : null;
+    if (!artifact) return null;
+    const path = existsSync(artifact.storedPath) ? artifact.storedPath : artifact.originalPath;
+    return { path, name: artifact.name, mimeType: artifact.mime || 'application/octet-stream' };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The id Cloud chat loads a file the agent made by: its artifact id when the
+ * agent keeps it as an artifact, otherwise a newly shared id for its path.
+ */
+export async function cloudFileIdFor(item: { id?: unknown; path?: unknown; mime?: unknown; name?: unknown }): Promise<string | null> {
+  if (typeof item.id === 'string' && readableFile(item.id)) return item.id;
+  if (typeof item.path !== 'string' || !item.path) return null;
+  const ref = await shareFileWithCloud(item.path, typeof item.mime === 'string' ? item.mime : '', typeof item.name === 'string' ? item.name : basename(item.path));
+  return ref?.id ?? null;
+}
+
+/** Files attached in Cloud chat, as the refs a user message keeps (metadata.cloudFiles). */
+export function cloudFileRefs(attachments: unknown): Array<{ fileId: string; name: string; mime?: string }> {
+  if (!Array.isArray(attachments)) return [];
+  return attachments.flatMap((item: { cloudFileId?: unknown; name?: unknown; mime?: unknown; path?: unknown }) => {
+    if (!item || typeof item.cloudFileId !== 'string') return [];
+    const name = typeof item.name === 'string' ? item.name : typeof item.path === 'string' ? basename(item.path) : 'attachment';
+    return [{ fileId: item.cloudFileId, name, ...(typeof item.mime === 'string' ? { mime: item.mime } : {}) }];
+  });
 }
 
 /** Where files attached in Cloud chat are saved on this computer. */
@@ -91,23 +157,122 @@ export function cloudAttachmentsDir(): string {
   return join(getMercuryHome(), 'cloud-attachments');
 }
 
-/** Download a file the owner attached in Mercury Cloud. Returns its local path. */
-export async function downloadCloudFile(key: string, name: string): Promise<string | null> {
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** Answer Cloud's file.read: send the file in order, in chunks, or a file.error. */
+export async function sendFileToCloud(payload: unknown, send: CloudFileSender): Promise<void> {
+  const request = (payload ?? {}) as Record<string, unknown>;
+  const requestId = text(request.requestId);
+  if (!requestId) return;
+  const fail = (code: 'not_found' | 'too_large' | 'failed', message: string) => { void send('file.error', { requestId, code, message }); };
+
+  const file = readableFile(text(request.fileId));
+  if (!file) return fail('not_found', 'This file isn’t shared from the agent’s computer.');
+  let data: Buffer;
   try {
-    const { url } = await cloudPost<{ url: string }>('/v1/files/download-url', { key });
-    // Without R2 the API answers with a signed path on itself.
-    const res = await fetch(url.startsWith('/') ? `${cloudApiBase()}${url}` : url, { signal: AbortSignal.timeout(120_000) });
-    if (!res.ok) throw new Error(`download answered HTTP ${res.status}`);
-    const data = Buffer.from(await res.arrayBuffer());
-    if (data.length > CLOUD_FILE_MAX_BYTES) throw new Error('file is larger than the limit');
+    const info = await stat(file.path);
+    if (!info.isFile()) return fail('not_found', 'This file is no longer on the agent’s computer.');
+    if (info.size > CLOUD_FILE_MAX_BYTES) return fail('too_large', 'This file is too large to show in Mercury Cloud.');
+    data = await readFile(file.path);
+  } catch {
+    return fail('not_found', 'This file is no longer on the agent’s computer.');
+  }
+
+  const chunks = Math.max(1, Math.ceil(data.length / CLOUD_FILE_CHUNK_BYTES));
+  for (let seq = 0; seq < chunks; seq += 1) {
+    const chunk = data.subarray(seq * CLOUD_FILE_CHUNK_BYTES, (seq + 1) * CLOUD_FILE_CHUNK_BYTES);
+    const sent = await send('file.data', {
+      requestId,
+      seq,
+      data: chunk.toString('base64'),
+      done: seq === chunks - 1,
+      ...(seq === 0 ? { name: file.name, mimeType: file.mimeType, size: data.length } : {}),
+    });
+    if (!sent) {
+      logger.warn({ requestId, seq }, 'Stopped sending a file to Mercury Cloud: the connection is busy or closed');
+      return;
+    }
+  }
+}
+
+interface IncomingFile {
+  name: string;
+  mimeType: string;
+  size: number;
+  chunks: Buffer[];
+  received: number;
+  nextSeq: number;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+const incoming = new Map<string, IncomingFile>();
+
+function dropIncoming(requestId: string): void {
+  const file = incoming.get(requestId);
+  if (!file) return;
+  clearTimeout(file.timer);
+  incoming.delete(requestId);
+}
+
+function safeFileName(name: string): string {
+  return basename(name).replace(/[^\w.\- ]+/g, '_').slice(0, 120) || 'attachment';
+}
+
+/**
+ * Take Cloud's file.write chunks for an attachment; when the last arrives,
+ * save it under cloud-attachments and answer file.saved with its id. Chunk
+ * state is updated before any await, so chunks are handled in arrival order.
+ */
+export async function receiveFileFromCloud(payload: unknown, send: CloudFileSender): Promise<void> {
+  const chunk = (payload ?? {}) as Record<string, unknown>;
+  const requestId = text(chunk.requestId);
+  if (!requestId) return;
+  const fail = (code: 'too_large' | 'failed', message: string) => {
+    dropIncoming(requestId);
+    void send('file.error', { requestId, code, message });
+  };
+
+  if (chunk.seq === 0) {
+    dropIncoming(requestId);
+    const size = typeof chunk.size === 'number' ? chunk.size : -1;
+    if (size <= 0 || size > CLOUD_FILE_MAX_BYTES) return fail('too_large', 'The attachment is empty or too large.');
+    if (incoming.size >= MAX_INCOMING) return fail('failed', 'Too many attachments are arriving at once. Try again.');
+    incoming.set(requestId, {
+      name: text(chunk.name) || 'attachment',
+      mimeType: text(chunk.mimeType) || 'application/octet-stream',
+      size,
+      chunks: [],
+      received: 0,
+      nextSeq: 0,
+      timer: setTimeout(() => dropIncoming(requestId), INCOMING_IDLE_MS),
+    });
+  }
+
+  const file = incoming.get(requestId);
+  if (!file || chunk.seq !== file.nextSeq || typeof chunk.data !== 'string') return fail('failed', 'The attachment arrived incomplete.');
+  const bytes = Buffer.from(chunk.data, 'base64');
+  file.received += bytes.length;
+  if (file.received > file.size) return fail('failed', 'The attachment arrived incomplete.');
+  file.chunks.push(bytes);
+  file.nextSeq += 1;
+  clearTimeout(file.timer);
+  file.timer = setTimeout(() => dropIncoming(requestId), INCOMING_IDLE_MS);
+  if (chunk.done !== true) return;
+
+  dropIncoming(requestId);
+  if (file.received !== file.size) return fail('failed', 'The attachment arrived incomplete.');
+  try {
     const dir = join(cloudAttachmentsDir(), randomUUID());
     await mkdir(dir, { recursive: true });
-    const safeName = basename(name).replace(/[^\w.\- ]+/g, '_').slice(0, 120) || 'attachment';
-    const target = join(dir, safeName);
-    await writeFile(target, data);
-    return target;
+    const target = join(dir, safeFileName(file.name));
+    await writeFile(target, Buffer.concat(file.chunks));
+    const ref = await shareFileWithCloud(target, file.mimeType, file.name);
+    if (!ref) return fail('failed', 'The attachment could not be saved on the agent’s computer.');
+    await send('file.saved', { requestId, fileId: ref.id, name: ref.name, mimeType: ref.mimeType, size: ref.size });
   } catch (err) {
-    logger.warn({ err: err instanceof Error ? err.message : String(err), name }, 'Mercury Cloud download failed');
-    return null;
+    logger.warn({ err: err instanceof Error ? err.message : String(err), name: file.name }, 'Could not save a file attached in Mercury Cloud');
+    fail('failed', 'The attachment could not be saved on the agent’s computer.');
   }
 }

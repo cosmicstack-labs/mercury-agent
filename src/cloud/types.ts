@@ -52,6 +52,12 @@ export type WSMessageType =
   | 'agent.response'
   | 'agent.stream'
   | 'research.artifact'
+  // Files kept on this computer, passed through Cloud in chunks (see cloud/files.ts).
+  | 'file.read'
+  | 'file.write'
+  | 'file.data'
+  | 'file.saved'
+  | 'file.error'
   | 'token.refreshed';
 
 export interface WSMessage {

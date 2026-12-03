@@ -120,6 +120,7 @@ import { whatsNewText } from '../utils/whats-new.js';
 import { handleBotsCommand as handleBotsCommandImpl } from './commands/bots-command.js';
 import { modelSeesImages, withAttachments } from './attachments.js';
 import { attachmentRefs } from '../web/api/uploads.js';
+import { cloudFileRefs } from '../cloud/files.js';
 import { AlertGate } from './alert-gate.js';
 import { setToolVision } from '../capabilities/tool-images.js';
 import { visionProfile } from './vision-profile.js';
@@ -4022,6 +4023,8 @@ export class Agent {
           ...(msg.channelType === 'web' && typeof msg.metadata?.callId === 'string' ? { voiceCall: msg.metadata.callId, voiceRole: 'owner' } : {}),
           // Files the owner sent with this turn, as refs a client can fetch back.
           ...(() => { const refs = attachmentRefs(msg.metadata?.attachments); return refs.length ? { attachments: refs } : {}; })(),
+          // Files attached in Mercury Cloud, by the id Cloud loads them back with.
+          ...(() => { const files = cloudFileRefs(msg.metadata?.attachments); return files.length ? { cloudFiles: files } : {}; })(),
         },
       });
       // One read of the session per turn (it used to be re-read three times).

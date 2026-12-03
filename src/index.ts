@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, resolve as pathResolve } from 'node:path';
 import { ownerTasks, type OwnerTask } from './security/owner-tasks.js';
 import { ownerApprovals, type OwnerApproval } from './security/owner-approvals.js';
-import { uploadFileToCloud, downloadCloudFile } from './cloud/files.js';
+import { shareFileWithCloud, cloudFileIdFor, resolveCloudFile, sendFileToCloud, receiveFileFromCloud, type CloudFileSender } from './cloud/files.js';
 import type { ChannelAttachment } from './types/channel.js';
 import { Command } from 'commander';
 import { publishStatus, setStatusPublisher } from './core/provider-status.js';
@@ -144,22 +144,20 @@ import { runMcpDoctor, summarizeMcpConfig } from './capabilities/mcp/doctor.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 /**
- * Upload the files a Cloud turn made (images, audio, video, PDFs) to Mercury
- * Cloud storage and add their keys, so Cloud chat can show them. Anything that
- * can't be uploaded is passed on without a key, as before.
+ * Give the files a Cloud turn made the id Cloud chat loads them by (fileId):
+ * their artifact id, which the session history keeps too. The files stay on
+ * this computer; Cloud asks for one (file.read) when a chat shows it.
+ * Anything that can't be shared (too large, gone) is passed on without an id.
  */
-async function withCloudFileKeys(type: string, data: Record<string, unknown> | undefined): Promise<Record<string, unknown> | undefined> {
+async function withCloudFileIds(type: string, data: Record<string, unknown> | undefined): Promise<Record<string, unknown> | undefined> {
   if (!data) return data;
   const field = type === 'media_ready' ? 'artifacts' : 'items';
   const items = Array.isArray(data[field]) ? data[field] as Array<Record<string, unknown>> : [];
-  const withKeys = await Promise.all(items.map(async (item) => {
-    const path = typeof item?.path === 'string' ? item.path : '';
-    const kind = typeof item?.kind === 'string' ? item.kind : '';
-    if (!path || !['image', 'audio', 'video', 'pdf'].includes(kind)) return item;
-    const ref = await uploadFileToCloud(path, typeof item.mime === 'string' ? item.mime : '', typeof item.name === 'string' ? item.name : basename(path));
-    return ref ? { ...item, cloudKey: ref.key } : item;
+  const withIds = await Promise.all(items.map(async (item) => {
+    const fileId = item ? await cloudFileIdFor(item) : null;
+    return fileId ? { ...item, fileId } : item;
   }));
-  return { ...data, [field]: withKeys };
+  return { ...data, [field]: withIds };
 }
 
 let pkgVersion: string;
@@ -3088,6 +3086,23 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
         if (requestId) agent.acknowledgeCloudDelivery(requestId);
       });
 
+      // Files stay on this computer. Cloud asks for one when a chat shows it
+      // (file.read) and passes on files the owner attaches there (file.write).
+      const sendFileMessage: CloudFileSender = (type, payload) => cloudClient!.sendPaced({
+        type,
+        agentId: config.cloud.agentId,
+        payload,
+        timestamp: new Date().toISOString(),
+      });
+      cloudClient.on('file.read', async (msg) => {
+        if (msg.agentId && msg.agentId !== config.cloud.agentId) return;
+        await sendFileToCloud(msg.payload, sendFileMessage);
+      });
+      cloudClient.on('file.write', async (msg) => {
+        if (msg.agentId && msg.agentId !== config.cloud.agentId) return;
+        await receiveFileFromCloud(msg.payload, sendFileMessage);
+      });
+
       cloudClient.on('agent.status', () => {
         cloudClient!.send({
           type: 'agent.state',
@@ -3112,8 +3127,8 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
       const sendOwnerTask = async (t: OwnerTask, change: 'new' | 'settled') => {
         let media: Record<string, unknown> | undefined;
         if (change === 'new' && t.media) {
-          const ref = await uploadFileToCloud(t.media.path, t.media.mimeType);
-          media = ref ? { kind: t.media.kind, mimeType: t.media.mimeType, key: ref.key } : { kind: t.media.kind, mimeType: t.media.mimeType, unavailable: true };
+          const ref = await shareFileWithCloud(t.media.path, t.media.mimeType);
+          media = ref ? { kind: t.media.kind, mimeType: t.media.mimeType, fileId: ref.id } : { kind: t.media.kind, mimeType: t.media.mimeType, unavailable: true };
         }
         cloudClient?.send({
           type: 'owner.task',
@@ -3587,22 +3602,21 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
                 return;
               }
             }
-            // Files the owner attached in Cloud chat: fetched from Cloud storage first.
+            // Files the owner attached in Cloud chat: Cloud passed them to this
+            // computer (file.write) before sending the message.
             const attachments: ChannelAttachment[] = [];
             const attached = Array.isArray(msg.payload?.attachments) ? (msg.payload.attachments as Array<Record<string, unknown>>).slice(0, 5) : [];
             for (const file of attached) {
-              if (typeof file?.key !== 'string' || typeof file?.name !== 'string') continue;
-              const path = await downloadCloudFile(file.key, file.name);
-              const mime = typeof file.mimeType === 'string' ? file.mimeType : undefined;
-              if (path) attachments.push({ kind: mime?.startsWith('image/') ? 'image' : 'document', path, mime, name: file.name });
+              const saved = typeof file?.id === 'string' ? resolveCloudFile(file.id) : null;
+              if (saved && existsSync(saved.path)) attachments.push({ kind: saved.mimeType.startsWith('image/') ? 'image' : 'document', path: saved.path, mime: saved.mimeType, name: saved.name, cloudFileId: file.id as string });
             }
             if (attached.length > attachments.length) {
-              cloudClient!.sendStream({ conversationId, sessionId, requestId, event: 'notice', data: { message: `${attached.length - attachments.length} attached file(s) could not be fetched from Mercury Cloud.`, level: 'warning' } });
+              cloudClient!.sendStream({ conversationId, sessionId, requestId, event: 'notice', data: { message: `${attached.length - attachments.length} attached file(s) are no longer on the agent’s computer.`, level: 'warning' } });
             }
             webChannel.emitCloudMessage(message, requestId, sessionId, externalConversationId, messageId, (event) => {
-              // Files the turn made: uploaded to Cloud storage so Cloud chat can show them.
+              // Files the turn made: shared by id so Cloud chat can ask for them.
               if (event.type === 'artifacts' || event.type === 'media_ready') {
-                void withCloudFileKeys(event.type, event.data).then((data) => {
+                void withCloudFileIds(event.type, event.data).then((data) => {
                   cloudClient!.sendStream({ conversationId, sessionId, requestId, event: event.type, data });
                 });
                 return true;
