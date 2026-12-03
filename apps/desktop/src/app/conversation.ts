@@ -58,6 +58,9 @@ export interface ConversationState {
   /** A note about the running turn that isn't its answer ("provider stalled, retrying"). */
   notice: { message: string; level: "info" | "warning"; at: number } | null;
   setNotice(notice: ConversationState["notice"]): void;
+  /** The last task in this chat changed files and can be undone (ADR-054). */
+  undo: { id: string; title: string; summary: string } | null;
+  setUndo(undo: ConversationState["undo"]): void;
   setLive(update: (live: ThoughtTrace) => ThoughtTrace): void;
   clearLive(): void;
   setActive(id: string | null): void;
@@ -103,9 +106,11 @@ function makeConversation(surface: Surface): ConversationStore {
     setResearchPlan: (researchPlan) => set({ researchPlan }),
     notice: null,
     setNotice: (notice) => set({ notice }),
+    undo: null,
+    setUndo: (undo) => set({ undo }),
     setLive: (update) => set((s) => ({ live: update(s.live ?? newTrace()) })),
     clearLive: () => set({ live: null }),
-    setActive: (activeId) => set({ activeId, prompts: [], step: null, agent: "idle", live: null, stopping: false, plan: null, research: null, researchPlan: null, notice: null, pendingEffort: undefined, pendingMedia: [] }),
+    setActive: (activeId) => set({ activeId, prompts: [], step: null, agent: "idle", live: null, stopping: false, plan: null, research: null, researchPlan: null, notice: null, undo: null, pendingEffort: undefined, pendingMedia: [] }),
     setMessages: (messages) => set({ messages }),
     addMessage: (message) => set((s) => ({ messages: [...s.messages, message] })),
     appendStreaming: (text) => set((s) => ({ streaming: s.streaming + text })),

@@ -6,7 +6,12 @@
   </picture>
 </p>
 
-<h3 align="center">The soul-driven AI agent that lives on your machine.<br/>It asks before it acts, remembers what matters, and keeps working when you walk away.</h3>
+<h3 align="center">Your own AI agent, running on your own computer, reachable from every screen you have.</h3>
+
+<p align="center">
+  It does real work on your files, apps and accounts, remembers you, keeps going when you walk away,<br/>
+  and never lets anything it reads turn it against you. Open source, MIT, your keys, your disk.
+</p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@cosmicstack/mercury-agent"><img src="https://img.shields.io/npm/v/@cosmicstack/mercury-agent?color=0ea5e9&label=npm" alt="npm version"></a>
@@ -23,9 +28,9 @@
 </p>
 
 <p align="center">
-  <a href="https://mercuryagent.sh">Website</a> ·
-  <a href="https://mercuryagent.sh/docs">Docs</a> ·
+  <a href="https://mercuryagent.sh/download"><b>Download Mercury Desktop</b></a> ·
   <a href="#quickstart">Quickstart</a> ·
+  <a href="https://mercuryagent.sh/docs">Docs</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://discord.gg/5emMpMJy5J">Discord</a>
 </p>
@@ -38,54 +43,23 @@
 
 ---
 
-**Most AI agents forget you by morning, run whatever the model decides, and stop the moment you close the laptop. Mercury doesn't.**
+## Why people run Mercury
 
-Mercury is an open-source agent with a personality you write yourself, a memory that stays on your disk, and a permission system that sits between the model and your machine. Message it from your terminal, Telegram, Discord, Slack or Signal and you reach the same agent, with the same memory, running as one background process you own.
-
-It reads and writes your files, runs commands, ships code through git and GitHub, researches the web and keeps a schedule. Every one of those actions is checked against rules you set, and every turn stays inside a daily token budget.
-
-Then it goes further:
-
-- **Mercury Code** turns it into a careful pair programmer inside your repository, one that only says "done" after the tests pass.
-- **Mercury Bots** gives it a team. Persistent specialists research, write and ship on their own schedule, then drop finished files in a folder you can open, or straight into your Telegram chat.
-
-Install it in one line. Talk to it from anywhere. It is still there tomorrow, and it still remembers.
-
-## At a glance
+Chat assistants answer questions. **Mercury gets things done, on your machine, and you can trust it to.**
 
 | | |
 |---|---|
-| **Install** | One-line installer with no Node.js required, or `npm i -g @cosmicstack/mercury-agent` on Node.js 22+ |
-| **Runs on** | macOS, Linux, Windows, and Android via Termux |
-| **Talk to it from** | Terminal UI, Telegram, Discord, Slack, Signal, and a local web dashboard |
-| **Models** | DeepSeek, OpenAI, Anthropic, Grok, Ollama (cloud and local), LM Studio, any OpenAI-compatible endpoint, Mercury Cloud, and more, with automatic fallback |
-| **Safety** | Shell blocklist, per-folder read/write scopes, approval prompts, SSRF-guarded fetches, secret redaction in logs |
-| **Memory** | Second Brain: typed, deduplicated facts in SQLite with full-text search, all on your disk |
-| **Tools** | About 50 built in (files, shell, git, GitHub, web, scheduler, memory, sub-agents) plus installable skills |
-| **Always on** | Background daemon with crash recovery and a login service on every OS |
-| **License** | MIT |
-
-## Why Mercury
-
-Most agents can read files, run commands and fetch pages. The differences are in what happens around those actions, and that is where Mercury puts its effort.
-
-**It asks before it acts.** File access is scoped per folder, shell commands pass through a blocklist and an approval step, and outbound requests are checked against private address ranges. You choose per session whether Mercury asks every time or runs freely, and members of a shared Telegram or Discord channel cannot widen their own access.
-
-**It remembers you without being told to.** After each conversation Mercury extracts a few durable facts (preferences, goals, projects, decisions) with confidence scores, resolves conflicts with what it already knows, and recalls the relevant ones before the next answer. Everything lives in a SQLite file under `~/.mercury`, and `/memory` lets you inspect, pause or clear it.
-
-**It respects a budget.** A daily token budget is enforced on every turn. When usage climbs, Token Saver mode trims context and can route routine work to a cheaper model. `/budget` shows where you stand.
-
-**It is one runtime, not a collection of scripts.** A single background process owns your channels, your bots and the web dashboard. Running `mercury` in a terminal attaches to that process instantly, so closing the terminal never stops a running task or a bot.
-
-**It writes code like a careful engineer.** Mercury Code plans and builds in one flow, shows a live checklist, asks once before large changes, and only reports success after a build, test or typecheck actually passes.
-
-**It works while you are away.** Mercury Bots are persistent specialists with their own persona, model, memory, permissions and daily budget. They run on schedules, hand work to each other, and deliver finished files to `~/Documents/Mercury/<Bot name>/`. You can manage the whole fleet from Telegram with buttons.
-
-**You own the personality.** Mercury's character is defined by plain Markdown files (`soul.md`, `persona.md`, `taste.md`, `heartbeat.md`) that you can edit.
+| 🖥️ **Everywhere you are** | One agent, one memory, on **Mercury Desktop** (macOS, Windows, Linux), **iPhone and Android**, the terminal, and **Telegram, WhatsApp, Discord, Slack and Signal**. Start a task on your laptop and finish the conversation from your phone. |
+| 🛠️ **Does the work, not just the talking** | Files, shell, git and GitHub, the web, Gmail/Drive/Docs, MCP servers and your whole screen (with the Optimus plugin). It writes code until the tests pass, runs deep research with cited reports, and makes images, video, music and voice notes. |
+| 🛡️ **Safe by design** | Every action goes through permissions. **Auto mode** lets a reviewer model approve routine work and block risky actions without interrupting you. Instructions hidden in pages, files or emails can't steer it. |
+| 🧠 **Remembers you** | A Second Brain on your disk learns your preferences, projects and decisions, and recalls them before each answer. You can see it, edit it and wipe it. |
+| 🌙 **Works while you're away** | It runs as a background service that survives reboots and crashes. **Mercury Bots** are persistent specialists that research, write and ship on a schedule. Mercury can ring your phone when it needs you. |
+| 💸 **Your models, your budget** | 15+ providers (Anthropic, OpenAI, Gemini, DeepSeek, Grok, Bedrock, OpenRouter, Ollama, LM Studio…) or Mercury Cloud, with automatic fallback, prompt caching and a daily token budget it never crosses. |
+| 🔓 **Yours** | MIT licensed. Config, memory, chats and keys live in `~/.mercury` on your machine. No account, no telemetry you didn't choose. |
 
 ## Quickstart
 
-**1. Install.** The installer downloads a standalone binary for your OS and CPU and verifies its checksum. No Node.js needed.
+**1. Install Mercury** (standalone binary, no Node.js needed):
 
 ```bash
 # macOS / Linux
@@ -97,11 +71,7 @@ curl -fsSL https://mercuryagent.sh/install.sh | sh
 irm https://mercuryagent.sh/install.ps1 | iex
 ```
 
-Prefer npm? Mercury needs **Node.js 22 or newer** on that path.
-
-```bash
-npm i -g @cosmicstack/mercury-agent
-```
+Or with npm on Node.js 22+: `npm i -g @cosmicstack/mercury-agent`
 
 **2. Run it.**
 
@@ -109,133 +79,141 @@ npm i -g @cosmicstack/mercury-agent
 mercury
 ```
 
-The first run starts a short setup wizard: your name, the agent's name, Mercury Cloud or your own API keys, and optional channels such as Telegram. Mercury then starts its background service and opens the terminal UI.
+A short wizard asks your name, your agent's name, and which model to use (your own API keys or Mercury Cloud). Mercury then starts its background service and opens the chat.
 
-**3. Use it every day.**
+**3. Add the screens you want.**
+
+- **Desktop:** [download Mercury Desktop](https://mercuryagent.sh/download). It finds the Mercury on this computer, or installs it for you.
+- **Phone:** type `/server` and choose **Pair a phone with QR**, then scan the code from the Mercury app.
+- **Chat apps:** `mercury doctor` connects Telegram, Discord, Slack or Signal; `mercury plugins install whatsapp` adds WhatsApp.
 
 ```bash
-mercury            # open a chat (attaches to the running Mercury)
-mercury code .     # open Mercury Code in the current repository
-mercury doctor     # change providers, keys or channels; applies immediately
-mercury status     # see what is running
+mercury            # chat (attaches to the running Mercury)
+mercury code .     # Mercury Code in this repository
+mercury web        # open the web dashboard, signed in
+mercury upgrade    # update (rolls back on its own if the new version fails)
 ```
 
-Upgrades are one command: `mercury upgrade`. It does nothing if you are already on the latest version.
-
-## How it works
+## One agent, every screen
 
 ```mermaid
 flowchart LR
-  subgraph You
-    T[Terminal UI]
-    TG[Telegram]
-    DC[Discord / Slack / Signal]
-    W[Web dashboard]
+  subgraph Screens["Where you talk to it"]
+    D[Mercury Desktop<br/>macOS · Windows · Linux]
+    P[iPhone · Android<br/>chat · voice calls]
+    T[Terminal]
+    C[Telegram · WhatsApp<br/>Discord · Slack · Signal]
   end
-  subgraph Runtime["Mercury runtime (one background process)"]
-    A[Agent loop]
-    P[Permissions]
-    M[(Second Brain<br/>SQLite)]
-    B[Mercury Bots]
+  subgraph Runtime["Mercury on your computer (one background service)"]
+    A[Agent]
+    G[Permissions<br/>Auto · Ask Me · Allow All]
+    M[(Second Brain)]
+    B[Bots]
     S[Scheduler]
   end
-  LLM[LLM providers<br/>with fallback]
-  T -- attach --> A
-  TG --> A
-  DC --> A
-  W --> A
-  A --> P
+  LLM[Your models<br/>with fallback]
+  D & P & T & C --> A
+  A --> G
   A <--> M
   A --> LLM
   B --> LLM
-  S --> A
-  S --> B
+  S --> A & B
 ```
 
-The runtime runs as a login service (LaunchAgent on macOS, systemd on Linux, Task Scheduler on Windows) and restarts itself after a crash. Every channel talks to the same agent, the same permissions and the same memory. The terminal is a client: `mercury` attaches to the runtime, and `mercury code` opens a coding session beside it.
+Every screen reaches the **same** agent, with the same memory, permissions and running tasks. Closing a window never stops the work.
 
-## Features
+### Mercury Desktop
 
-### Channels
+A native app for macOS, Windows and Linux, built on Tauri. [Download it](https://mercuryagent.sh/download).
 
-| Channel | Access model | Highlights |
-|---|---|---|
-| **Terminal** | Single user | Full-screen UI with live streaming, a command picker (`/menu`), approval prompts, background tasks |
-| **Telegram** | Admins and members, pairing codes | Streaming replies, file delivery, inline buttons for approvals and bot control |
-| **Discord** | Admin role, guild and channel scoping | Slash commands, streaming edits, DMs and channels |
-| **Slack** | Admins and members | Socket Mode (no public endpoint), streaming edits, `/mercury` command |
-| **Signal** | Pairing codes | End-to-end encrypted through `signal-cli`, groups and DMs |
-| **Web** | Local login | Chat, Kanban, bots cockpit, memory explorer, providers and skills |
+- **Chat** with live thinking, each tool as it runs, per-reply cost, and several chats working at once.
+- **Code, Research, Bots, Brain, Artifacts and Plugins** in one window: watch bots work live, explore your memory as a mind map, and find everything Mercury made.
+- **Pictures and videos** in a grid that opens a full-screen slideshow, with progress for big files.
+- **Create** images, video and music from the message box; **dictate** with live speech-to-text.
+- **Needs you:** approvals, questions and owner tasks (a CAPTCHA, a code from your bank) appear as one card at a time.
+- **Many servers:** connect to Mercury on this machine, a home server and a cloud box, and switch from the top bar.
+- **Remote access** in Settings: pair phones by QR, manage devices and allowed addresses, see the security log.
+- **Updates** download in the background, are verified, and never leave you broken.
 
-When more than one channel is configured, notifications go to the first available one in order: Signal, Telegram, Discord, Slack, terminal.
+### Mercury on your phone
 
-### Mercury Code
+Native **iPhone** (SwiftUI) and **Android** (Jetpack Compose) apps in [`apps/ios`](apps/ios) and [`apps/android`](apps/android). They aren't in the app stores yet, so build and install them from source for now.
 
-A full-screen coding environment that works inside a repository.
+- **Pair with a QR code.** No passwords: scan the code `/server` shows, and the phone gets its own revocable device token.
+- **Real-time voice calls.** Talk to Mercury and it answers in about two seconds, using OpenAI Realtime or Gemini Live. Your API keys never leave your computer; the phone gets a short-lived token.
+- **The full chat:** streaming replies, live tool activity, the same permission modes, media grids with native file opening, and dictation.
+- **Bots, Brain and Artifacts** on the go, plus **Mercury can call you** or notify you when something needs you.
 
-```bash
-mercury code [dir]   # from the shell
-/code                # from a running chat
-```
+### Terminal and chat apps
 
-- **AUTO mode:** plans and builds in one pass, and asks once before large or risky changes.
-- **Verified completion:** a task ends as done only when a build, test or typecheck ran and passed. Otherwise it stops and names the blocker.
-- **Live plan:** every step is shown as pending, active or done.
-- **Background work:** `/code agent <task>` hands a task to a sub-agent while you keep working.
-- **Workspace view:** `/ws` to browse, stage, commit and undo; `/code diff` for a colored diff.
+- **Terminal UI:** full screen, streaming, command picker (`/menu`), approvals inline. `mercury` attaches to the running service instantly.
+- **Telegram, Discord, Slack, Signal** built in; **WhatsApp** as a plugin. Pairing codes and admin roles decide who can talk to it, and members can never widen their own access. Voice notes work both ways on Telegram and WhatsApp.
 
-### Mercury Bots
+## What Mercury can do
 
-Persistent specialist agents that run next to the main agent without blocking it.
+### 🛡️ Safety you can actually leave on
 
-- **Onboard** with `/bots create` from the terminal, Telegram or the web dashboard: persona, permission tier, solo or fleet, daily budget.
-- **Fleets:** a lead bot delegates typed tasks to its crew, runs pipelines defined in `bot.yaml`, and gets one summary when the work is done.
-- **Deliverables:** finished files land in `~/Documents/Mercury/<Bot name>/`, with work in progress under `work/`. On Telegram, results arrive as attached files.
-- **Governed:** per-turn limits, a daily token budget per bot and per fleet, outcomes judged from what the bot actually did, routines that cool down instead of burning tokens.
-- **Operate:** `/bots` roster with Stop, Start and Run buttons on Telegram; `/bots cost`, `/bots show`, `/bots doctor`, `/bots stop all`.
+Three permission modes, switchable from any screen with `/permissions`:
 
-Design notes: [BOTS-ARCHITECTURE.md](BOTS-ARCHITECTURE.md).
+| Mode | What happens |
+|---|---|
+| **Auto** *(recommended, new in 1.5.6)* | A separate reviewer model decides where Mercury would ask you. It sees only *your* messages and the action, never web pages or tool output, so planted instructions can't argue their way through. Routine work runs; destructive, outbound, credential, deploy and "not what you asked" actions are blocked and explained. You're never interrupted. |
+| **Ask Me** | Mercury asks before anything outside your allowed folders and commands. |
+| **Allow All** | Runs freely, except the guards that always stay on. |
 
-### Second Brain
+Always on, in every mode:
 
-- **10 memory types:** identity, preference, goal, project, habit, decision, constraint, relationship, episode, reflection.
-- **Automatic extraction** of up to three facts per conversation, with confidence, importance and durability scores.
-- **Recall** of the most relevant memories before each answer, within a fixed budget.
-- **Consolidation** every hour into a profile and an active-state summary; stale and low-confidence facts age out.
-- **Local only:** `~/.mercury/memory/second-brain/second-brain.db` (SQLite with FTS5). Turn it off with `memory.secondBrain.enabled: false`.
+- **Prompt-injection defense:** content Mercury reads is tracked. Once it has read something from outside, sending data out or changing its own config needs your yes, and hidden instructions are caught.
+- **Hard limits:** a shell blocklist (`sudo`, `rm -rf /`…), per-folder read/write scopes, SSRF-guarded fetches, secrets redacted from logs and output.
+- **Remote access you control:** new devices need your approval, sensitive remote actions ask first, remote shell is off by default, and there are no passwords: only QR pairing and device tokens.
+- **A security log** of every approval and block (`/server log`), and `mercury doctor --security` to check it all.
 
-### Permissions and safety
+### 👩‍💻 Mercury Code
 
-- **Shell:** a blocklist that cannot be overridden (`sudo`, `rm -rf /` and its variants), plus approval for everything outside your allowed scopes.
-- **Files:** read and write scopes per folder, per channel and per role.
-- **Network:** `fetch_url` blocks private address ranges and caps response sizes.
-- **Optional browser reader:** [isolated public-page rendering](docs/isolated-browser.md) uses an installed browser with a separate temporary profile per chat, approved navigation, bounded snapshots and a strict network guard. Page actions and JavaScript are disabled; no browser engine is bundled.
-- **Modes:** *Ask Me* or *Allow All* per session, changeable with `/permissions`.
-- **Secrets:** API keys live in `~/.mercury/.env`, logs redact them, and the dashboard password is random on first run.
+A careful pair programmer inside your repository: `mercury code .` or `/code`.
 
-Report a vulnerability through [SECURITY.md](SECURITY.md).
+- Plans and builds in one flow with a live checklist, and asks once before large changes.
+- **Only says "done" after a build, test or typecheck actually passed.** Otherwise it names the blocker.
+- Hands work to background sub-agents (`/code agent <task>`); browse, stage, commit and undo with `/ws`.
 
-### Skills
+### 🔎 Research, media and voice
 
-Install community skills from [skills.mercuryagent.sh](https://skills.mercuryagent.sh), based on the [Agent Skills](https://agentskills.io) specification.
+- **Deep research** (`/research`): a plan you approve, live progress, sources with icons, and a report exported to PDF or Word, even when a run is cut short.
+- **Images, video and music** from your own providers (OpenAI, Gemini image, video and Lyria music, ElevenLabs, OpenRouter…): `/image`, `/video`, `/music`, or just ask.
+- **Speech:** voice notes, `/say`, reading replies aloud, and live dictation with OpenAI, Gemini, Deepgram or ElevenLabs.
+- **Optimus** (plugin): Mercury sees your screen and uses the mouse and keyboard on macOS, Windows and Linux, by chat or out loud with a talk key.
 
-```bash
-mercury skills search prompt
-mercury skills view ai-ml/prompt-engineering    # read it before installing
-mercury skills install ai-ml/prompt-engineering
-```
+### 🤖 Mercury Bots
 
-Skills are community contributed and not audited, so review them first. They can also be installed from the web dashboard or, by admins, from Telegram.
+Persistent specialists that run beside the main agent without blocking it.
 
-### Web dashboard, Kanban and scheduler
+- Each has its own persona, model, memory, permissions and daily budget. Create one in words with `/bots create`.
+- **Fleets:** a lead delegates typed tasks to its crew and runs pipelines; you get one summary at the end.
+- Finished files land in `~/Documents/Mercury/<Bot name>/`, or straight in your Telegram chat.
+- **Governed:** reversible actions go ahead, irreversible ones are refused, outcomes are judged from what the bot really did, and bots stay fully protected against what they read.
 
-- **Dashboard** at `http://127.0.0.1:6174`, bound to localhost: chat, bots cockpit, memory explorer, providers, skills, permissions, schedules and usage.
-- **Kanban boards** that Mercury works through card by card, in dependency order, with per-card token tracking.
-- **Scheduler:** cron schedules and one-shot delays through `schedule_task`. Results go back to the channel that created them.
+### 🧠 Second Brain and personality
 
-### Providers
+- After each conversation Mercury keeps a few durable facts about you (preferences, goals, projects, decisions, people), with confidence and evidence, and says what it learned.
+- Relevant memories are recalled before each answer; past conversations are searchable.
+- Everything is in SQLite under `~/.mercury`. `/memory` and the Desktop **Brain** let you inspect, edit, pause or clear it.
+- Mercury's character is plain Markdown you edit: `soul.md`, `persona.md`, `taste.md`, `heartbeat.md`.
 
-Mercury tries your default provider first and falls back to the others if it fails. A provider whose key is rejected is skipped until you fix the key, and `mercury doctor` warns about keys that cannot be valid.
+### 🔌 Connects to everything
+
+- **Google Workspace:** `mercury google connect` for Gmail, Drive and Docs. Read-only by default, and sends or shares always ask.
+- **MCP servers:** `mercury mcp add` for any Model Context Protocol server, with tools you allow one by one.
+- **Skills:** six useful built-ins (web search, computer health, tidy files, data analysis, any-to-PDF…) plus community skills from [skills.mercuryagent.sh](https://skills.mercuryagent.sh). Mercury can also write skills for itself.
+- **Plugins:** Optimus (computer use and voice), WhatsApp, CAPTCHA solver, installed with `mercury plugins install`. Isolated and hot-pluggable.
+- **Owner tasks:** when only a human can do something (a CAPTCHA, a one-time code), Mercury sends it to you on every channel and waits for your answer.
+- **Scheduler and Kanban:** cron schedules, one-shot reminders, and boards Mercury works through card by card.
+
+### 💸 Models and cost control
+
+- Your default provider first, the others as fallback; a rejected key is skipped until fixed.
+- **Prompt caching**, trimmed tool output and lean requests keep repeat turns cheap; the exact cost of each reply is one hover away.
+- A **daily token budget** enforced on every turn, with Token Saver mode and per-bot budgets.
+- Choose how hard the model thinks, per chat (Effort: Low to Max, where the model supports it).
 
 <details>
 <summary><b>Supported providers and default models</b></summary>
@@ -244,8 +222,9 @@ Mercury tries your default provider first and falls back to the others if it fai
 |---|---|---|
 | Mercury Cloud | `mercury-mini` | paired with `mercury cloud connect` |
 | DeepSeek | `deepseek-chat` | `DEEPSEEK_API_KEY` |
-| OpenAI | `gpt-4o-mini` | `OPENAI_API_KEY` |
+| OpenAI (API or ChatGPT Plus/Pro sign-in) | `gpt-4o-mini` | `OPENAI_API_KEY` |
 | Anthropic | `claude-sonnet-4` | `ANTHROPIC_API_KEY` |
+| Amazon Bedrock | `us.anthropic.claude-sonnet-4-6` | your AWS credentials (SSO profile, env keys, or role), or `AWS_BEARER_TOKEN_BEDROCK` |
 | Grok (xAI) | `grok-4` | `GROK_API_KEY` |
 | Atlas Cloud | `qwen/qwen3.5-flash` | `ATLASCLOUD_API_KEY` |
 | Runcrate | `deepseek-ai/DeepSeek-V4.1-Flash` | `RUNCRATE_API_KEY` |
@@ -255,11 +234,17 @@ Mercury tries your default provider first and falls back to the others if it fai
 | Ollama Cloud | `gpt-oss:120b` | `OLLAMA_CLOUD_API_KEY` |
 | Ollama Local | your local model | none |
 | LM Studio | your local model | none |
+| Rapid-MLX | your local model | none |
 | OpenAI-compatible | any | `OPENAI_COMPAT_API_KEY` and `OPENAI_COMPAT_BASE_URL` |
+| OpenRouter | any namespaced id, e.g. `anthropic/claude-sonnet-4.6` | `OPENROUTER_API_KEY` |
 
-LiteLLM and GitHub Copilot endpoints are also available through `mercury doctor`.
+LiteLLM, Atomic Chat and GitHub Copilot endpoints are also available through `mercury doctor`. Gemini keys power speech, images, video and music.
 
-A server behind a reverse proxy with a username and password (for example Ollama behind nginx) works with Ollama Local, OpenAI-compatible, LM Studio, LiteLLM and Atomic Chat. Set `username` and `password` on the provider in `mercury.yaml`; Mercury then sends `Authorization: Basic ...` instead of the API key. Use `https://` for any server that is not on your own machine. Behind Cloudflare, set SSL/TLS mode to Full (strict): in Flexible mode the hop from Cloudflare to your server is plain http.
+**ChatGPT Plus/Pro:** Mercury discovers models from the signed-in account's Codex catalog; **Refresh ChatGPT models** in the dashboard's model picker checks again.
+
+**Amazon Bedrock** uses the standard AWS credential chain, including IAM Identity Center (SSO) profiles. Set `BEDROCK_ENABLED=true`, `BEDROCK_REGION` and `BEDROCK_MODEL`, and optionally `BEDROCK_AWS_PROFILE`. Foundation model IDs and inference profile IDs both work. The Settings model check needs `bedrock:ListInferenceProfiles` and `bedrock:ListFoundationModels`; `BEDROCK_BASE_URL` overrides the endpoint.
+
+**A server behind a username and password** (for example Ollama behind nginx) works with Ollama Local, OpenAI-compatible, LM Studio, LiteLLM, Atomic Chat and Rapid-MLX: set `username` and `password` on the provider in `mercury.yaml` and Mercury sends HTTP Basic auth. Use `https://` for anything not on your own machine (behind Cloudflare, use Full (strict) SSL).
 
 ```yaml
 providers:
@@ -282,19 +267,23 @@ providers:
 |---|---|
 | `mercury` | Start Mercury, or attach to it if it is already running |
 | `mercury up` | Install the login service and make sure Mercury is running |
-| `mercury attach` | Attach this terminal to the running runtime |
 | `mercury code [dir]` | Open Mercury Code in a directory |
 | `mercury start [-d]` / `stop` / `restart` | Control the runtime |
 | `mercury status` / `logs` | Show status and recent logs |
-| `mercury doctor [--platform]` | Reconfigure; `--platform` prints a compatibility report |
+| `mercury doctor [--platform \| --security]` | Reconfigure; compatibility report; security check |
 | `mercury setup` | Run the setup wizard again |
-| `mercury upgrade [--force]` | Upgrade to the latest version |
+| `mercury update` / `upgrade [--force]` | See what's new; upgrade (rolls back if the new version fails) |
+| `mercury server` | Remote access: pair a phone, devices, approvals, allowed addresses, security log |
+| `mercury devices` | Make and revoke device tokens |
+| `mercury web` | Open the web dashboard here, signed in (a one-time link) |
 | `mercury telegram` / `discord` / `slack` / `signal` | Manage channel access |
-| `mercury bots` | `doctor`, `list`, `storage` |
+| `mercury plugins` | Install, enable, disable, update and remove plugins |
+| `mercury mcp` | Manage MCP servers |
+| `mercury google` | Connect Gmail, Drive and Docs |
 | `mercury skills` | `search`, `browse`, `view`, `install`, `remove`, `update`, `doctor` |
+| `mercury bots` | `doctor`, `list`, `storage` |
 | `mercury cloud` | `connect`, `disconnect`, `status`, `login`, `models` |
 | `mercury service` | `install`, `uninstall`, `status` |
-| `mercury web-reset-password` | Reset the dashboard password |
 | `mercury uninstall [--purge-data]` | Remove Mercury, optionally with all data |
 
 </details>
@@ -302,7 +291,7 @@ providers:
 <details>
 <summary><b>In-chat commands</b></summary>
 
-These run locally and do not use tokens. `/help` lists everything.
+These run locally and use no tokens. `/help` lists everything.
 
 | Command | What it does |
 |---|---|
@@ -310,16 +299,18 @@ These run locally and do not use tokens. `/help` lists everything.
 | `/status`, `/trace [id]` | Configuration and usage; what a turn did |
 | `/new`, `/sessions` | Fresh conversation; list and switch sessions |
 | `/models` | List providers; `/models use <provider>` to switch |
+| `/permissions` | Switch between Auto, Ask Me and Allow All |
+| `/server` | Remote access: pair a phone with QR, devices, approvals, security log |
 | `/budget`, `/saver` | Token budget; Token Saver mode |
-| `/permissions` | Switch between Ask Me and Allow All |
 | `/memory` | Inspect and manage the Second Brain |
 | `/code`, `/ws` | Mercury Code; workspace view |
-| `/research [topic]` | Deep research mode |
+| `/research [topic]` | Deep research |
+| `/image`, `/video`, `/music`, `/say`, `/media` | Make media; choose the models and voice |
 | `/bg`, `/agents` | Background tasks; sub-agents |
 | `/bots`, `/bot <id> <task>` | Bot fleet; give a bot a task |
-| `/tools`, `/skills` | Loaded tools; installed skills |
-| `/cloud`, `/spotify` | Mercury Cloud models; Spotify controls |
-| `/stop`, `/halt`, `/reset` | Stop work, stop everything, reset context |
+| `/tools`, `/skills`, `/plugins` | Loaded tools; installed skills; plugins |
+| `/google`, `/cloud`, `/spotify` | Google Workspace; Mercury Cloud; Spotify |
+| `/stop`, `/halt`, `/reset` | Stop this chat, stop everything, reset context |
 | `/whatsnew` | What changed in this version |
 
 </details>
@@ -333,28 +324,29 @@ These run locally and do not use tokens. `/help` lists everything.
 | Shell | `run_command`, `cd`, `approve_command` |
 | Git | `git_status`, `git_diff`, `git_log`, `git_add`, `git_commit`, `git_push` |
 | GitHub | `create_pr`, `review_pr`, `list_issues`, `create_issue`, `github_api` (when `GITHUB_TOKEN` is set) |
-| Web | `fetch_url` |
+| Web | `fetch_url`, web search, isolated public-page reader |
+| Media | image, video, music and speech generation |
 | Skills | `install_skill`, `list_skills`, `use_skill` |
 | Scheduler | `schedule_task`, `list_scheduled_tasks`, `cancel_scheduled_task` |
-| Memory | `save_memory`, `search_memory`; saved conversations: `search_sessions`, `read_session` |
+| Memory | `save_memory`, `search_memory`, `search_sessions`, `read_session` |
 | Agents | `delegate_task`, `list_agents`, `stop_agent`, `dispatch_bot` |
-| Interaction | `ask_user`, `update_plan`, `send_message`, `budget_status` |
-| Spotify | search, playback, queue, devices, playlists and more (when connected) |
+| You | `ask_user`, `ask_owner`, `call_owner`, `notify_owner`, `send_message`, `update_plan`, `budget_status` |
+| Plus | MCP server tools, plugin tools (Optimus, CAPTCHA…), Google Workspace, Spotify |
 
 </details>
 
 <details>
 <summary><b>Files and configuration</b></summary>
 
-Everything Mercury stores lives in `~/.mercury/`, never in your project.
+Everything Mercury stores lives in `~/.mercury/`, never in your project. What it makes goes in `~/mercury-artifacts/`, one folder per chat.
 
 | Path | Contents |
 |---|---|
-| `mercury.yaml` | Main configuration: providers, channels, budget, web |
+| `mercury.yaml` | Main configuration: providers, channels, budget, web, `autoMode` |
 | `.env` | API keys and tokens |
 | `soul/*.md` | Personality: soul, persona, taste, heartbeat |
 | `permissions.yaml` | Scopes and approval rules |
-| `skills/` | Installed skills |
+| `skills/`, `plugins/` | Installed skills and plugins |
 | `schedules.yaml` | Scheduled tasks |
 | `sessions/` | Conversations |
 | `memory/second-brain/` | Second Brain database |
@@ -366,7 +358,7 @@ Everything Mercury stores lives in `~/.mercury/`, never in your project.
 
 ## Build from source
 
-Requirements: **Node.js 22+**, and [Bun](https://bun.sh) 1.3+ only if you want standalone binaries.
+Requirements: **Node.js 22+**, and [Bun](https://bun.sh) 1.3+ only for standalone binaries.
 
 ```bash
 git clone https://github.com/cosmicstack-labs/mercury-agent.git
@@ -377,20 +369,21 @@ npm test             # vitest
 node dist/index.js   # run your build
 ```
 
-Standalone binaries:
+| Part | Where | Build |
+|---|---|---|
+| Runtime and CLI | `src/` | `npm run build`; binaries with `npm run build:bin` / `build:bin:all` |
+| Mercury Desktop | [`apps/desktop`](apps/desktop) | Tauri 2 + React |
+| iPhone app | [`apps/ios`](apps/ios) | SwiftUI, Xcode |
+| Android app | [`apps/android`](apps/android) | Kotlin + Jetpack Compose, Gradle |
+| Plugins | [`plugins/`](plugins) | Optimus, WhatsApp, CAPTCHA |
 
-```bash
-npm run build:bin       # this machine only (release/smoke/)
-npm run build:bin:all   # all targets: macOS arm64/x64, Linux x64/arm64 (+ no-AVX2 build), Windows x64 (+ no-AVX2 build)
-```
-
-Release binaries are unsigned. On macOS, sign with `codesign` and notarize before distributing your own builds.
+Each app's folder has its own README with setup steps.
 
 ## Documentation
 
 | Resource | |
 |---|---|
-| [mercuryagent.sh/docs](https://mercuryagent.sh/docs) | Guides, platform setup, channel setup, reference |
+| [mercuryagent.sh/docs](https://mercuryagent.sh/docs) | Guides, platform and channel setup, reference |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the runtime is put together |
 | [BOTS-ARCHITECTURE.md](BOTS-ARCHITECTURE.md) | Bots, fleets and their governance |
 | [DECISIONS.md](DECISIONS.md) | Architecture decision records |
@@ -399,27 +392,17 @@ Release binaries are unsigned. On macOS, sign with `codesign` and notarize befor
 
 ## Contributing
 
-Contributions are welcome, from bug reports to new tools. Mercury is an agent that runs unattended for days, so a few principles matter more here than in a typical library:
+Contributions are welcome, from bug reports to new tools. Mercury runs unattended for days with access to real accounts, so a few principles matter more here than in a typical project:
 
 - **Every external action goes through permissions.** Files, shell, network and git never bypass the permission system or the SSRF guard.
-- **Assume no human and no terminal.** Tools must behave the same on every channel.
+- **Assume no human and no terminal.** Tools must behave the same on every channel and app.
 - **Spend tokens carefully.** Keep tool output small; it ends up in the model's context.
 - **Fail soft.** A provider outage or a missing file should produce an honest message, not a crash.
 - **Test the loop, not only the function.** A tool that works alone can still stall a multi-step turn.
 
-Getting started:
+Fork, `npm install`, make your change with tests next to it, run `npm run lint`, `npm run typecheck` and `npm test`, and open a pull request that explains what changed and why, one change per PR.
 
-1. Fork and clone the repository, then `npm install`.
-2. Make your change with tests next to it.
-3. Run `npm run lint`, `npm run typecheck` and `npm test`.
-4. Open a pull request that explains what changed and why, one change per PR.
-
-Questions are welcome on [Discord](https://discord.gg/5emMpMJy5J) or at [mercury@cosmicstack.org](mailto:mercury@cosmicstack.org).
-
-## Community
-
-- **Discord:** [discord.gg/5emMpMJy5J](https://discord.gg/5emMpMJy5J) for help, ideas and show-and-tell.
-- **Issues:** [GitHub Issues](https://github.com/cosmicstack-labs/mercury-agent/issues) for bugs and feature requests.
+Questions are welcome on [Discord](https://discord.gg/5emMpMJy5J) or at [mercury@cosmicstack.org](mailto:mercury@cosmicstack.org). Bugs and ideas go in [GitHub Issues](https://github.com/cosmicstack-labs/mercury-agent/issues). Report a vulnerability through [SECURITY.md](SECURITY.md).
 
 ## License
 

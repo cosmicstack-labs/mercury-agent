@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Files Mercury made, downloaded into the cache, shared or opened in other apps. -->
+<!-- Files Mercury made, downloaded into the cache (media/<key>/<name>, pruned after 7 days or past
+     500 MB), shown in the app, opened in the phone's own apps or shared. -->
 <paths>
   <cache-path name="media" path="media/" />
 </paths>

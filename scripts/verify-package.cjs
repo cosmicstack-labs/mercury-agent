@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 const { execSync } = require('child_process');
-const { existsSync, readFileSync, mkdirSync, rmSync, writeFileSync } = require('fs');
+const { existsSync, readFileSync, mkdirSync, rmSync, writeFileSync, readdirSync, statSync } = require('fs');
 const { join, resolve } = require('path');
 const { tmpdir } = require('os');
 
@@ -90,9 +90,10 @@ check('patched ink is bundled into dist (ADR-017, no postinstall)', () => {
   const bundle = readFileSync(join(modDir, 'dist', 'mercury.js'), 'utf-8');
   if (/(?:from|import\()\s*["']ink["']/.test(bundle)) throw new Error('dist/mercury.js imports "ink" at runtime — the vendored build is not bundled');
   // Same markers as scripts/post-build.cjs (ink 8 patch set, ADR-019).
-  for (const marker of ['__mercuryFrameGate', '__mercuryCursorAnchor', 'maxLiveRows', 'setCommitTick', 'vendored: true']) {
+  for (const marker of ['__mercuryFrameGate', '__mercuryCursorAnchor', 'maxLiveRows', 'setCommitTick']) {
     if (!bundle.includes(marker)) throw new Error(`vendored ink marker missing from dist/mercury.js: ${marker}`);
   }
+  if (!/vendored:\s*(?:true|!0)\b/.test(bundle)) throw new Error('vendored ink marker missing from dist/mercury.js: vendored: true');
   const pkg = JSON.parse(readFileSync(join(modDir, 'package.json'), 'utf-8'));
   if (pkg.scripts && pkg.scripts.postinstall) throw new Error(`postinstall must not be needed any more (got: ${pkg.scripts.postinstall})`);
 });
@@ -105,6 +106,31 @@ check('better-sqlite3 is optional', () => {
   if (!pkg.optionalDependencies || !pkg.optionalDependencies['better-sqlite3']) {
     throw new Error('better-sqlite3 missing from optionalDependencies');
   }
+});
+
+check('bundle is self-contained: no runtime dependencies, starts with nothing else installed', () => {
+  const pkg = JSON.parse(readFileSync(join(modDir, 'package.json'), 'utf-8'));
+  const deps = Object.keys(pkg.dependencies || {});
+  if (deps.length) throw new Error(`dependencies must stay empty (everything is bundled into dist/mercury.js): ${deps.join(', ')}`);
+  const out = execSync(`node "${join(modDir, 'dist', 'index.js')}" --version`, { encoding: 'utf-8', env: { ...process.env, MERCURY_HOME: join(TMP, 'home') } }).trim();
+  if (out !== pkg.version) throw new Error(`mercury --version printed "${out}", expected ${pkg.version}`);
+  execSync(`node "${join(modDir, 'dist', 'index.js')}" --help`, { stdio: 'pipe', env: { ...process.env, MERCURY_HOME: join(TMP, 'home') } });
+});
+
+check('no source maps for the bundle are published', () => {
+  for (const f of ['index.js.map', 'mercury.js.map']) {
+    if (existsSync(join(modDir, 'dist', f))) throw new Error(`dist/${f} is in the tarball`);
+  }
+});
+
+check('install stays small (under 40 MB)', () => {
+  const size = (dir) => readdirSync(dir, { withFileTypes: true }).reduce((n, e) => {
+    const p = join(dir, e.name);
+    return n + (e.isDirectory() ? size(p) : e.isFile() ? statSync(p).size : 0);
+  }, 0);
+  const mb = size(join(installDir, 'node_modules')) / 1048576;
+  if (mb > 40) throw new Error(`node_modules is ${mb.toFixed(1)} MB after install`);
+  console.log(`    installed size: ${mb.toFixed(1)} MB`);
 });
 
 check('engines requires >=22', () => {

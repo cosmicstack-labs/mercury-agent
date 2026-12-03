@@ -52,7 +52,7 @@ import { CLIChannel } from '../../channels/cli.js';
 import { formatToolStep, type NarrativeStep } from '../../utils/tool-label.js';
 import { getTelegramHelp, getDiscordHelp, getSlackHelp } from '../../utils/manual.js';
 import { WebChannel } from '../../channels/web.js';
-import { describePermissionMode, loadPermissionMode, savePermissionMode } from '../../capabilities/permission-mode-store.js';
+import { describePermissionMode, loadPermissionMode, PERMISSION_MODE_CHOICES, PERMISSION_MODE_LABEL, savePermissionMode } from '../../capabilities/permission-mode-store.js';
 import type { ArrowSelectOption } from '../../utils/arrow-select.js';
 import { PLAYER_CONTROLS, handlePlayerAction, formatNowPlaying } from '../../spotify/ui.js';
 import { getCloudTokenStore } from '../../cloud/token-store.js';
@@ -60,6 +60,8 @@ import { publishStatus, updateCliProviderStatus } from '../provider-status.js';
 import { whatsNewText } from '../../utils/whats-new.js';
 import { formatMcpChatStatus } from '../../capabilities/mcp/admin.js';
 import { FORGET_THAT_RE, MEMORY_SUBCOMMAND_HELP, handleBeliefCommand } from './memory-commands.js';
+import { describeTask, listTasks, type TaskManifest } from '../../undo/journal.js';
+import { describePlan, describeUndo, planUndo, undoTask } from '../../undo/undo.js';
 
 /**
  * The owner's own screens: the foreground terminal (CLI channel) and the
@@ -94,14 +96,8 @@ async function pickOnOwnerScreen(agent: Agent, channel: CLIChannel | WebChannel,
  */
 async function offerPermissionMode(agent: Agent, channel: CLIChannel | WebChannel, channelId: string, question: string): Promise<void> {
   if (channel instanceof CLIChannel) {
-    const mode = await channel.askPermissionMode(loadPermissionMode() ?? undefined);
-    if (mode === 'allow-all') {
-      agent.capabilities.permissions.setAutoApproveAll(true);
-      agent.capabilities.permissions.addTempScope('/', true, true);
-    } else {
-      agent.capabilities.permissions.setAutoApproveAll(false);
-    }
-    const chosen = mode === 'allow-all' ? 'allow-all' : 'ask-me';
+    const chosen = await channel.askPermissionMode(loadPermissionMode() ?? undefined);
+    applyOwnerPermissionMode(agent, chosen);
     savePermissionMode(chosen);
     channel.setPermissionModeStatus(chosen);
     publishStatus();
@@ -111,14 +107,11 @@ async function offerPermissionMode(agent: Agent, channel: CLIChannel | WebChanne
   // The attached terminal and the dashboard (channel type 'web').
   const current = loadPermissionMode() ?? (channel.getSettings().bypassPermissions ? 'allow-all' : 'ask-me');
   const picked = await channel.presentChoicePrompt(
-    `${question} (now: ${current === 'allow-all' ? 'Allow All' : 'Ask Me'})`,
-    [
-      { value: 'ask-me', label: 'Ask Me: ask before writing files or running commands' },
-      { value: 'allow-all', label: 'Allow All: just do it (blocked commands stay blocked)' },
-    ],
+    `${question} (now: ${PERMISSION_MODE_LABEL[current]})`,
+    PERMISSION_MODE_CHOICES.map((o) => ({ ...o })),
     channelId,
   );
-  if (picked !== 'ask-me' && picked !== 'allow-all') {
+  if (picked !== 'auto' && picked !== 'ask-me' && picked !== 'allow-all') {
     await channel.send(`${describePermissionMode(current)} Unchanged. /permissions switches any time.`, channelId);
     return;
   }
@@ -126,6 +119,52 @@ async function offerPermissionMode(agent: Agent, channel: CLIChannel | WebChanne
   savePermissionMode(picked);
   publishStatus();
   await channel.send(`${describePermissionMode(picked)} Saved: Mercury remembers this. Change it any time with /permissions.`, channelId);
+}
+
+/**
+ * The terminal's own grant for a mode: Allow All approves everything; Auto and Ask Me
+ * approve nothing up front (Auto's reviewer answers where Ask Me would ask, ADR-053).
+ */
+function applyOwnerPermissionMode(agent: Agent, mode: 'auto' | 'ask-me' | 'allow-all'): void {
+  agent.capabilities.permissions.setAutoApproveAll(mode === 'allow-all');
+  if (mode === 'allow-all') agent.capabilities.permissions.addTempScope('/', true, true);
+}
+
+function ago(ms: number): string {
+  const m = Math.round(ms / 60_000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+}
+
+async function handleUndoCommand(agent: Agent, channel: NonNullable<ReturnType<Agent['channels']['get']>>, channelType: string, channelId: string, arg: string): Promise<void> {
+  const tasks = listTasks({ channelType, channelId });
+  if (arg === 'list') {
+    if (!tasks.length) { await channel.send('Nothing to undo in this chat: no task here changed files in the last two weeks.', channelId); return; }
+    const lines = tasks.slice(0, 10).map((t, i) => `${i + 1}. ${t.title.slice(0, 60)} — ${describeTask(t)} · ${ago(Date.now() - t.startedAt)}${t.undoneAt ? ' · undone' : ''}`);
+    await channel.send(`Tasks you can undo (newest first):\n${lines.join('\n')}\n\n/undo undoes the last one, /undo <number> another.`, channelId);
+    return;
+  }
+  const pick = /^\d+$/.test(arg) ? tasks[Number(arg) - 1] : tasks.find((t) => !t.undoneAt);
+  if (!pick) { await channel.send(/^\d+$/.test(arg) ? `There's no task ${arg}. /undo list shows them.` : 'Nothing to undo in this chat. /undo list shows earlier tasks.', channelId); return; }
+  const plan = planUndo(pick.id);
+  if ('error' in plan) { await channel.send(plan.error, channelId); return; }
+  const confirmed = arg === 'yes' || arg === 'confirm' || (await confirmUndo(agent, channel, channelType, channelId, pick, describePlan(plan)));
+  if (!confirmed) return;
+  const report = undoTask(pick.id);
+  await channel.send('error' in report ? report.error : describeUndo(report), channelId);
+}
+
+/** On the owner's own screens, a picker; elsewhere the plan and how to confirm. */
+async function confirmUndo(agent: Agent, channel: NonNullable<ReturnType<Agent['channels']['get']>>, channelType: string, channelId: string, task: TaskManifest, plan: string): Promise<boolean> {
+  if (isOwnerScreen(channel, channelType)) {
+    const choice = await pickOnOwnerScreen(agent, channel, channelType, channelId, plan, ['Undo it', 'Keep it']);
+    if (choice !== 'Undo it') await channel.send(`Kept "${task.title.slice(0, 60)}" as it is.`, channelId);
+    return choice === 'Undo it';
+  }
+  await channel.send(`${plan}\n\nSend /undo yes to undo it.`, channelId);
+  return false;
 }
 
 export async function handleChatCommand(agent: Agent, content: string, channelType: string, channelId: string): Promise<boolean> {
@@ -246,17 +285,22 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
   }
 
   // Direct form: /permissions allow-all | /permissions ask-me (owner's terminal or dashboard).
-  const directMode = /^\/permissions\s+(allow-all|ask-me)$/.exec(cmd)?.[1] as 'allow-all' | 'ask-me' | undefined;
+  const directMode = /^\/permissions\s+(auto|allow-all|ask-me)$/.exec(cmd)?.[1] as 'auto' | 'allow-all' | 'ask-me' | undefined;
   if (directMode && (channel instanceof WebChannel || (channelType === 'cli' && channel instanceof CLIChannel))) {
     if (channel instanceof WebChannel) channel.setBypassPermissions(directMode === 'allow-all');
     else {
-      agent.capabilities.permissions.setAutoApproveAll(directMode === 'allow-all');
-      if (directMode === 'allow-all') agent.capabilities.permissions.addTempScope('/', true, true);
+      applyOwnerPermissionMode(agent, directMode);
       if (channel instanceof CLIChannel) channel.setPermissionModeStatus(directMode);
     }
     savePermissionMode(directMode);
     publishStatus();
     await channel.send(`${describePermissionMode(directMode)} Saved.`, channelId);
+    return true;
+  }
+
+  // /undo — rewind the last task in this chat (ADR-054). /undo list, /undo <n>, /undo yes.
+  if (cmd === '/undo' || cmd.startsWith('/undo ')) {
+    await handleUndoCommand(agent, channel, channelType, channelId, trimmed.slice('/undo'.length).trim().toLowerCase());
     return true;
   }
 
@@ -1275,6 +1319,21 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
           // Shown in the menu, not the transcript.
           secret: (text, copy) => acknowledgeSecret(select, text, copy),
           ask: async (title, hint) => (await input(title, hint)) || null,
+          terminal: true,
+          waitFor: async (text, until) => {
+            const done = new AbortController();
+            let settled = false;
+            const finish = () => { settled = true; done.abort(); };
+            void until.then(finish, finish);
+            try {
+              await select(text, [{ value: 'cancel', label: 'Cancel this code' }], done.signal);
+              return null;
+            } catch (err) {
+              if (settled) return await until;
+              await ops.cancelPair();
+              throw err;
+            }
+          },
         });
       });
       return true;

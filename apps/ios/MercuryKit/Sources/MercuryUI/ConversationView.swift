@@ -8,7 +8,7 @@ import MercuryCore
 struct ConversationView: View {
   @State var model: ConversationModel
   @FocusState var composing: Bool
-  @State var preview: URL?
+  @State var opener = FileOpener()
   @State var call: VoiceCallModel?
   @State var renaming = false
   @State var newTitle = ""
@@ -86,6 +86,7 @@ struct ConversationView: View {
           }
           if !model.pendingMedia.isEmpty { PendingMediaList(jobs: model.pendingMedia) }
           if let n = model.notice { NoticeRow(notice: n) }
+          if !model.busy { UndoRow(model: model) }
           if let e = model.error { ErrorText(text: e) }
           // Whether this is on screen says whether the newest is (works on iOS 17, unlike
           // onScrollGeometryChange). A lazy stack makes it a little before it scrolls in.
@@ -201,7 +202,7 @@ struct ConversationView: View {
       Notifier.shared.viewing = id
       if let id { model.onSeen(id, true) }
     }
-    .quickLookPreview($preview)
+    .fileOpener(opener, client: model.client)
     .sheet(item: $model.voiceSetup, onDismiss: voiceSetupClosed) { trigger in
       VoiceSetupSheet(client: model.client, trigger: trigger) { next in
         afterSetup = next
@@ -212,11 +213,9 @@ struct ConversationView: View {
     .environment(\.mercuryClient, model.client)
   }
 
+  /// A file card: previewed natively, or offered to another app (FileOpener).
   func open(_ a: ArtifactRef) {
-    Task {
-      do { preview = try await model.client.download(a.id, name: a.name) }
-      catch { model.error = error.localizedDescription }
-    }
+    opener.open(FileOpener.File(a), client: model.client)
   }
 }
 
@@ -580,6 +579,45 @@ struct PendingMediaList: View {
   }
 }
 
+/// Under a finished task that changed files: "3 files changed · Undo changes" (ADR-054).
+/// Undo shows what it will put back first; afterwards, what it did.
+struct UndoRow: View {
+  @Bindable var model: ConversationModel
+
+  var body: some View {
+    if let result = model.undoResult {
+      Label(result, systemImage: "clock.arrow.circlepath")
+        .font(.system(size: 13)).foregroundStyle(Theme.ink3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    } else if let offer = model.undo {
+      HStack(spacing: 8) {
+        Image(systemName: "clock.arrow.circlepath").font(.system(size: 13))
+        Text(offer.summary).font(.system(size: 13))
+        Text("·").font(.system(size: 13))
+        Button {
+          Task { await model.askUndo() }
+        } label: {
+          HStack(spacing: 4) {
+            if model.undoing { ProgressView().controlSize(.mini) }
+            Text("Undo changes").font(.system(size: 13, weight: .medium))
+          }
+        }
+        .buttonStyle(.plain).foregroundStyle(Theme.ink2)
+        .disabled(model.undoing)
+        .accessibilityHint("Puts back what this task changed")
+      }
+      .foregroundStyle(Theme.ink3)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .alert("Undo this task's changes?", isPresented: Binding(get: { model.undoPlan != nil }, set: { if !$0 { model.undoPlan = nil } })) {
+        Button("Keep them", role: .cancel) { model.undoPlan = nil }
+        Button("Undo changes", role: .destructive) { Task { await model.confirmUndo() } }
+      } message: {
+        Text((model.undoPlan ?? "") + "\n\nFiles changed again since then are left as they are.")
+      }
+    }
+  }
+}
+
 /// A line from the runtime about this chat: a stall warning, a dropped message.
 struct NoticeRow: View {
   var notice: ConversationModel.Notice
@@ -601,16 +639,30 @@ enum Pasteboard {
 }
 
 /// A file Mercury made, shown under the reply.
+/// Tapping opens it natively (Quick Look); while it downloads the icon shows how far it got.
 struct ArtifactCard: View {
   var artifact: ArtifactRef
   var client: MercuryClient
+  var loading = false
+  var progress: Double?
   var body: some View {
     HStack(spacing: 12) {
-      Image(systemName: ArtifactCard.icon(artifact.kind, artifact.mime)).font(.system(size: 20)).foregroundStyle(Theme.accent)
-        .frame(width: 44, height: 44).background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+      ZStack {
+        if loading {
+          if MediaLoadingView.showsRing(size: artifact.size, progress: progress), let progress {
+            DownloadRing(value: progress, color: Theme.accent, track: Theme.accent.opacity(0.18)).frame(width: 26, height: 26)
+          } else {
+            TurnSpinner().frame(width: 20, height: 20)
+          }
+        } else {
+          Image(systemName: ArtifactCard.icon(artifact.kind, artifact.mime)).font(.system(size: 20)).foregroundStyle(Theme.accent)
+        }
+      }
+      .frame(width: 44, height: 44).background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
       VStack(alignment: .leading, spacing: 2) {
-        Text(artifact.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
-        Text(ArtifactCard.caption(artifact)).font(.system(size: 12)).foregroundStyle(Theme.ink3)
+        Text(artifact.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
+        Text(loading ? ArtifactCard.loadingCaption(artifact, progress: progress) : ArtifactCard.caption(artifact))
+          .font(.system(size: 12).monospacedDigit()).foregroundStyle(Theme.ink3)
       }
       Spacer(minLength: 0)
     }
@@ -624,9 +676,16 @@ struct ArtifactCard: View {
     case "video": "play.rectangle"
     case "audio": "waveform"
     case "pdf": "doc.richtext"
+    case "html": "globe"
     case "document": "doc.text"
     default: mime?.hasPrefix("image/") == true ? "photo" : "doc"
     }
+  }
+
+  /// "Opening… 42%" while it downloads.
+  static func loadingCaption(_ a: ArtifactRef, progress: Double?) -> String {
+    guard let progress, MediaLoadingView.showsRing(size: a.size, progress: progress) else { return "Opening…" }
+    return "Opening… \(DownloadProgress.percent(progress))%"
   }
 
   static func caption(_ a: ArtifactRef) -> String {

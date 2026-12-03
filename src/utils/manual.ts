@@ -101,6 +101,8 @@ export const CHAT_COMMAND_HELP: ReadonlyArray<readonly [string, string]> = [
   ['/plugins uninstall <id> [--purge]', 'Remove a plugin (keeps data unless --purge)'],
   ['/plugins pair <id> <phone>', 'Link a channel plugin (e.g. WhatsApp) with a pairing code'],
   ['/permissions', 'Change permission mode (Ask Me / Allow All)'],
+  ['/undo', 'Undo what the last task in this chat changed (files, folders, local commits)'],
+  ['/undo list', 'Tasks from the last two weeks you can undo'],
   ['/models', 'List configured providers and their models'],
   ['/models use <provider>', 'Switch the default model (saved across restarts)'],
   ['/image <prompt>', 'Make an image with an image model (add --landscape or --portrait)'],

@@ -20,7 +20,7 @@ import { getMercuryHome, loadConfig, getActiveProviders, type ProviderConfig } f
 import { basicAuthHeaders } from '../../providers/basic-auth.js';
 import type { SessionMessage, SessionRepository } from '../../sessions/index.js';
 import { SessionTitleError } from '../../sessions/repository.js';
-import { loadPermissionMode, savePermissionMode } from '../../capabilities/permission-mode-store.js';
+import { loadPermissionMode, PERMISSION_MODE_LABEL, savePermissionMode } from '../../capabilities/permission-mode-store.js';
 import { discoverReasoningCaps } from '../../providers/reasoning-discovery.js';
 import { mediaService } from '../../media/runtime.js';
 import { isChatModelId } from '../../utils/provider-models.js';
@@ -306,9 +306,19 @@ chat.get('/api/chat/activity', (c) => {
   return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' } });
 });
 
-/** Prompts still waiting for an answer in a session (opening it shows them). */
+/**
+ * Prompts still waiting for an answer in a session (opening it shows them).
+ * `?all=1`: every chat's, each with its sessionId and the chat's title (the Apple Watch's "Needs you").
+ */
 chat.get('/api/chat/pending', (c) => {
   if (!webChannel) return c.json({ prompts: [] });
+  if (c.req.query('all') === '1') {
+    const titleOf = (id?: string) => {
+      if (!id || !sessions) return undefined;
+      try { return sessions.get(id).title; } catch { return undefined; }
+    };
+    return c.json({ prompts: webChannel.allPending().map((e) => ({ type: e.type, ...e.data, sessionId: e.sessionId, chatTitle: titleOf(e.sessionId) })) });
+  }
   const sessionId = c.req.query('sessionId') ?? '';
   if (!sessionId) return c.json({ prompts: [] });
   return c.json({ prompts: webChannel.pendingFor(sessionId).map((e) => ({ type: e.type, ...e.data })) });
@@ -468,7 +478,10 @@ chat.get('/api/chat/settings', async (c) => {
 
 chat.put('/api/chat/settings', async (c) => {
   if (!webChannel) return c.json({ error: 'Web channel not initialized' }, 503);
-  const body = await c.req.json<Partial<ChatWebSettings>>();
+  const body = await c.req.json<Partial<ChatWebSettings> & { permissionMode?: unknown }>();
+  // The three-way mode (ADR-053) wins over the older Allow All flag; Allow All is the flag.
+  const mode = body.permissionMode === 'auto' || body.permissionMode === 'ask-me' || body.permissionMode === 'allow-all' ? body.permissionMode : null;
+  if (mode) body.bypassPermissions = mode === 'allow-all';
   const current = webChannel.getSettings();
   const stored = loadSettings();
   // Allow All from a paired device needs no approval step: that device can already answer every
@@ -485,11 +498,13 @@ chat.put('/api/chat/settings', async (c) => {
   webChannel.setBypassPermissions(next.bypassPermissions);
   webChannel.setRestrictUser(next.restrictUser);
   saveSettings(next);
-  if (typeof body.bypassPermissions === 'boolean') {
-    savePermissionMode(body.bypassPermissions ? 'allow-all' : 'ask-me');
-    if (body.bypassPermissions !== current.bypassPermissions) {
+  if (mode || typeof body.bypassPermissions === 'boolean') {
+    const before = loadPermissionMode();
+    const chosen = mode ?? (body.bypassPermissions ? 'allow-all' : 'ask-me');
+    savePermissionMode(chosen);
+    if (chosen !== before) {
       const origin = originOf(c);
-      audit('permissions.mode', { who: principalLabel(principalOf(c)), ip: origin.clientIpKnown ? origin.clientIp : undefined, detail: body.bypassPermissions ? 'Allow All' : 'Ask Me' });
+      audit('permissions.mode', { who: principalLabel(principalOf(c)), ip: origin.clientIpKnown ? origin.clientIp : undefined, detail: PERMISSION_MODE_LABEL[chosen] });
     }
   }
   return c.json({ success: true, ...next, permissionMode: loadPermissionMode() });
@@ -545,7 +560,7 @@ chat.post('/api/chat/permission/:id', async (c) => {
 
 /**
  * Failed model lookups are remembered briefly so that opening the picker
- * while Ollama is down (or ChatGPT is signed out) doesn't wait on a timeout
+ * while a provider is down doesn't wait on a timeout
  * every time.
  */
 const LOOKUP_RETRY_MS = 30_000;
@@ -569,30 +584,6 @@ async function listOllamaModels(server: Pick<ProviderConfig, 'baseUrl' | 'userna
     return (data.models ?? []).map((m) => m.name ?? '').filter(Boolean).sort();
   } catch {
     failedLookups.set(lookup, Date.now());
-    return [];
-  }
-}
-
-/** Models the signed-in ChatGPT plan offers; cached because the lookup is slow. */
-let chatgptModelCache: { at: number; models: string[] } | null = null;
-const CHATGPT_MODEL_TTL_MS = 10 * 60 * 1000;
-
-async function listChatGPTModels(): Promise<string[]> {
-  if (chatgptModelCache && Date.now() - chatgptModelCache.at < CHATGPT_MODEL_TTL_MS) {
-    return chatgptModelCache.models;
-  }
-  if (recentlyFailed('chatgpt')) return [];
-  try {
-    const { getValidChatGPTSession } = await import('../../auth/chatgpt-session.js');
-    const { fetchChatGPTModels } = await import('../../auth/chatgpt-models.js');
-    const session = await getValidChatGPTSession();
-    if (!session) throw new Error('not signed in');
-    const catalog = await fetchChatGPTModels(session.accessToken, session.accountId);
-    chatgptModelCache = { at: Date.now(), models: catalog.models };
-    failedLookups.delete('chatgpt');
-    return catalog.models;
-  } catch {
-    failedLookups.set('chatgpt', Date.now());
     return [];
   }
 }
@@ -635,9 +626,13 @@ async function listMercuryCloudModels(): Promise<string[]> {
 }
 
 /** Providers that serve many models list each one; others list their configured model. */
-async function listProviderModels(p: ProviderConfig): Promise<string[]> {
+async function listProviderModels(p: ProviderConfig, forceRefresh: boolean): Promise<string[]> {
   if (p.name === 'ollamaLocal') return listOllamaModels(p);
-  if (p.name === 'chatgptWeb') return [...(await listChatGPTModels())];
+  if (p.name === 'chatgptWeb') {
+    const { fetchProviderModelCatalog } = await import('../../utils/provider-models.js');
+    const catalog = await fetchProviderModelCatalog('chatgptWeb', p, { forceRefresh });
+    return [catalog.recommendedModel, ...catalog.models];
+  }
   if (p.name === 'mercuryCloud') return listMercuryCloudModels();
   return [];
 }
@@ -678,15 +673,25 @@ chat.get('/api/chat/models', async (c) => {
   const currentPc = active.find((p) => p.name === current.name);
   if (currentPc && current.model) await discoverReasoningCaps(currentPc, current.model).catch(() => undefined);
   const entries: ({ name: string; model: string; available: boolean; isCurrent: boolean } & ReturnType<typeof describeModel>)[] = [];
-  const perProvider = await Promise.all(active.map((p) => listProviderModels(p)));
+  const forceRefresh = c.req.query('refresh') === '1';
+  const notices: string[] = [];
+  const perProvider = await Promise.all(active.map(async (p) => {
+    try {
+      return await listProviderModels(p, forceRefresh);
+    } catch (err) {
+      notices.push(err instanceof Error ? err.message : 'Could not load the model catalog.');
+      return [];
+    }
+  }));
   for (const [i, p] of active.entries()) {
     const models = perProvider[i];
+    const configuredAvailable = p.name !== 'chatgptWeb' || !models.length || models.includes(p.model);
     if (models.length && !models.includes(p.model)) models.unshift(p.model);
     for (const model of models.length ? models : [p.model]) {
       entries.push({
         name: p.name,
         model,
-        available: true,
+        available: model !== p.model || configuredAvailable,
         isCurrent: p.name === current.name && model === current.model,
         ...describeModel(p.name, model),
       });
@@ -697,8 +702,7 @@ chat.get('/api/chat/models', async (c) => {
   const chatKey = sessionId && isValidModelRef(sessionId) ? sessionId : undefined;
   const effort = effortFor(current.name, current.model, chatKey);
   return c.json({
-    // Lookups that failed, said plainly (an expired Mercury Cloud sign-in).
-    notices: active.some((p) => p.name === 'mercuryCloud') && cloudProblem ? [cloudProblem] : [],
+    notices: active.some((p) => p.name === 'mercuryCloud') && cloudProblem ? [...notices, cloudProblem] : notices,
     current: {
       ...current,
       ...describeModel(current.name, current.model),

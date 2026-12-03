@@ -6,6 +6,7 @@ import java.util.UUID
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import sh.mercuryagent.core.UndoOffer
 import sh.mercuryagent.core.ArtifactRef
 import sh.mercuryagent.core.ChatMessage
 import sh.mercuryagent.core.ChatPlan
@@ -55,6 +56,13 @@ data class ConversationState(
   /** Stop was pressed; the turn ends when the runtime confirms (or after a few seconds). */
   val stopping: Boolean = false,
   val notice: Notice? = null,
+  /** The last task here changed files and can be undone (ADR-054). */
+  val undo: UndoOffer? = null,
+  /** What undoing it would do, while the owner decides. */
+  val undoPlan: String? = null,
+  /** What the last undo did. */
+  val undoResult: String? = null,
+  val undoing: Boolean = false,
   val error: String? = null,
   val loaded: Boolean = false,
   /** When the last reply landed: a late "thinking" right after it is not a new turn. */
@@ -179,6 +187,11 @@ object ConversationEvents {
       "notice" -> {
         val m = data.str("message") ?: return Reduction(s)
         return Reduction(s.copy(notice = Notice(m, data.str("level") == "warning")))
+      }
+      "undo_available" -> {
+        // The task that just finished changed files: offer to undo it (ADR-054).
+        val offer = UndoOffer.from(data) ?: return Reduction(s)
+        return Reduction(s.copy(undo = offer, undoResult = null))
       }
       "step_start" -> {
         val tool = data.str("tool").orEmpty()

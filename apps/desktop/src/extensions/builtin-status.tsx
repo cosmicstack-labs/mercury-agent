@@ -1,9 +1,9 @@
 import { forwardRef, useEffect, useState, type ComponentPropsWithoutRef } from "react";
-import { Bot, CalendarClock, Clock, Code2, Coins, Cpu, Layers, MessagesSquare, Server, Shield, ShieldCheck, Trash2 } from "lucide-react";
+import { Bot, CalendarClock, Clock, Code2, Coins, Cpu, Layers, MessagesSquare, Server, Shield, ShieldOff, Sparkles, Trash2 } from "lucide-react";
 import { cx } from "~/lib/cx";
 import * as api from "~/api/mercury";
 import type { CodeStatus } from "~/api/types";
-import { usePermissionMode } from "~/app/permission";
+import { MODE_LABEL, nextMode, usePermissionMode } from "~/app/permission";
 import { useBots, useChat, useRuntimeState, useUi } from "~/app/store";
 import { openThread } from "~/app/events";
 import { surfaceOf } from "~/app/notify/notify";
@@ -280,13 +280,14 @@ function Model() {
 }
 
 function Approval() {
-  const { allowAll, setAllowAll } = usePermissionMode();
-  if (allowAll === null) return null;
+  const { mode, setMode } = usePermissionMode();
+  if (mode === null) return null;
+  const Icon = mode === "auto" ? Sparkles : mode === "allow-all" ? ShieldOff : Shield;
   return (
-    <StatusButton title="Click to switch Ask Me / Allow All" tone={allowAll ? "accent" : "amber"}
-      onClick={() => void setAllowAll(!allowAll)}>
-      {allowAll ? <ShieldCheck size={13} /> : <Shield size={13} />}
-      <span>{allowAll ? "Allow All" : "Ask Me"}</span>
+    <StatusButton title={`Approval mode: ${MODE_LABEL[mode]}. Click for ${MODE_LABEL[nextMode(mode)]}.`} tone={mode === "allow-all" ? "amber" : "accent"}
+      onClick={() => void setMode(nextMode(mode))}>
+      <Icon size={13} />
+      <span>{MODE_LABEL[mode]}</span>
     </StatusButton>
   );
 }
@@ -351,7 +352,7 @@ export function registerBuiltinStatusItems(): void {
   mercuryUi.registerStatusItem({ id: "mercury.background", title: "Background work", area: "status.left", priority: 80, render: Background });
   mercuryUi.registerStatusItem({ id: "mercury.schedules", title: "Schedules", area: "status.left", priority: 70, render: Schedules });
   mercuryUi.registerStatusItem({ id: "mercury.code", title: "Code mode", area: "status.right", priority: 70, views: ["chat", "code"], render: CodeMode });
-  mercuryUi.registerStatusItem({ id: "mercury.approval", title: "Ask Me / Allow All", area: "status.right", priority: 60, views: ["chat", "code"], render: Approval });
+  mercuryUi.registerStatusItem({ id: "mercury.approval", title: "Auto / Ask Me / Allow All", area: "status.right", priority: 60, views: ["chat", "code"], render: Approval });
   mercuryUi.registerStatusItem({ id: "mercury.model", title: "Model", area: "status.right", priority: 50, views: ["chat", "code"], render: Model });
   mercuryUi.registerStatusItem({ id: "mercury.tokens", title: "Tokens today", area: "status.right", priority: 40, render: Tokens });
 }

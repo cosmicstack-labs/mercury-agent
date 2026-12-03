@@ -30,6 +30,9 @@ export default defineConfig({
   outDir: "dist",
   clean: true,
   bundle: true,
+  // Bundled CommonJS libraries (node-cron, @discordjs/ws, pino) read
+  // __dirname at load; give the ESM bundle the standard shim.
+  shims: true,
   splitting: false,
   sourcemap: true,
   minify: false,
@@ -64,6 +67,8 @@ export default defineConfig({
   noExternal: ["ink", /^react($|\/)/],
   esbuildOptions(options) {
     options.alias = { ...(options.alias ?? {}), ink: VENDORED_INK };
+    options.minifyWhitespace = true;
+    options.minifySyntax = true;
   },
   esbuildPlugins: [
     {
@@ -81,36 +86,41 @@ export default defineConfig({
         build.onLoad({ filter: /.*/, namespace: "mercury-stub" }, () => ({ contents: "export {};", loader: "js" }));
       },
     },
+    {
+      // qrcode-terminal writes its colours as legacy octal escapes ("\033[..."),
+      // which ES module strict mode rejects once it is bundled. Same bytes as
+      // hex escapes.
+      name: "mercury-qrcode-terminal-escapes",
+      setup(build) {
+        build.onLoad({ filter: /qrcode-terminal[\\/]lib[\\/]main\.js$/ }, (args) => ({
+          contents: readFileSync(args.path, "utf8").replace(/\\033/g, "\\x1b"),
+          loader: "js",
+        }));
+      },
+    },
   ],
+  // Every npm dependency is bundled into dist/mercury.js (package.json lists
+  // them as devDependencies), so `npm install` fetches one package instead of
+  // ~250 and npm installs, Termux and the Bun binaries run identical code.
+  // Only engines that cannot be bundled stay external:
   external: [
-    "ai",
-    "@ai-sdk/anthropic",
-    "@ai-sdk/deepseek",
-    "@ai-sdk/openai",
-    "@grammyjs/auto-retry",
-    "chalk",
-    "commander",
-    "dotenv",
-    "grammy",
     // Only reachable from ink's DEV=true devtools hook (dynamic import in
     // vendor/ink/build/reconciler.js) — never bundle it.
     "react-devtools-core",
-    "js-tiktoken",
-    "marked",
-    "node-cron",
-    "ollama-ai-provider",
-    "pino",
-    "react",
-    "react-dom",
-    "yaml",
-    "zod",
+    // Native addon, optional; resolved at run time via createRequire
+    // (src/utils/sqlite-driver.ts). bun:sqlite exists only inside Bun (the
+    // standalone binaries); node:sqlite only on Node >= 22.5.
     "better-sqlite3",
-    // Runtime-provided SQLite engines (src/utils/sqlite-driver.ts): resolved
-    // at run time via createRequire, never bundled. bun:sqlite exists only
-    // inside Bun (the standalone binaries); node:sqlite only on Node >= 22.5.
     "bun:sqlite",
     "node:sqlite",
-    "@hono/node-server",
-    "sql.js",
+    // Optional extras that libraries load inside try/catch and that are not
+    // in our lockfile: keep them external so a stray local copy is never
+    // bundled and local and CI builds come out the same (debug, ws,
+    // discord.js, node-fetch).
+    "supports-color",
+    "bufferutil",
+    "utf-8-validate",
+    "zlib-sync",
+    "encoding",
   ],
 });

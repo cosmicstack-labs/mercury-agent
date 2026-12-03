@@ -1,3 +1,4 @@
+import { describePermissionMode, PERMISSION_MODE_CHOICES, PERMISSION_MODE_LABEL } from '../capabilities/permission-mode-store.js';
 import React from 'react';
 import { parseAttachHandoff } from './attach-handoff.js';
 import { LaunchPad, launchPadRows } from './launch-pad.js';
@@ -344,6 +345,10 @@ export function AttachTui({ client, pid, version, onExit, onHandoff }: { client:
         case 'choice_resolved':
           setPrompt((current) => current && String(event.data.id ?? '') === current.id ? null : current);
           break;
+        case 'undo_available':
+          // The task that just finished changed files (ADR-054).
+          setNotice(`↺ ${String(event.data.summary ?? 'files changed')} · /undo to undo`);
+          break;
         case 'error':
           setNotice(`⚠ ${String(event.data.message ?? 'agent error')}`);
           setStreaming(false);
@@ -411,7 +416,7 @@ export function AttachTui({ client, pid, version, onExit, onHandoff }: { client:
     if (!active) return;
     setPrompt(null);
     if (active.id === LOCAL_PERMISSION_MODE_PROMPT) {
-      if (value === 'allow-all' || value === 'ask-me') {
+      if (value === 'auto' || value === 'allow-all' || value === 'ask-me') {
         const ok = typeof client.setPermissionMode === 'function' ? await client.setPermissionMode(value) : false;
         // Saved: the status row shows the mode from now on, so no extra line
         // above the input saying the same thing. Only a failure is announced.
@@ -440,22 +445,17 @@ export function AttachTui({ client, pid, version, onExit, onHandoff }: { client:
         setHistory((prev) => [...prev, {
           id: `a_mode_${Date.now().toString(36)}`,
           role: 'system',
-          content: mode === 'allow-all'
-            ? 'Allow All mode: Mercury acts without asking (blocked commands stay blocked) · /permissions to change'
-            : 'Ask Me mode: Mercury asks before writing files or running commands · /permissions to change',
+          content: `${describePermissionMode(mode)} · /permissions to change`,
         }]);
         return;
       }
-      const options = [
-        { value: 'ask-me', label: 'Ask Me: confirm before writing files or running commands' },
-        { value: 'allow-all', label: 'Allow All: just do it (blocked commands stay blocked)' },
-      ];
-      if (mode === 'allow-all') options.reverse();
+      // Auto first (recommended); the current mode first when there is one, so Enter keeps it.
+      const options = [...PERMISSION_MODE_CHOICES].sort((a, b) => Number(b.value === mode) - Number(a.value === mode)).map((o) => ({ value: o.value as string, label: o.label }));
       setPrompt((current) => current ?? {
         id: LOCAL_PERMISSION_MODE_PROMPT,
         kind: 'choice',
         text: mode
-          ? `Permission mode for this session? (now: ${mode === 'allow-all' ? 'Allow All' : 'Ask Me'} — Enter keeps it)`
+          ? `Permission mode for this session? (now: ${PERMISSION_MODE_LABEL[mode]} — Enter keeps it)`
           : 'How should Mercury handle risky actions? (change any time with /permissions)',
         options,
       });
@@ -664,7 +664,7 @@ export function AttachTui({ client, pid, version, onExit, onHandoff }: { client:
   const split = splitRow(rowCols, sessionLabel, desktopActive ? 0.25 : 0.45);
   const right = fitSegments(statusSegments({
     provider: provider && provider.name ? provider : null,
-    permission: runtimeStatus?.permission === 'allow-all' || runtimeStatus?.permission === 'ask-me' ? runtimeStatus.permission : null,
+    permission: runtimeStatus?.permission === 'auto' || runtimeStatus?.permission === 'allow-all' || runtimeStatus?.permission === 'ask-me' ? runtimeStatus.permission : null,
     tokensPct: tokenInfo && tokenInfo.budget > 0 ? (tokenInfo.used / tokenInfo.budget) * 100 : null,
     codeMode: runtimeStatus?.mode ?? 'off',
     desktop: runtimeStatus?.desktop ?? '',

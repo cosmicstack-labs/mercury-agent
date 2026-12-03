@@ -69,6 +69,21 @@ describe('providers settings', () => {
     expect(body.setupRequired).toBe(false);
   });
 
+  it('lists and checks Rapid-MLX as a keyless local provider', async () => {
+    const res = await call('GET', '/api/providers/settings');
+    const body = await res.json() as ProviderSettingsBody;
+    expect(body.providers.find((p) => p.id === 'rapidMlx')).toMatchObject({
+      label: 'Rapid-MLX', kind: 'local', needsKey: false, baseUrl: 'http://127.0.0.1:8000/v1',
+    });
+
+    const model = 'qwen3.5-4b-4bit';
+    catalog.fn.mockResolvedValue({ recommendedModel: model, models: [] });
+    const check = await call('POST', '/api/providers/rapidMlx/check');
+    expect(await check.json()).toMatchObject({ ok: true, models: [model] });
+    const test = await call('POST', '/api/providers/rapidMlx/test');
+    expect(await test.json()).toMatchObject({ success: true, recommendedModel: model });
+  });
+
   it('checks an unsaved key: shape first, with no network call', async () => {
     const res = await call('POST', '/api/providers/anthropic/check', { apiKey: 'sk-wrong-shape-1234567890' });
     const body = await res.json() as CheckBody;
@@ -96,6 +111,23 @@ describe('providers settings', () => {
     expect(catalog.fn.mock.calls[0][1].apiKey).toBe('sk-ant-abcdefghijklmnopqrstuvwx');
     expect(catalog.fn.mock.calls[0][2]).toEqual({ limit: 5000 });
     expect(yaml()).not.toContain('sk-ant-abcdefghijklmnopqrstuvwx');
+  });
+
+  it('refreshes the account catalog during an explicit ChatGPT check', async () => {
+    catalog.fn.mockResolvedValue({ recommendedModel: 'gpt-6.2-sol', models: ['gpt-6.1-sol'] });
+    const res = await call('POST', '/api/providers/chatgptWeb/check');
+    expect(await res.json()).toMatchObject({ ok: true, models: ['gpt-6.2-sol', 'gpt-6.1-sol'] });
+    expect(catalog.fn.mock.calls[0][2]).toEqual({ limit: 5000, forceRefresh: true });
+  });
+
+  it('checks Bedrock with a configured AWS credential chain and no API key or URL', async () => {
+    const model = 'us.anthropic.claude-sonnet-4-6';
+    catalog.fn.mockResolvedValue({ recommendedModel: model, models: [] });
+    const before = yaml();
+    const res = await call('POST', '/api/providers/bedrock/check');
+    expect(await res.json()).toMatchObject({ ok: true, models: [model] });
+    expect(catalog.fn).toHaveBeenCalledWith('bedrock', expect.objectContaining({ name: 'bedrock' }), { limit: 5000 });
+    expect(yaml()).toBe(before);
   });
 
   it('points a vendor rejection at the key field', async () => {

@@ -4,6 +4,7 @@ import { existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import type { PermissionManager } from '../permissions.js';
 import { resolveToolPath, type CwdSource } from './resolve-path.js';
+import { recordCreation } from '../../undo/journal.js';
 
 export function createCreateFileTool(permissions: PermissionManager, getCwd: CwdSource) {
   return tool({
@@ -25,6 +26,7 @@ export function createCreateFileTool(permissions: PermissionManager, getCwd: Cwd
       }
 
       try {
+        recordCreation(resolved); // Undo (ADR-054): the file, or the first folder it creates
         const dir = dirname(resolved);
         if (!existsSync(dir)) {
           mkdirSync(dir, { recursive: true });

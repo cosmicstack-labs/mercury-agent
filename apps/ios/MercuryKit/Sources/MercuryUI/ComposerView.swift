@@ -522,16 +522,23 @@ struct ModelSheet: View {
     .font(.system(size: 14))
   }
 
-  /// "Ask Me — Mercury asks before anything risky": applies at once, ticked when it's the mode.
+  /// "Auto · recommended — Mercury checks risky steps itself…": applies at once, ticked when it's the mode.
   private func permissionRow(_ m: PermissionMode) -> some View {
     let p = model.permissions
     let on = p.mode == m
     return Button { Task { await p.set(m) } } label: {
       HStack(spacing: 12) {
-        Image(systemName: m == .allowAll ? "bolt.fill" : "hand.raised").font(.system(size: 15)).foregroundStyle(Theme.ink2).frame(width: 22)
+        Image(systemName: m.symbol).font(.system(size: 15)).foregroundStyle(Theme.ink2).frame(width: 22)
         VStack(alignment: .leading, spacing: 2) {
-          Text(m.title).foregroundStyle(Theme.ink).lineLimit(1)
-          Text(m.detail).font(.system(size: 13)).foregroundStyle(Theme.ink3).lineLimit(1)
+          HStack(spacing: 6) {
+            Text(m.title).foregroundStyle(Theme.ink).lineLimit(1)
+            if m == .auto {
+              Text("recommended").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink3)
+                .padding(.horizontal, 6).padding(.vertical, 1)
+                .overlay(Capsule().strokeBorder(Theme.ink3.opacity(0.5), lineWidth: 0.5))
+            }
+          }
+          Text(m.detail).font(.system(size: 13)).foregroundStyle(Theme.ink3).lineLimit(2)
         }
         Spacer()
         if on && p.saving { ProgressView().controlSize(.small) } else if on { Image(systemName: "checkmark").foregroundStyle(Theme.ink) }
@@ -539,6 +546,7 @@ struct ModelSheet: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .accessibilityLabel(m == .auto ? "\(m.title), recommended. \(m.detail)" : "\(m.title). \(m.detail)")
     .accessibilityAddTraits(on ? .isSelected : [])
   }
 

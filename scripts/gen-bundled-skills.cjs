@@ -26,7 +26,7 @@ function generate() {
   const skills = readdirSync(SRC).sort().filter((n) => statSync(join(SRC, n)).isDirectory());
   const entries = skills.map((dirName) => {
     const files = {};
-    for (const p of walk(join(SRC, dirName))) files[relative(join(SRC, dirName), p).split(sep).join('/')] = readFileSync(p, 'utf8');
+    for (const p of walk(join(SRC, dirName))) files[relative(join(SRC, dirName), p).split(sep).join('/')] = readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
     if (!files['SKILL.md']) throw new Error(`${dirName}: no SKILL.md`);
     return { dirName, files };
   });
@@ -38,7 +38,8 @@ function generate() {
 
 const next = generate();
 if (process.argv.includes('--check')) {
-  const current = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
+  // Windows checkouts may turn LF into CRLF (core.autocrlf); compare text, not line endings.
+  const current = existsSync(OUT) ? readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') : '';
   if (current !== next) {
     console.error('src/skills/bundled-skills.generated.ts is out of date: run node scripts/gen-bundled-skills.cjs');
     process.exit(1);

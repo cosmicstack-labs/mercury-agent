@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { PermissionManager } from '../permissions.js';
 import { resolveToolPath, type CwdSource } from './resolve-path.js';
+import { recordBeforeChange } from '../../undo/journal.js';
 
 export function createEditFileTool(permissions: PermissionManager, getCwd: CwdSource) {
   return tool({
@@ -34,6 +35,7 @@ export function createEditFileTool(permissions: PermissionManager, getCwd: CwdSo
         }
 
         const newContent = content.replace(old_string, new_string);
+        recordBeforeChange(resolved); // Undo (ADR-054)
         writeFileSync(resolved, newContent, 'utf-8');
 
         const linesAdded = new_string.split('\n').length;

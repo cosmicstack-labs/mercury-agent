@@ -50,7 +50,7 @@ interface PendingInteraction {
 }
 
 export interface ChatEvent {
-  type: 'activity' | 'thinking' | 'reasoning' | 'plan' | 'artifacts' | 'provider' | 'heartbeat' | 'step_start' | 'step_done' | 'text_delta' | 'text_done' | 'progress' | 'phase' | 'media_ready' | 'media_pending' | 'permission_request' | 'permission_continue' | 'permission_mode' | 'permission_resolved' | 'choice_prompt' | 'choice_resolved' | 'loop_warning' | 'error' | 'bot_activity' | 'status' | 'session_switched' | 'queued' | 'queue_dropped' | 'research' | 'research_plan' | 'research_plan_resolved' | 'notice' | 'owner_approval' | 'owner_task';
+  type: 'activity' | 'thinking' | 'reasoning' | 'plan' | 'artifacts' | 'provider' | 'heartbeat' | 'step_start' | 'step_done' | 'text_delta' | 'text_done' | 'progress' | 'phase' | 'media_ready' | 'media_pending' | 'permission_request' | 'permission_continue' | 'permission_mode' | 'permission_resolved' | 'choice_prompt' | 'choice_resolved' | 'loop_warning' | 'error' | 'bot_activity' | 'status' | 'session_switched' | 'queued' | 'queue_dropped' | 'research' | 'research_plan' | 'research_plan_resolved' | 'notice' | 'owner_approval' | 'owner_task' | 'undo_available';
   data?: Record<string, unknown>;
 }
 
@@ -186,6 +186,11 @@ export class WebChannel extends BaseChannel {
     return [...prompts, ...plans];
   }
 
+  /** Every chat's waiting prompts (the watch's "Needs you"), each with its session. */
+  allPending(): Array<ChatEvent & { sessionId?: string }> {
+    return [...this.pendingInteractions.values()].filter((i) => i.event).map((i) => ({ ...i.event!, sessionId: i.sessionId }));
+  }
+
   /** Research plans waiting for the owner's Start (see askResearchPlan). */
   private researchPlans = new Map<string, { sessionId?: string; event: ChatEvent; resolve: (a: { action: 'start' | 'cancel'; questions: string[] }) => void; timer: ReturnType<typeof setTimeout>; questions: string[] }>();
 
@@ -238,6 +243,11 @@ export class WebChannel extends BaseChannel {
    */
   sendNotice(message: string, targetId?: string, level: 'info' | 'warning' = 'info'): void {
     this.broadcast({ type: 'notice', data: { message, level, targetId } });
+  }
+
+  /** A finished task changed files: the chat can offer to undo it (ADR-054). */
+  sendUndoAvailable(task: { id: string; title: string; summary: string }, targetId?: string): void {
+    this.broadcast({ type: 'undo_available', data: { ...task, targetId } });
   }
 
   /**
@@ -423,7 +433,8 @@ export class WebChannel extends BaseChannel {
     });
   }
 
-  private isPermissionBypassed(targetId?: string): boolean {
+  /** Allow All for this chat (the dashboard setting or the chat's own mode): permission questions answer yes. */
+  isPermissionBypassed(targetId?: string): boolean {
     if (this.bypassPermissions) return true;
     const sessionId = targetId ? this.cloudRequestSessions.get(targetId) : undefined;
     return !!sessionId && this.permissionModes.get(sessionId) === 'allow-all';

@@ -31,11 +31,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,15 +78,28 @@ import androidx.compose.ui.window.DialogProperties
 import java.io.File
 import kotlinx.coroutines.launch
 
-/** One picture, video or sound in the viewer. [url] is a Mercury URL (the loader adds the token). */
-data class MediaItem(val id: String, val url: String, val title: String?, val kind: Kind, val mime: String? = null) {
+/**
+ * One picture, video or sound in the viewer. [url] is a Mercury URL (the loader adds the token).
+ * [fileName]: the name it's downloaded under (the reply's tiles use the same, so one download
+ * serves both). [size]: its bytes, for the loader's "42% · 8.0 MB".
+ */
+data class MediaItem(
+  val id: String,
+  val url: String,
+  val title: String?,
+  val kind: Kind,
+  val mime: String? = null,
+  val fileName: String? = null,
+  val size: Long? = null,
+) {
   enum class Kind { Image, Video, Audio }
 }
 
 /**
  * The full-screen viewer for pictures, videos and sounds (iOS: MediaSlider, Desktop's Lightbox):
  * swipe between them, "3 / 5", a strip of thumbnails to jump, the picture blurred behind it,
- * pinch and double-tap to zoom, share, and (when [onDelete] is given) delete. Tap hides the chrome.
+ * pinch and double-tap to zoom, open in the phone's own app, share, and (when [onDelete] is
+ * given) delete. Videos play here and pause when swiped away. Tap hides the chrome.
  */
 @Composable
 fun MediaViewer(
@@ -102,6 +116,7 @@ fun MediaViewer(
   val pager = rememberPagerState(initialPage = start.coerceIn(0, maxOf(items.size - 1, 0))) { list.size }
   var chrome by remember { mutableStateOf(true) }
   var sharing by remember { mutableStateOf(false) }
+  var opening by remember { mutableStateOf(false) }
   var confirm by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
   val current = list.getOrNull(pager.currentPage)
@@ -132,6 +147,20 @@ fun MediaViewer(
             )
             Spacer(Modifier.weight(1f))
             if (onDelete != null) RoundButton(Icons.Outlined.Delete, "Delete") { confirm = true }
+            RoundButton(Icons.AutoMirrored.Outlined.OpenInNew, "Open in another app", busy = opening) {
+              val c = current ?: return@RoundButton
+              opening = true
+              scope.launch {
+                try {
+                  val f = loader.file(c.url, MediaFiles.fileName(c))
+                  // Nothing shows this kind: the share sheet, so some app can take it.
+                  if (loader.openNatively(context, f, c.mime) == MediaLoader.Opened.NoApp) loader.share(context, f, c.mime)
+                  error = null
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) { error = "Couldn't open it: ${e.message}" }
+                finally { opening = false }
+              }
+            }
             RoundButton(Icons.Outlined.Share, "Share", busy = sharing) {
               val c = current ?: return@RoundButton
               sharing = true
@@ -179,8 +208,9 @@ fun MediaViewer(
 }
 
 object MediaFiles {
-  /** A share-friendly name: the title, with an extension when it has none. */
+  /** A share-friendly name: the given one, else the title with an extension when it has none. */
   fun fileName(item: MediaItem): String? {
+    item.fileName?.let { return it }
     val clean = item.title?.replace('/', '-')?.takeIf { it.isNotEmpty() } ?: return null
     if (clean.substringAfterLast('.', "").isNotEmpty() && clean.contains('.')) return clean
     return clean + when (item.kind) { MediaItem.Kind.Image -> ".png"; MediaItem.Kind.Video -> ".mp4"; MediaItem.Kind.Audio -> ".mp3" }
@@ -213,7 +243,10 @@ private fun Strip(items: List<MediaItem>, current: Int, onPick: (Int) -> Unit) {
       ) {
         when (item.kind) {
           MediaItem.Kind.Image -> Thumb(item)
-          MediaItem.Kind.Video -> Icon(Icons.Filled.PlayArrow, null, tint = Color.White.copy(alpha = 0.8f))
+          MediaItem.Kind.Video -> {
+            VideoThumb(item)
+            Icon(Icons.Filled.PlayArrow, null, tint = Color.White.copy(alpha = 0.9f))
+          }
           MediaItem.Kind.Audio -> Icon(Icons.Outlined.GraphicEq, null, tint = Color.White.copy(alpha = 0.8f))
         }
       }
@@ -229,15 +262,25 @@ private fun Thumb(item: MediaItem) {
   img?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
 }
 
+/** A video's first frame in the strip, when it's been read. */
+@Composable
+private fun VideoThumb(item: MediaItem) {
+  val loader = LocalMediaLoader.current ?: return
+  var img by remember(item.url) { mutableStateOf(loader.cachedPoster(item.url)) }
+  LaunchedEffect(item.url) { if (img == null) img = loader.poster(item.url, MediaFiles.fileName(item)) }
+  img?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+}
+
 /** A picture that pinches and double-taps to zoom, and pans once zoomed. */
 @Composable
 private fun ZoomableImage(item: MediaItem, active: Boolean, onTap: () -> Unit) {
   val loader = LocalMediaLoader.current ?: return
   var img by remember(item.url) { mutableStateOf<ImageBitmap?>(loader.cached(item.url)) }
   var failed by remember(item.url) { mutableStateOf(false) }
+  var attempt by remember(item.url) { mutableIntStateOf(0) }
   var scale by remember { mutableFloatStateOf(1f) }
   var offset by remember { mutableStateOf(Offset.Zero) }
-  LaunchedEffect(item.url) { if (img == null) { img = loader.image(item.url, MediaFiles.fileName(item)); failed = img == null } }
+  LaunchedEffect(item.url, attempt) { if (img == null) { img = loader.image(item.url, MediaFiles.fileName(item)); failed = img == null } }
   LaunchedEffect(active) { if (!active) { scale = 1f; offset = Offset.Zero } }
   Box(
     Modifier.fillMaxSize()
@@ -264,8 +307,9 @@ private fun ZoomableImage(item: MediaItem, active: Boolean, onTap: () -> Unit) {
         i, item.title ?: "Picture", contentScale = ContentScale.Fit,
         modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
       )
-      failed -> Icon(Icons.Outlined.Image, "Couldn't load the picture", Modifier.size(40.dp), tint = Color.White.copy(alpha = 0.4f))
-      else -> CircularProgressIndicator(color = Color.White)
+      else -> Box(Modifier.size(220.dp).clip(RoundedCornerShape(14.dp))) {
+        MediaLoadingView(loader.progress[item.url], item.size, failed = failed, dark = true, retry = { failed = false; attempt++ })
+      }
     }
   }
 }
@@ -276,9 +320,12 @@ private fun PlayerPage(item: MediaItem, active: Boolean) {
   val loader = LocalMediaLoader.current ?: return
   var file by remember(item.url) { mutableStateOf<File?>(null) }
   var error by remember(item.url) { mutableStateOf<String?>(null) }
+  var attempt by remember(item.url) { mutableIntStateOf(0) }
   var view by remember { mutableStateOf<VideoView?>(null) }
-  LaunchedEffect(item.url) {
-    try { file = loader.file(item.url, MediaFiles.fileName(item)) } catch (e: Exception) { error = e.message ?: "Couldn't load it." }
+  LaunchedEffect(item.url, attempt) {
+    try { file = loader.file(item.url, MediaFiles.fileName(item)) }
+    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+    catch (e: Exception) { error = e.message ?: "Couldn't load it." }
   }
   LaunchedEffect(active) { if (!active) view?.pause() }
   Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
@@ -288,8 +335,12 @@ private fun PlayerPage(item: MediaItem, active: Boolean) {
     }
     val f = file
     when {
-      error != null -> Text(error!!, color = Color(0xFFFF6B6B), modifier = Modifier.padding(32.dp))
-      f == null -> CircularProgressIndicator(color = Color.White)
+      error != null || f == null -> Box(Modifier.size(260.dp, 160.dp).clip(RoundedCornerShape(14.dp))) {
+        MediaLoadingView(
+          loader.progress[item.url], item.size, failed = error != null, dark = true,
+          what = if (item.kind == MediaItem.Kind.Video) "video" else "sound", retry = { error = null; attempt++ },
+        )
+      }
       else -> AndroidView(
         factory = { ctx ->
           VideoView(ctx).apply {

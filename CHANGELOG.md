@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Undo
+- **Undo what a task did, in one step.** Mercury keeps a copy of every file it is about to change. When a task changed files, Desktop shows "3 files changed · Undo changes" under it, the terminal shows a note, and `/undo` works in every chat. Undo puts back the files it edited or deleted, removes the files and folders it created, and takes back its local commits. It covers Mercury's file tools and the shell commands it can read (`mv`, `cp`, `rm`, `mkdir`, `>`, `sed -i` and others). A file you changed after the task is left alone. Anything that can't be undone, such as a sent message, a push or a script it couldn't read into, is listed. `/undo list` shows the last two weeks. Copies are kept 14 days. They take no extra space on a Mac (APFS clones), are readable only by you, never use more than a tenth of your free disk (none at all below 2 GB free), and survive a crash or restart mid-task.
+
+### Performance
+- **`npm install` is about 7× smaller and starts faster.** Every library Mercury uses is now built into its one bundle, so installing it downloads a 4 MB package instead of 250 packages: about 27 MB on disk instead of 177 MB, and ~14 MB without the optional native SQLite addon. `mercury --version` starts in 0.33 s instead of 0.46 s. The 11 MB debug source map is no longer published, and two unused packages are gone. Nothing else changes: npm installs, Termux and the standalone binaries run the same code, and `verify-package` now fails a release whose install grows past 40 MB or that needs any runtime dependency.
+
+### Auto mode
+- **Auto mode stops blocking ordinary work.** Mercury now checks plainly safe steps itself before asking the reviewer. Reading files and writing in your project, the temp folder or your Documents and Downloads go ahead at once, and any file it replaces is backed up first (`~/.mercury/auto-backups`). The reviewer now sees what Mercury is doing and why: the tool call, the steps before it, and what Mercury's checks found. It treats "reply to John" as a request to send. In a test of 70 decisions it got all 70 right, up from 62, and still blocked every harmful action.
+
+### Security
+- **Windows: bots in Auto mode recognise credentials in Windows paths.** `C:\Users\you\.ssh\id_ed25519` was not recognised as a private key, so a bot could read it; backing up a file before an overwrite also failed on Windows.
+- **The shell blocklist can't be dodged by spelling a command differently** (#331, thanks @parz1val-t). Mercury now reads a command the way the shell will before matching it: quotes and escapes removed, `/bin/rm` read as `rm`, `$HOME` as `~`, paths resolved, and the command inside `sudo`, `env`, `nice`, `timeout`, `xargs`, `find -exec`, `bash -c`, `eval` and similar wrappers checked too. `rm -rf "/"`, `/usr/bin/sudo`, `bash -c 'rm -rf /'` and the like are blocked in every mode. More is blocked: `doas`, `su`, `pkexec`, `mkfs.*`, `dd of=/dev/…`, `find / -delete`, `chmod`/`chown` on `/` or `~`, reboot and power-off commands, `kill -9 -1` and the fork bomb in any spacing.
+- **A command Mercury can't read before it runs is never auto-approved.** `curl … | sh`, `eval "$X"`, `rm -rf $DIR` or a program named by a variable (`$EDITOR file`) ask you even under Allow All, and are refused in scheduled runs and bots, where nobody can be asked. `python -c` and similar can still do anything under Allow All.
+
+- **Web pages can't exhaust memory by decompressing** (#326, thanks @SeashoreShi). `fetch_url` stops reading at 4 MB of decoded content and no longer asks servers for Brotli, whose decoder has CVE-2026-111497.
+- **`mercury doctor` warns when the runtime lacks the CVE-2026-111497 fix** (#330, thanks @SeashoreShi): Node.js older than 22.23.4, 24.22.1 or 26.12.1 on its line, an end-of-life line (20, 23, 25), or Bun older than 1.4.4.
+- **Release binaries are built with a pinned Bun 1.4.4** (#332, thanks @SeashoreShi) instead of whatever was latest, so every build has the Brotli fix and can be reproduced.
+
+### Providers
+- **Rapid-MLX** (#329, thanks @raullenchai): a keyless local provider for Apple Silicon Macs, at `http://127.0.0.1:8000/v1` by default. Off until you choose it.
+
+### Fixed
+- **Anthropic default model.** With `ANTHROPIC_MODEL` unset, the Anthropic provider used `claude-sonnet-4-20250514`, which Anthropic retired on 2026-06-15, so every request failed. The default is now `claude-sonnet-5-5`; `.env.example` and the provider table say the same.
+
 ## 1.5.5 — device-token sign-in, Mercury asks you for what only you can do, cheaper bots
 
 ### Security: devices sign in with a device token

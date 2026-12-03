@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Menu
@@ -360,16 +363,19 @@ private sealed interface RowItem {
   data object Live : RowItem { override val key = "live" }
   data object Media : RowItem { override val key = "pending-media" }
   data class Note(val n: Notice) : RowItem { override val key = "notice" }
+  data object Undo : RowItem { override val key = "undo" }
 }
 
 @Composable
 private fun MessageList(vm: ConversationViewModel, ui: ConversationState, list: LazyListState, padding: PaddingValues) {
+  UndoDialog(ui, onConfirm = vm::confirmUndo, onDismiss = vm::cancelUndo)
   val days = remember(ui.messages) { DaySeparators.make(ui.messages) }
   val rows = buildList {
     ui.messages.forEach { m -> days[m.id]?.let { add(RowItem.Day(it, "day:${m.id}")) }; add(RowItem.Msg(m)) }
     if (ui.live != null && ui.busy) add(RowItem.Live)
     if (ui.pendingMedia.isNotEmpty()) add(RowItem.Media)
     ui.notice?.let { add(RowItem.Note(it)) }
+    if (!ui.busy && (ui.undo != null || ui.undoResult != null)) add(RowItem.Undo)
   }.asReversed()
   LazyColumn(state = list, reverseLayout = true, contentPadding = padding, modifier = Modifier.fillMaxSize()) {
     items(rows.size, key = { rows[it].key }, contentType = { rows[it]::class }) { i ->
@@ -380,6 +386,7 @@ private fun MessageList(vm: ConversationViewModel, ui: ConversationState, list: 
         RowItem.Live -> ui.live?.let { LiveTurn(ui, it, mod) }
         RowItem.Media -> PendingMediaList(ui, mod)
         is RowItem.Note -> NoticeRow(r.n, onDismiss = vm::dismissNotice, modifier = mod)
+        RowItem.Undo -> UndoRow(ui, onUndo = vm::askUndo, modifier = mod)
       }
     }
   }
@@ -426,6 +433,41 @@ private fun NoticeRow(n: Notice, onDismiss: () -> Unit, modifier: Modifier) {
     Text(n.text, style = MaterialTheme.typography.bodySmall, color = if (n.warning) Mercury.colors.amber else Mercury.colors.ink3, modifier = Modifier.weight(1f))
     TextButton(onClick = onDismiss) { Text("Dismiss", color = Mercury.colors.ink3) }
   }
+}
+
+/**
+ * Under a finished task that changed files: "3 files changed · Undo changes" (ADR-054). Undo shows
+ * what it will put back first (UndoDialog); afterwards, what it did.
+ */
+@Composable
+private fun UndoRow(ui: ConversationState, onUndo: () -> Unit, modifier: Modifier) {
+  Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Icon(Icons.Outlined.History, null, Modifier.size(16.dp), tint = Mercury.colors.ink3)
+    val result = ui.undoResult
+    val offer = ui.undo
+    if (result != null) {
+      Text(result, style = MaterialTheme.typography.bodySmall, color = Mercury.colors.ink3, modifier = Modifier.weight(1f))
+    } else if (offer != null) {
+      Text("${offer.summary} ·", style = MaterialTheme.typography.bodySmall, color = Mercury.colors.ink3)
+      TextButton(onClick = onUndo, enabled = !ui.undoing) {
+        if (ui.undoing) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
+        Text("Undo changes", color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = if (ui.undoing) 6.dp else 0.dp))
+      }
+    }
+  }
+}
+
+/** What undoing the task would do, to confirm. */
+@Composable
+private fun UndoDialog(ui: ConversationState, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+  val plan = ui.undoPlan ?: return
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Undo this task's changes?") },
+    text = { Text("$plan\n\nFiles changed again since then are left as they are.", modifier = Modifier.verticalScroll(rememberScrollState())) },
+    confirmButton = { TextButton(onClick = onConfirm) { Text("Undo changes", color = MaterialTheme.colorScheme.error) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Keep them") } },
+  )
 }
 
 /** A message that was only files: the files say it, not "(Attached: …)". */
@@ -475,7 +517,7 @@ private fun MessageRow(m: ChatMessage, trace: TurnTrace?, onEdit: (String) -> Un
         Icon(Icons.Outlined.StopCircle, null, Modifier.size(16.dp), tint = Mercury.colors.ink3)
         Text("Stopped", style = MaterialTheme.typography.bodySmall, color = Mercury.colors.ink3)
       }
-      if (m.artifacts.isNotEmpty()) ReplyMedia(m.artifacts, fresh = Reveal.isFresh(m), onError = onError)
+      if (m.artifacts.isNotEmpty()) ReplyMedia(m.artifacts, fresh = Reveal.isFresh(m))
       if (m.content.isNotBlank()) ReplyActions(m)
     }
   }

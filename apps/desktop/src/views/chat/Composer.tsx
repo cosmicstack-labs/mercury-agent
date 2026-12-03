@@ -1,10 +1,10 @@
-import { isServerCommand, useServerPanel } from "~/components/ServerPanel";
-import { ArrowUp, AudioLines, ChevronDown, Clapperboard, Gauge, Image as ImageIcon, Music, Paperclip, Shield, ShieldCheck, Square, Telescope, X } from "lucide-react";
+import { isServerCommand, pairRequest, useServerPanel } from "~/components/ServerPanel";
+import { ArrowUp, AudioLines, ChevronDown, Clapperboard, Gauge, Image as ImageIcon, Music, Paperclip, Shield, ShieldOff, Sparkles, Square, Telescope, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cx } from "~/lib/cx";
 import * as api from "~/api/mercury";
 import type { ChatEffort, ImageAspect, ImageIntent, MediaModelsResponse, ModelsResponse, ReasoningChoice, ReasoningLevel } from "~/api/types";
-import { usePermissionMode } from "~/app/permission";
+import { MODE_LABEL, usePermissionMode } from "~/app/permission";
 import { useBots, useRuntimeState, useUi } from "~/app/store";
 import { CommandPicker } from "./CommandPicker";
 import { CommandChip } from "./CommandChip";
@@ -254,23 +254,36 @@ export function Composer({ surface, placeholder, code, extra, blockedReason, mon
     if (isServerCommand(content) && files.length === 0) {
       setText("");
       setToken(null);
-      useServerPanel.getState().show();
+      useServerPanel.getState().show(pairRequest(content));
       return;
     }
     // Sending stops live dictation: what's in the box is what goes.
     if (liveRef.current) dictation.finish("cancel");
     setSending(true);
     setError(null);
+    // The box empties the moment the message shows in the chat, not when the
+    // runtime answers the request: a slow or stalled request left the sent text
+    // sitting in the box, and anything typed meanwhile was wiped on success.
+    // If the send fails, what was sent comes back (unless something new was typed).
+    const sent = { text, token, researchNext, imageNext, files };
+    setText("");
+    textRef.current = "";
+    setToken(null);
+    setResearchNext("off");
+    setImageNext(null);
+    setFiles([]);
     try {
-      await sendMessage(surface, content, files.map((f) => ({ name: f.name, data: f.data, mime: f.mime })), code, media);
-      setText("");
-      setToken(null);
-      setResearchNext("off");
-      setImageNext(null);
-      for (const f of files) if (f.preview) URL.revokeObjectURL(f.preview);
-      setFiles([]);
+      await sendMessage(surface, content, sent.files.map((f) => ({ name: f.name, data: f.data, mime: f.mime })), code, media);
+      for (const f of sent.files) if (f.preview) URL.revokeObjectURL(f.preview);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      if (!textRef.current) {
+        setText(sent.text);
+        setToken(sent.token);
+        setResearchNext(sent.researchNext);
+        setImageNext(sent.imageNext);
+      }
+      setFiles((cur) => (cur.length ? cur : sent.files));
     } finally {
       setSending(false);
       ref.current?.focus();
@@ -678,22 +691,23 @@ function ResearchToggle({ value, onChange }: { value: ResearchNext; onChange: (v
 }
 
 function ModePicker() {
-  const { allowAll: mode, setAllowAll } = usePermissionMode();
-  const allowAll = mode === true;
-  const set = setAllowAll;
+  const { mode, setMode } = usePermissionMode();
+  const tone = mode === "auto" ? "text-accent" : mode === "allow-all" ? "text-amber" : "text-ink2";
+  const Icon = mode === "auto" ? Sparkles : mode === "allow-all" ? ShieldOff : Shield;
   return (
     <Menu
       side="top"
       trigger={
-        <button className={cx("flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-ink/[0.06]", allowAll ? "text-accent" : "text-amber")} aria-label="Approval mode" title={allowAll ? "Allow All" : "Ask Me"}>
-          {allowAll ? <ShieldCheck size={13} /> : <Shield size={13} />}
-          <span className="chip-label">{mode !== null ? (allowAll ? "Allow All" : "Ask Me") : "…"}</span>
+        <button className={cx("flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-ink/[0.06]", tone)} aria-label="Approval mode" title={mode ? MODE_LABEL[mode] : "Approval mode"}>
+          <Icon size={13} />
+          <span className="chip-label">{mode !== null ? MODE_LABEL[mode] : "…"}</span>
         </button>
       }
     >
       <MenuLabel>Before acting</MenuLabel>
-      <MenuItem selected={!allowAll} onSelect={() => void set(false)}>Ask Me — approve each risky step</MenuItem>
-      <MenuItem selected={allowAll} onSelect={() => void set(true)}>Allow All — only MCP and sends still ask</MenuItem>
+      <MenuItem selected={mode === "auto"} onSelect={() => void setMode("auto")} hint="recommended">Auto — Mercury checks risky steps itself, never asks</MenuItem>
+      <MenuItem selected={mode === "ask-me"} onSelect={() => void setMode("ask-me")}>Ask Me — approve each risky step</MenuItem>
+      <MenuItem selected={mode === "allow-all"} onSelect={() => void setMode("allow-all")}>Allow All — only MCP and sends still ask</MenuItem>
     </Menu>
   );
 }

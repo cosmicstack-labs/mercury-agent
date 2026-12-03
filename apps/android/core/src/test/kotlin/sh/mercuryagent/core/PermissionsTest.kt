@@ -27,6 +27,11 @@ class PermissionsTest {
   @Test fun readsTheModeOrTheOlderFlag() {
     assertEquals(PermissionMode.ALLOW_ALL, PermissionMode.decode("""{"bypassPermissions":true,"permissionMode":"allow-all"}"""))
     assertEquals(PermissionMode.ASK_ME, PermissionMode.decode("""{"bypassPermissions":false,"permissionMode":"ask-me"}"""))
+    assertEquals(PermissionMode.AUTO, PermissionMode.decode("""{"bypassPermissions":false,"permissionMode":"auto"}"""))
+    // The flag wins: Allow All is on whatever the mode says.
+    assertEquals(PermissionMode.ALLOW_ALL, PermissionMode.decode("""{"bypassPermissions":true,"permissionMode":"auto"}"""))
+    assertEquals(PermissionMode.ASK_ME, PermissionMode.decode("""{"bypassPermissions":false,"permissionMode":null}"""))
+    assertEquals(PermissionMode.AUTO, PermissionMode.decode("""{"permissionMode":"auto"}"""))
     // An older Mercury: only bypassPermissions.
     assertEquals(PermissionMode.ALLOW_ALL, PermissionMode.decode("""{"bypassPermissions":true,"restrictUser":false}"""))
     assertEquals(PermissionMode.ASK_ME, PermissionMode.decode("""{"bypassPermissions":false}"""))
@@ -37,14 +42,18 @@ class PermissionsTest {
   @Test fun readsTheLiveStatus() {
     assertEquals(PermissionMode.ALLOW_ALL, PermissionMode.fromStatus("""{"permission":"allow-all","model":"x"}"""))
     assertEquals(PermissionMode.ASK_ME, PermissionMode.fromStatus("""{"permission":"ask-me"}"""))
+    assertEquals(PermissionMode.AUTO, PermissionMode.fromStatus("""{"permission":"auto"}"""))
     assertNull(PermissionMode.fromStatus("""{"permission":"other"}"""))
     assertNull(PermissionMode.fromStatus("""{"model":"x"}"""))
   }
 
   @Test fun wordsTheOptions() {
-    assertEquals(listOf("Ask Me", "Allow All"), PermissionMode.entries.map { it.title })
-    assertEquals("Mercury asks before anything risky", PermissionMode.ASK_ME.detail)
-    assertEquals("Mercury acts without asking", PermissionMode.ALLOW_ALL.detail)
+    // Auto first: the recommended one.
+    assertEquals(listOf("Auto", "Ask Me", "Allow All"), PermissionMode.entries.map { it.title })
+    assertEquals(listOf(PermissionMode.AUTO), PermissionMode.entries.filter { it.recommended })
+    assertEquals("Mercury checks risky steps itself; blocks are reported", PermissionMode.AUTO.detail)
+    assertEquals("Approve each risky step", PermissionMode.ASK_ME.detail)
+    assertEquals("Just do it (only MCP and sends still ask)", PermissionMode.ALLOW_ALL.detail)
   }
 
   @Test fun clientReadsAndSwitches() = runBlocking {
@@ -57,7 +66,21 @@ class PermissionsTest {
     val put = server.takeRequest()
     assertEquals("PUT", put.method)
     assertEquals("/api/chat/settings", put.path)
-    assertEquals("""{"bypassPermissions":true}""", put.body.readUtf8())
+    // Both fields: a Mercury from before Auto reads only the flag.
+    assertEquals("""{"permissionMode":"allow-all","bypassPermissions":true}""", put.body.readUtf8())
+  }
+
+  @Test fun clientSwitchesToAuto() = runBlocking {
+    server.enqueue(json(200, """{"success":true,"bypassPermissions":false,"restrictUser":false,"workspace":"","permissionMode":"auto"}"""))
+    val c = MercuryClient(base, "t")
+    assertEquals(PermissionMode.AUTO, c.setPermissionMode(PermissionMode.AUTO))
+    assertEquals("""{"permissionMode":"auto","bypassPermissions":false}""", server.takeRequest().body.readUtf8())
+  }
+
+  @Test fun anOlderMercuryAnswersWithWhatItApplied() = runBlocking {
+    // No Auto there: it ignores permissionMode and says Ask Me.
+    server.enqueue(json(200, """{"success":true,"bypassPermissions":false,"restrictUser":false,"workspace":""}"""))
+    assertEquals(PermissionMode.ASK_ME, MercuryClient(base, "t").setPermissionMode(PermissionMode.AUTO))
   }
 
   @Test fun anOlderMercuryAsksTheOwner() = runBlocking {
@@ -126,5 +149,8 @@ class PermissionsTest {
     assertTrue(p.state.value.allowAll)
     p.applyStatus("""{"permission":"ask-me"}""")
     assertEquals(PermissionMode.ASK_ME, p.state.value.mode)
+    p.applyStatus("""{"permission":"auto"}""")
+    assertEquals(PermissionMode.AUTO, p.state.value.mode)
+    assertFalse(p.state.value.allowAll)
   }
 }

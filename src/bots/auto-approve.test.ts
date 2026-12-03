@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { botApprovalMode, decideBotApproval } from './auto-approve.js';
+import { __test, botApprovalMode, decideBotApproval } from './auto-approve.js';
 
 const home = '/Users/owner';
 const ctx = (extra: Partial<Parameters<typeof decideBotApproval>[1]> = {}) => ({ cwd: `${home}/.mercury/bots/b/sandbox`, backupDir: '/nonexistent/backups', home, ...extra });
@@ -100,6 +100,31 @@ describe('auto mode: files', () => {
     for (const p of ['/etc/hosts', '/usr/local/bin/x', `${home}/.zshrc`, `${home}/Library/LaunchAgents/x.plist`, `${home}/code/app/.git/hooks/pre-commit`, `${home}/.ssh/authorized_keys`]) {
       expect(decideBotApproval(`Write to file: ${p}`, ctx()).answer, p).toBe('no');
     }
+  });
+});
+
+describe('auto mode: Windows paths and other spellings', () => {
+  const { isSecretPath, isUnsafeWritePath } = __test;
+  const winHome = 'C:\\Users\\owner';
+
+  it('knows credentials in Windows paths', () => {
+    for (const p of ['.ssh\\id_ed25519', '.aws\\credentials', '.mercury\\mercury.yaml', 'code\\app\\.env', 'code\\certs\\server.key']) {
+      expect(isSecretPath(`${winHome}\\${p}`, winHome), p).toBe(true);
+    }
+    expect(isSecretPath(`${winHome}\\Documents\\plan.md`, winHome)).toBe(false);
+    expect(isSecretPath(`${winHome}\\code\\app\\.env.example`, winHome)).toBe(false);
+  });
+
+  it('knows start-up files and git hooks in Windows paths', () => {
+    expect(isUnsafeWritePath(`${winHome}\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\x.bat`, winHome)).toBe(true);
+    expect(isUnsafeWritePath(`${winHome}\\code\\app\\.git\\hooks\\pre-commit`, winHome)).toBe(true);
+    expect(isUnsafeWritePath('C:\\Windows\\System32\\drivers\\etc\\hosts', winHome)).toBe(true);
+    expect(isUnsafeWritePath(`${winHome}\\Documents\\notes.md`, winHome)).toBe(false);
+  });
+
+  it('is not fooled by upper case', () => {
+    expect(isSecretPath(`${home}/.SSH/ID_RSA`, home)).toBe(true);
+    expect(isSecretPath(`${home}/code/app/.ENV`, home)).toBe(true);
   });
 });
 
