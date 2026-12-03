@@ -31,7 +31,7 @@ import { createProvider } from '../providers/registry.js';
 import type { BaseProvider } from '../providers/base.js';
 import { Lifecycle } from './lifecycle.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { BlockCounter, noteAutoBlock, reviewAction } from '../security/auto-mode.js';
+import { BlockCounter, autoSteps, claimAutoStepsForTurn, currentAutoCall, noteAutoBlock, reviewAction, triageAction } from '../security/auto-mode.js';
 import { runInTurnScope } from '../utils/turn-scope.js';
 import { claimToolImagesForTurn } from '../capabilities/tool-images.js';
 import { TurnGovernor, machineFacts, resolveTurnLimit, type GovernedTurn } from './turn-governor.js';
@@ -1821,14 +1821,32 @@ export class Agent {
     const channelType = this.capabilities.permissions.getCurrentChannelType();
     const msg = this.currentMessage;
     const action = options?.review?.action ?? prompt;
+    const what = action.split('\n')[0].slice(0, 160);
+    const cwd = this.capabilities.getCwd();
+    // Mercury's own checks first: what plainly can't hurt the owner (reading, writing in
+    // the working, temp or ordinary folders with a backup) goes ahead without a model call.
+    // Not after the turn read content carrying instructions to an AI: then the reviewer looks.
+    const triage = options?.review?.outside || exposure().suspicious
+      ? null
+      : triageAction(action, { cwd, home: homedir(), backupDir: path.join(getMercuryHome(), 'auto-backups') });
+    if (triage?.allow) {
+      audit('auto.allowed', { who: channelType, by: 'auto', detail: `${what} — ${triage.reason}` });
+      logger.info({ allow: true, stage: 0, what }, 'Auto mode decided');
+      this.autoBlocks.record(this.turn()?.laneKey ?? channelType, true);
+      return 'yes';
+    }
+    const call = options?.review ? undefined : currentAutoCall();
+    const steps = autoSteps();
     const verdict = await reviewAction({
       action,
       ownerMessages: this.ownerMessagesForReview(msg),
-      cwd: this.capabilities.getCwd(),
+      cwd,
       environment: this.config.autoMode?.environment,
       ...(options?.review?.outside ? { outside: options.review.outside } : {}),
+      ...(call ? { call } : {}),
+      ...(steps.length ? { steps } : {}),
+      ...(triage?.facts.length ? { facts: triage.facts } : {}),
     }, (system, user, maxOutputTokens) => this.reviewerCall(system, user, maxOutputTokens));
-    const what = action.split('\n')[0].slice(0, 160);
     audit(verdict.allow ? 'auto.allowed' : 'auto.blocked', { who: channelType, by: 'auto', detail: `${what}${verdict.allow ? '' : ` — ${verdict.category ? `${verdict.category}: ` : ''}${verdict.reason}`}` });
     logger.info({ allow: verdict.allow, stage: verdict.stage, category: verdict.category, what }, 'Auto mode decided');
     if (verdict.allow) {
@@ -3016,6 +3034,8 @@ export class Agent {
       // What untrusted content this turn reads, starting clean (ADR-044).
       claimExposureForTurn();
       noteMessageExposure(msg);
+      // What Mercury did this turn, for Auto mode's reviewer (ADR-053).
+      claimAutoStepsForTurn();
       try {
         await this.runQueuedItem(item);
       } finally {

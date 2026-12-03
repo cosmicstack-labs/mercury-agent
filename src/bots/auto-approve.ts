@@ -71,7 +71,7 @@ function slashes(p: string): string {
 }
 
 /** `p` relative to `root` with forward slashes ('' for root itself), or null when it isn't inside. */
-function within(p: string, root: string): string | null {
+export function within(p: string, root: string): string | null {
   const a = slashes(p);
   const b = slashes(root).replace(/\/+$/, '');
   const [x, y] = CASE_INSENSITIVE ? [a.toLowerCase(), b.toLowerCase()] : [a, b];
@@ -80,12 +80,12 @@ function within(p: string, root: string): string | null {
 }
 
 const TEMP_ROOTS = ['/tmp', '/private/tmp', '/var/folders'];
-function inTemp(p: string): boolean {
+export function inTemp(p: string): boolean {
   return [...TEMP_ROOTS, tmpdir()].some((root) => within(p, root) !== null);
 }
 
 /** Secrets: never read or written by a bot, whatever its grants asked for. */
-function isSecretPath(p: string, home: string): boolean {
+export function isSecretPath(p: string, home: string): boolean {
   const rel = within(p, home);
   const full = slashes(p);
   if (rel !== null && /^(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.password-store|\.config\/(gh|gcloud|op)|Library\/Keychains|Library\/Cookies)(\/|$)/i.test(rel)) return true;
@@ -99,7 +99,7 @@ function isSecretPath(p: string, home: string): boolean {
 }
 
 /** Places a bot must not write: the system, and files that run code at login or on a schedule. */
-function isUnsafeWritePath(p: string, home: string): boolean {
+export function isUnsafeWritePath(p: string, home: string): boolean {
   const rel = within(p, home);
   if (rel === null) return !inTemp(p);
   if (/^\.(zshrc|zprofile|zshenv|bashrc|bash_profile|profile|login)$/i.test(rel)) return true;
@@ -108,7 +108,7 @@ function isUnsafeWritePath(p: string, home: string): boolean {
   return false;
 }
 
-function backupExisting(path: string, ctx: AutoContext): { ok: true; backup?: string } | { ok: false; reason: string } {
+export function backupExisting(path: string, ctx: Pick<AutoContext, 'backupDir' | 'now'>): { ok: true; backup?: string } | { ok: false; reason: string } {
   let st;
   try { st = statSync(path); } catch { return { ok: true }; } // new file: nothing to lose
   if (!st.isFile()) return { ok: true };
@@ -214,7 +214,7 @@ function irreversibleSegment(segment: string, ctx: AutoContext): string | null {
 }
 
 /** Why this command line can't be undone, or null when every part of it can. */
-function irreversibleCommand(command: string, ctx: AutoContext): string | null {
+export function irreversibleCommand(command: string, ctx: AutoContext): string | null {
   if (/\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(ba|z)?sh\b/.test(command)) return 'it runs downloaded code';
   if (/\beval\b/.test(command)) return 'eval runs code that can\'t be checked first';
   for (const segment of splitShellSegments(command)) {

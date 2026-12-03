@@ -26,7 +26,7 @@
  *
  * Turns that read nothing untrusted are untouched: no prompts, no cost.
  */
-import { blockedForAgent, blockedForOwner, collectAutoBlocks, type AutoVerdict } from './auto-mode.js';
+import { blockedForAgent, blockedForOwner, collectAutoBlocks, noteAutoStep, type AutoVerdict } from './auto-mode.js';
 import type { Tool } from 'ai';
 import type { PermissionManager } from '../capabilities/permissions.js';
 import { formatMcpArgs } from '../capabilities/permissions.js';
@@ -187,8 +187,13 @@ function guardTool(name: string, t: Tool, deps: GuardDeps): Tool {
   return {
     ...t,
     execute: async (input: unknown, options: unknown) => {
-      const { result, blocks } = await collectAutoBlocks(() => guarded(input, options));
-      return withAutoBlocks(result, blocks, deps);
+      // Auto mode's reviewer sees this call's arguments, and the calls before it this turn (ADR-053).
+      try {
+        const { result, blocks } = await collectAutoBlocks(() => guarded(input, options), () => `${name} with:\n${formatMcpArgs(input)}`);
+        return withAutoBlocks(result, blocks, deps);
+      } finally {
+        noteAutoStep(sourceLabel(name, input));
+      }
     },
   } as Tool;
 
