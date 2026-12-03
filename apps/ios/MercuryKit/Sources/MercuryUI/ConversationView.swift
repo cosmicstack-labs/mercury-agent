@@ -86,6 +86,7 @@ struct ConversationView: View {
           }
           if !model.pendingMedia.isEmpty { PendingMediaList(jobs: model.pendingMedia) }
           if let n = model.notice { NoticeRow(notice: n) }
+          if !model.busy { UndoRow(model: model) }
           if let e = model.error { ErrorText(text: e) }
           // Whether this is on screen says whether the newest is (works on iOS 17, unlike
           // onScrollGeometryChange). A lazy stack makes it a little before it scrolls in.
@@ -573,6 +574,45 @@ struct PendingMediaList: View {
           }
           .transition(.opacity)
         }
+      }
+    }
+  }
+}
+
+/// Under a finished task that changed files: "3 files changed · Undo changes" (ADR-054).
+/// Undo shows what it will put back first; afterwards, what it did.
+struct UndoRow: View {
+  @Bindable var model: ConversationModel
+
+  var body: some View {
+    if let result = model.undoResult {
+      Label(result, systemImage: "clock.arrow.circlepath")
+        .font(.system(size: 13)).foregroundStyle(Theme.ink3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    } else if let offer = model.undo {
+      HStack(spacing: 8) {
+        Image(systemName: "clock.arrow.circlepath").font(.system(size: 13))
+        Text(offer.summary).font(.system(size: 13))
+        Text("·").font(.system(size: 13))
+        Button {
+          Task { await model.askUndo() }
+        } label: {
+          HStack(spacing: 4) {
+            if model.undoing { ProgressView().controlSize(.mini) }
+            Text("Undo changes").font(.system(size: 13, weight: .medium))
+          }
+        }
+        .buttonStyle(.plain).foregroundStyle(Theme.ink2)
+        .disabled(model.undoing)
+        .accessibilityHint("Puts back what this task changed")
+      }
+      .foregroundStyle(Theme.ink3)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .alert("Undo this task's changes?", isPresented: Binding(get: { model.undoPlan != nil }, set: { if !$0 { model.undoPlan = nil } })) {
+        Button("Keep them", role: .cancel) { model.undoPlan = nil }
+        Button("Undo changes", role: .destructive) { Task { await model.confirmUndo() } }
+      } message: {
+        Text((model.undoPlan ?? "") + "\n\nFiles changed again since then are left as they are.")
       }
     }
   }

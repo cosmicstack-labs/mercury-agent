@@ -120,6 +120,14 @@ class ConversationEventsTest {
     assertEquals(Agent.Idle, s.agent)
   }
 
+  @Test fun aTaskThatChangedFilesCanBeUndone() {
+    on("undo_available", """{"id":"mk1-abc123","title":"organise my Downloads","summary":"2 files changed, 1 created","targetId":"s1"}""")
+    assertEquals("mk1-abc123", s.undo?.id)
+    assertEquals("2 files changed, 1 created", s.undo?.summary)
+    on("undo_available", """{"title":"no id"}""")
+    assertEquals("mk1-abc123", s.undo?.id)
+  }
+
   @Test fun durations() {
     assertEquals("0.4s", TurnTrace.duration(0.4))
     assertEquals("12s", TurnTrace.duration(12.2))
