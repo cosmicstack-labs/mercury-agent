@@ -4,6 +4,7 @@ import { existsSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { PermissionManager } from '../permissions.js';
 import { resolveToolPath, type CwdSource } from './resolve-path.js';
+import { recordBeforeChange } from '../../undo/journal.js';
 
 export function createDeleteFileTool(permissions: PermissionManager, getCwd: CwdSource) {
   return tool({
@@ -28,6 +29,7 @@ export function createDeleteFileTool(permissions: PermissionManager, getCwd: Cwd
         if (stat.isDirectory()) {
           return `Error: ${resolved} is a directory. Cannot delete directories for safety.`;
         }
+        recordBeforeChange(resolved); // Undo (ADR-054)
         unlinkSync(resolved);
         return `Successfully deleted ${resolved}`;
       } catch (err: any) {

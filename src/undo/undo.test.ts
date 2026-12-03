@@ -1,0 +1,259 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+/**
+ * Undo (ADR-054): a task's journal is kept before each change, and undoing
+ * the task puts every file back — without touching anything changed later.
+ */
+
+const root = await vi.hoisted(async () => {
+  const { mkdtempSync, realpathSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'mercury-undo-')));
+  process.env.MERCURY_HOME = join(dir, 'home');
+  return dir;
+});
+
+import { vi } from 'vitest';
+const { beginTaskJournal, finishTaskJournal, listTasks, noteUndoable, recordBeforeChange, recordCreation, recordGitHead } = await import('./journal.js');
+const { planUndo, undoTask, describeUndo } = await import('./undo.js');
+const { commandTargets, recordCommand } = await import('./shell-targets.js');
+const { splitShellSegments } = await import('../capabilities/permissions.js');
+const { runInTurnScope } = await import('../utils/turn-scope.js');
+
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+let n = 0;
+function workdir(): string {
+  const d = join(root, `work-${n++}`);
+  mkdirSync(d, { recursive: true });
+  return d;
+}
+
+/** Run `fn` as one task in this chat and return the saved journal. */
+async function task(fn: () => void | Promise<void>, title = 'do the thing') {
+  return runInTurnScope(async () => {
+    beginTaskJournal({ title, channelType: 'web', channelId: 'chat-1' });
+    await fn();
+    return finishTaskJournal();
+  });
+}
+
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
+describe('the task journal', () => {
+  it('puts a changed file back, removes a created one, and restores a deleted one', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'notes.md'), 'original');
+    writeFileSync(join(d, 'old.txt'), 'keep me');
+    const m = await task(() => {
+      recordBeforeChange(join(d, 'notes.md'));
+      writeFileSync(join(d, 'notes.md'), 'rewritten');
+      recordCreation(join(d, 'new', 'deep', 'file.txt'));
+      mkdirSync(join(d, 'new', 'deep'), { recursive: true });
+      writeFileSync(join(d, 'new', 'deep', 'file.txt'), 'made');
+      recordBeforeChange(join(d, 'old.txt'));
+      rmSync(join(d, 'old.txt'));
+    });
+    expect(m).not.toBeNull();
+    const report = undoTask(m!.id);
+    if ('error' in report) throw new Error(report.error);
+    expect(readFileSync(join(d, 'notes.md'), 'utf8')).toBe('original');
+    expect(readFileSync(join(d, 'old.txt'), 'utf8')).toBe('keep me');
+    expect(existsSync(join(d, 'new'))).toBe(false);
+    expect(describeUndo(report)).toMatch(/^Undid "do the thing"/);
+    expect(undoTask(m!.id)).toEqual({ error: 'This task was already undone.' });
+  });
+
+  it('never overwrites a file changed again after the task', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'a.txt'), 'v1');
+    const m = await task(() => {
+      recordBeforeChange(join(d, 'a.txt'));
+      writeFileSync(join(d, 'a.txt'), 'v2 by Mercury');
+    });
+    writeFileSync(join(d, 'a.txt'), 'v3 by the owner');
+    const plan = planUndo(m!.id);
+    expect('error' in plan ? [] : plan.skipped).toEqual([{ path: join(d, 'a.txt'), why: 'changed again after the task' }]);
+    undoTask(m!.id);
+    expect(readFileSync(join(d, 'a.txt'), 'utf8')).toBe('v3 by the owner');
+  });
+
+  it('keeps no journal when nothing changed, and records nothing outside a task', async () => {
+    const d = workdir();
+    const before = listTasks().length;
+    expect(await task(() => { recordBeforeChange(join(d, 'never-made.txt')); noteUndoable('sent an email'); })).toBeNull();
+    recordBeforeChange(join(d, 'outside.txt'));
+    writeFileSync(join(d, 'outside.txt'), 'x');
+    expect(listTasks().length).toBe(before);
+  });
+
+  it('only the first record of a path counts: its state before the task', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'f.txt'), 'first');
+    const m = await task(() => {
+      recordBeforeChange(join(d, 'f.txt'));
+      writeFileSync(join(d, 'f.txt'), 'second');
+      recordBeforeChange(join(d, 'f.txt'));
+      writeFileSync(join(d, 'f.txt'), 'third');
+    });
+    undoTask(m!.id);
+    expect(readFileSync(join(d, 'f.txt'), 'utf8')).toBe('first');
+  });
+
+  it('lists tasks per chat, newest first', async () => {
+    const d = workdir();
+    await task(() => { recordCreation(join(d, 'x1')); writeFileSync(join(d, 'x1'), '1'); }, 'first task');
+    await new Promise((r) => setTimeout(r, 5));
+    await task(() => { recordCreation(join(d, 'x2')); writeFileSync(join(d, 'x2'), '2'); }, 'second task');
+    const titles = listTasks({ channelId: 'chat-1' }).map((t) => t.title);
+    expect(titles.indexOf('second task')).toBeLessThan(titles.indexOf('first task'));
+    expect(listTasks({ channelId: 'another-chat' })).toEqual([]);
+  });
+});
+
+describe('shell commands', () => {
+  it('undoes "organise my Downloads": mkdir -p and mv with a glob', async () => {
+    const d = workdir();
+    for (const f of ['a.pdf', 'b.pdf', 'c.jpg']) writeFileSync(join(d, f), f);
+    const command = 'mkdir -p PDFs && mv *.pdf PDFs/';
+    const m = await task(() => {
+      recordCommand(command, d, splitShellSegments);
+      execFileSync('sh', ['-c', command], { cwd: d });
+    });
+    expect(existsSync(join(d, 'PDFs', 'a.pdf'))).toBe(true);
+    undoTask(m!.id);
+    expect(readFileSync(join(d, 'a.pdf'), 'utf8')).toBe('a.pdf');
+    expect(readFileSync(join(d, 'b.pdf'), 'utf8')).toBe('b.pdf');
+    expect(existsSync(join(d, 'PDFs'))).toBe(false);
+    expect(existsSync(join(d, 'c.jpg'))).toBe(true);
+  });
+
+  it('undoes a redirect, sed -i and rm', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'config.ini'), 'debug=false\n');
+    writeFileSync(join(d, 'log.txt'), 'old log\n');
+    writeFileSync(join(d, 'junk.tmp'), 'junk');
+    const command = `echo "fresh" > log.txt && sed -i.bak 's/false/true/' config.ini && rm junk.tmp`;
+    const m = await task(() => {
+      recordCommand(command, d, splitShellSegments);
+      execFileSync('sh', ['-c', command], { cwd: d });
+    });
+    undoTask(m!.id);
+    expect(readFileSync(join(d, 'log.txt'), 'utf8')).toBe('old log\n');
+    expect(readFileSync(join(d, 'config.ini'), 'utf8')).toBe('debug=false\n');
+    expect(readFileSync(join(d, 'junk.tmp'), 'utf8')).toBe('junk');
+    expect(existsSync(join(d, 'config.ini.bak'))).toBe(false);
+  });
+
+  it('reads what a command will change', () => {
+    const d = workdir();
+    mkdirSync(join(d, 'out'));
+    const t = (c: string) => commandTargets(c, d, splitShellSegments);
+    expect(t('ls -la && cat a.txt | grep x && git status').paths).toEqual([]);
+    expect(t('ls -la && git status').opaque).toEqual([]);
+    expect(t('cp a.txt out').paths).toEqual([join(d, 'out', 'a.txt')]);
+    expect(t('mv a.txt b.txt').paths).toEqual([join(d, 'a.txt'), join(d, 'b.txt')]);
+    expect(t('cd out && touch x.md').paths).toEqual([join(d, 'out', 'x.md')]);
+    expect(t('curl -o page.html https://example.com').paths).toEqual([join(d, 'page.html')]);
+    expect(t('ffmpeg -i in.mov -c:v libx264 out.mp4').paths).toContain(join(d, 'out.mp4'));
+    expect(t('git commit -m "x"').commits).toEqual([d]);
+    expect(t('npm test').opaque).toEqual([]);
+    expect(t('python3 tidy.py').opaque).toEqual(['python3 tidy.py']);
+    expect(t('rm -rf $DIR').opaque.length).toBe(1);
+  });
+});
+
+describe("Mercury's file tools record before they write", () => {
+  it('write_file, create_file, edit_file and delete_file are all undone', async () => {
+    const { PermissionManager } = await import('../capabilities/permissions.js');
+    const { createWriteFileTool } = await import('../capabilities/filesystem/write-file.js');
+    const { createCreateFileTool } = await import('../capabilities/filesystem/create-file.js');
+    const { createEditFileTool } = await import('../capabilities/filesystem/edit-file.js');
+    const { createDeleteFileTool } = await import('../capabilities/filesystem/delete-file.js');
+    const d = workdir();
+    writeFileSync(join(d, 'a.md'), 'alpha');
+    writeFileSync(join(d, 'b.md'), 'beta');
+    writeFileSync(join(d, 'c.md'), 'gamma');
+    const pm = new PermissionManager();
+    pm.setAutoApproveAll(true);
+    pm.addTempScope(d, true, true);
+    const cwd = () => d;
+    const run = (t: unknown, input: Record<string, string>) => (t as { execute: (i: unknown, o: unknown) => Promise<string> }).execute(input, {});
+    const m = await task(async () => {
+      expect(await run(createWriteFileTool(pm, cwd), { path: 'a.md', content: 'ALPHA' })).toMatch(/Successfully/);
+      expect(await run(createCreateFileTool(pm, cwd), { path: 'sub/new.md', content: 'new' })).toMatch(/Successfully/);
+      expect(await run(createEditFileTool(pm, cwd), { path: 'b.md', old_string: 'beta', new_string: 'BETA' })).toMatch(/Success|Edited|edited/);
+      expect(await run(createDeleteFileTool(pm, cwd), { path: 'c.md' })).toMatch(/Success|Deleted|deleted/);
+    });
+    expect(m!.paths.length).toBe(4);
+    undoTask(m!.id);
+    expect(readFileSync(join(d, 'a.md'), 'utf8')).toBe('alpha');
+    expect(readFileSync(join(d, 'b.md'), 'utf8')).toBe('beta');
+    expect(readFileSync(join(d, 'c.md'), 'utf8')).toBe('gamma');
+    expect(existsSync(join(d, 'sub'))).toBe(false);
+  });
+});
+
+describe('git', () => {
+  it('takes back a local commit, and keeps one that was pushed', async () => {
+    const remote = workdir();
+    git(remote, 'init', '--bare', '-q');
+    const d = workdir();
+    git(d, 'init', '-q');
+    git(d, 'config', 'user.email', 't@example.com');
+    git(d, 'config', 'user.name', 'T');
+    git(d, 'config', 'commit.gpgsign', 'false');
+    writeFileSync(join(d, 'a.txt'), '1');
+    git(d, 'add', '.');
+    git(d, 'commit', '-q', '-m', 'base');
+    const base = git(d, 'rev-parse', 'HEAD');
+
+    const local = await task(() => {
+      recordBeforeChange(join(d, 'a.txt'));
+      writeFileSync(join(d, 'a.txt'), '2');
+      recordGitHead(d);
+      git(d, 'commit', '-q', '-am', 'by Mercury');
+    });
+    const report = undoTask(local!.id);
+    if ('error' in report) throw new Error(report.error);
+    expect(git(d, 'rev-parse', 'HEAD')).toBe(base);
+    expect(readFileSync(join(d, 'a.txt'), 'utf8')).toBe('1');
+
+    git(d, 'remote', 'add', 'origin', remote);
+    const pushed = await task(() => {
+      recordGitHead(d);
+      writeFileSync(join(d, 'b.txt'), 'b');
+      git(d, 'add', '.');
+      git(d, 'commit', '-q', '-m', 'pushed by Mercury');
+      git(d, 'push', '-q', 'origin', 'HEAD:main');
+    });
+    const head = git(d, 'rev-parse', 'HEAD');
+    const r2 = undoTask(pushed!.id);
+    if ('error' in r2) throw new Error(r2.error);
+    expect(git(d, 'rev-parse', 'HEAD')).toBe(head);
+    expect(r2.git[0]).toContain('already pushed');
+  });
+});
+
+describe('the web API (Desktop and phones)', () => {
+  it('lists a chat\'s tasks, shows the plan, and undoes', async () => {
+    const api = (await import('../web/api/undo.js')).default;
+    const d = workdir();
+    writeFileSync(join(d, 'doc.md'), 'before');
+    const m = await task(() => { recordBeforeChange(join(d, 'doc.md')); writeFileSync(join(d, 'doc.md'), 'after'); }, 'edit doc.md');
+    const list = await (await api.request('/api/undo/tasks?channelId=chat-1')).json() as { tasks: Array<{ id: string; summary: string }> };
+    expect(list.tasks[0]).toMatchObject({ id: m!.id, summary: '1 file changed' });
+    const plan = await (await api.request(`/api/undo/tasks/${m!.id}`)).json() as { text: string; restore: string[] };
+    expect(plan.restore).toEqual([join(d, 'doc.md')]);
+    expect(plan.text).toMatch(/^Undo "edit doc.md"\?/);
+    const done = await api.request(`/api/undo/tasks/${m!.id}`, { method: 'POST' });
+    expect(done.status).toBe(200);
+    expect(readFileSync(join(d, 'doc.md'), 'utf8')).toBe('before');
+    expect((await api.request(`/api/undo/tasks/${m!.id}`, { method: 'POST' })).status).toBe(409);
+    expect((await api.request('/api/undo/tasks/..%2F..%2Fetc', { method: 'POST' })).status).toBe(404);
+  });
+});

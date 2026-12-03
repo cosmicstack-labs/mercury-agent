@@ -19,6 +19,7 @@ import { Composer, type ComposerProps } from "./Composer";
 import { WaitingNotice } from "./Waiting";
 import { ResearchBar, ResearchPlan } from "./Research";
 import { AlertTriangle, Info } from "lucide-react";
+import { UndoChanges } from "./UndoChanges";
 
 const PAGE = 30;
 
@@ -85,7 +86,8 @@ export function Conversation({ header, empty, composer }: { header: ReactNode; e
   useEffect(() => { setVisible(PAGE); }, [activeId]);
   const shown = messages.length > visible ? messages.slice(messages.length - visible) : messages;
   // Only your last message can be undone.
-  const lastYours = [...messages].reverse().find((m) => m.role === "user")?.id;
+  const lastYoursMessage = [...messages].reverse().find((m) => m.role === "user");
+  const lastYours = lastYoursMessage?.id;
   const hiddenCount = messages.length - shown.length;
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -147,6 +149,7 @@ export function Conversation({ header, empty, composer }: { header: ReactNode; e
                 {notice.message}
               </p>
             )}
+            <UndoChanges threadId={activeId} lastYours={lastYoursMessage?.content ?? null} busy={busy} />
             <ResearchPlan />
           </div>
         )}

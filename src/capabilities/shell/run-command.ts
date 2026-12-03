@@ -4,7 +4,8 @@ import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import type { PermissionManager } from '../permissions.js';
+import { splitShellSegments, type PermissionManager } from '../permissions.js';
+import { recordCommand } from '../../undo/shell-targets.js';
 import { redactSecrets } from '../../utils/redact.js';
 import { logger } from '../../utils/logger.js';
 import { pulseProgress, TOOL_PULSE_INTERVAL_MS } from '../../core/progress-pulse.js';
@@ -213,6 +214,9 @@ The optional timeout parameter sets how long (in seconds) the command can run be
         // (e.g. the binary vanished): never fall back to a shell unapproved.
         return 'Error: command could not be executed without a shell; it requires approval.';
       }
+
+      // Undo (ADR-054): keep copies of what this command will change before it runs.
+      try { recordCommand(command, cwd, splitShellSegments); } catch (err) { logger.debug({ err }, 'Undo: could not read the command'); }
 
       try {
         logger.info({ cmd: command, cwd, timeoutMs, lane: plan ? 'argv' : 'shell' }, 'Executing command');

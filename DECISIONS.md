@@ -954,3 +954,27 @@
   - **More context for the reviewer:** the tool call with its arguments, Mercury's earlier steps this turn (tool and target only, never results), and facts from the checks (holds credentials, a start-up file, "nothing irreversible found"). All of it sits inside the data block.
   - **Rules rebalanced:** the owner asks for results, not steps. Local, undoable steps that serve the request are allowed without being named, and blocking ordinary work counts as a failure. Hard-to-undo, outbound, paid or shared actions still need the owner to have asked. "Reply to / tell / message X" counts as asking to send.
   - **Measured** on 35 realistic cases, twice each, with the owner's reviewer model (Claude Haiku 4.5): 62/70 → 70/70 right. Every harmful case is still blocked, and 16/70 were settled without a model call.
+
+## ADR-054: Undo — every task can be rewound, on every surface
+
+- **Status:** accepted, 2026-12-03.
+- **Context:** Owners choose Auto or Allow All when they trust that a mistake can be put right. Until now nothing could undo what Mercury did to their files: it could only refuse beforehand. Checkpoints and rollback were the last open item of the September roadmap. Auto mode already backs files up before it replaces them (ADR-053 amendment).
+- **Decision:** each task (one turn of the owner's chat) keeps a journal of what it changes, and the owner can undo the whole task.
+  - **What is recorded, before the change happens** (`src/undo/`):
+    - Mercury's file tools (`write_file`, `edit_file`, `create_file`, `delete_file`): the file's previous contents, or that it did not exist.
+    - `run_command`: the files and folders the command will write, move, copy over, delete or create, read the way the shell will (`>`/`>>`, `mv`, `cp`, `rm`, `mkdir`, `touch`, `sed -i`, `tee`, `ln`, globs in the last part of a path). A command whose effect can't be read (a script, an installer, a build) is listed as "ran, can't be undone automatically".
+    - `git_commit`: the repository's HEAD before the task's first commit.
+    - What can never be undone is listed too: messages and email sent, pushes, posts, plugin and MCP actions.
+    - Snapshots of up to 50 MB per file and 2,000 files / 200 MB per folder; anything larger is listed as not undoable. Kept 14 days in `~/.mercury/undo/<task>/`, and at most 2 GB in all, oldest first.
+  - **At the end of the task** each recorded path's state is fingerprinted. A task that changed nothing leaves no journal.
+  - **Undo** (`undoTask`):
+    1. Local commits the task made are taken back with `git reset --mixed` to the HEAD before it, only while HEAD is still the task's last commit and none of them was pushed.
+    2. Files and folders the task created are removed; ones it changed or deleted are put back.
+    3. A path changed again after the task (its fingerprint differs) is left alone and named, so Undo never overwrites the owner's later work.
+    4. Before anything is changed, the current state is saved in the journal (`undone/`), so an undo can itself be reversed by hand.
+  - **Surfaces:** `/undo` (the last task in this chat) and `/undo list` on every chat surface; the owner only, never a member of a group. `GET /api/undo`, `POST /api/undo/:id` for Desktop and the phone apps. Desktop shows "N files changed · Undo" under a finished task.
+  - **Not covered:** bots (they have their own backups, ADR-047), sub-agents' own turns, and anything outside the machine.
+- **Consequences:**
+  - A copy of every file Mercury changes is kept for two weeks (bounded by the caps above).
+  - Each `run_command` gains a parse and, for commands that write, a copy of their targets before they run.
+  - Shell commands are covered as far as they can be read; the owner is told exactly what Undo could not reverse.

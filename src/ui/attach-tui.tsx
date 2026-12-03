@@ -345,6 +345,10 @@ export function AttachTui({ client, pid, version, onExit, onHandoff }: { client:
         case 'choice_resolved':
           setPrompt((current) => current && String(event.data.id ?? '') === current.id ? null : current);
           break;
+        case 'undo_available':
+          // The task that just finished changed files (ADR-054).
+          setNotice(`↺ ${String(event.data.summary ?? 'files changed')} · /undo to undo`);
+          break;
         case 'error':
           setNotice(`⚠ ${String(event.data.message ?? 'agent error')}`);
           setStreaming(false);

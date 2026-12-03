@@ -242,3 +242,14 @@ export const suggestions = {
   used: (id: string) => http.post<{ ok: boolean }>(`/api/suggestions/${encodeURIComponent(id)}/used`, {}),
 };
 
+
+/** Undo what a task changed (ADR-054, feature "undo.tasks"). */
+export interface UndoTask { id: string; title: string; summary: string; channelType: string; channelId: string; startedAt: string; undoneAt: string | null }
+export interface UndoOutcome { task: UndoTask; text: string; skipped: Array<{ path: string; why: string }>; git: string[]; notes: string[] }
+
+export const undo = {
+  tasks: (threadId?: string) => http.get<{ tasks: UndoTask[] }>(`/api/undo/tasks${threadId ? `?channelId=${encodeURIComponent(threadId)}` : ""}`),
+  /** What undoing it would do, in words. */
+  plan: (id: string) => http.get<UndoOutcome & { restore: string[]; remove: string[] }>(`/api/undo/tasks/${encodeURIComponent(id)}`),
+  run: (id: string) => http.post<UndoOutcome & { restored: string[]; removed: string[] }>(`/api/undo/tasks/${encodeURIComponent(id)}`, {}),
+};

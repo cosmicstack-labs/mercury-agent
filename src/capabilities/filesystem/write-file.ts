@@ -5,6 +5,7 @@ import { resolve, dirname } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import type { PermissionManager } from '../permissions.js';
 import { resolveToolPath, type CwdSource } from './resolve-path.js';
+import { recordBeforeChange } from '../../undo/journal.js';
 
 export function createWriteFileTool(permissions: PermissionManager, getCwd: CwdSource) {
   return tool({
@@ -26,6 +27,7 @@ export function createWriteFileTool(permissions: PermissionManager, getCwd: CwdS
       }
 
       try {
+        recordBeforeChange(resolved); // Undo (ADR-054)
         writeFileSync(resolved, content, 'utf-8');
         return `Successfully wrote ${content.length} bytes to ${resolved}`;
       } catch (err: any) {

@@ -1,4 +1,5 @@
 import { tool, zodSchema } from 'ai';
+import { recordGitHead } from '../../undo/journal.js';
 import { runGit } from './git-path.js';
 import { z } from 'zod';
 import { writeFileSync, unlinkSync } from 'node:fs';
@@ -19,6 +20,7 @@ export function createGitCommitTool(permissions: PermissionManager, getCwd: () =
         if (!permission.allowed) return `Permission denied: ${permission.reason || 'git commit requires approval'}`;
         const fullMessage = `${message}\n\nCo-authored-by: ${CO_AUTHOR}`;
         const cwd = getCwd();
+        recordGitHead(cwd); // Undo (ADR-054)
         const msgFilePath = join(cwd, '.git', 'MERCU_MSG');
         writeFileSync(msgFilePath, fullMessage, 'utf-8');
         const result = await runGit('git', ['commit', '-F', msgFilePath], { timeoutMs: 20000, cwd: getCwd() });

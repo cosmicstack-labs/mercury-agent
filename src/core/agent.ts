@@ -31,6 +31,7 @@ import { createProvider } from '../providers/registry.js';
 import type { BaseProvider } from '../providers/base.js';
 import { Lifecycle } from './lifecycle.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { beginTaskJournal, describeTask, finishTaskJournal } from '../undo/journal.js';
 import { BlockCounter, autoSteps, claimAutoStepsForTurn, currentAutoCall, noteAutoBlock, reviewAction, triageAction } from '../security/auto-mode.js';
 import { runInTurnScope } from '../utils/turn-scope.js';
 import { claimToolImagesForTurn } from '../capabilities/tool-images.js';
@@ -1863,6 +1864,17 @@ export class Agent {
     return 'no';
   }
 
+  /** Save the task's journal (ADR-054) and, on the owner's own screens, offer to undo it. */
+  private afterTaskJournal(msg: ChannelMessage): void {
+    let task;
+    try { task = finishTaskJournal(); } catch (err) { logger.warn({ err }, 'Undo: could not finish the task journal'); return; }
+    if (!task) return;
+    const summary = describeTask(task);
+    const channel = this.channels.get(msg.channelType as never);
+    if (channel instanceof WebChannel) channel.sendUndoAvailable({ id: task.id, title: task.title, summary }, msg.channelId);
+    else if (channel instanceof CLIChannel) channel.sendSystemNotice(`↺ ${summary} · /undo to undo`);
+  }
+
   /** Auto mode applies to the calling turn: the owner's own surface, with Auto saved (ADR-053). */
   private inAutoMode(): boolean {
     if (loadPermissionMode() !== 'auto') return false;
@@ -3036,9 +3048,12 @@ export class Agent {
       noteMessageExposure(msg);
       // What Mercury did this turn, for Auto mode's reviewer (ADR-053).
       claimAutoStepsForTurn();
+      // What this task changes, so the owner can undo it (ADR-054). Not for bots or scheduled runs.
+      if (msg.channelType !== 'internal' && !msg.content.trim().startsWith('/')) beginTaskJournal({ title: msg.content, channelType: msg.channelType, channelId: msg.channelId });
       try {
         await this.runQueuedItem(item);
       } finally {
+        this.afterTaskJournal(msg);
         this.rememberLaneCwd(laneKey, this.capabilities.getCwd());
         // However the turn ended (reply, error, stop), its streamed text is no longer "live".
         const ch = this.channels.getChannelForMessage(msg);
@@ -3900,6 +3915,13 @@ export class Agent {
         return;
       }
 
+      // Undo changes the owner's files: never for a member of a group chat (ADR-054).
+      if (/^\/undo\b/i.test(trimmed) && msg.senderRole === 'member') {
+        const ch = this.channels.get(msg.channelType as never);
+        if (ch) await ch.send('Only the owner can undo tasks.', msg.channelId);
+        this.lifecycle.transition('idle');
+        return;
+      }
       if (await this.handleChatCommand(trimmed, msg.channelType, msg.channelId)) {
         this.lifecycle.transition('idle');
         return;

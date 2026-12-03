@@ -93,6 +93,8 @@ export const SLASH_COMMANDS: readonly string[] = [
   '/spotify',
   '/budget',
   '/permissions',
+  '/undo',
+  '/undo list',
   '/memory',
   '/models',
   '/models use ',

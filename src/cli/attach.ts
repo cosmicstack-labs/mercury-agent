@@ -34,6 +34,7 @@ export type AttachEventType =
   | 'loop_warning'
   | 'error'
   | 'session_switched'
+  | 'undo_available'
   // Client-transport pseudo-events (never sent by the server).
   | 'attach_disconnected'
   | 'attach_auth_error';

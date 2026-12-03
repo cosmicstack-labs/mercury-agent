@@ -37,6 +37,7 @@ import { isStrongModel } from './model-strength.js';
 import { listLiveTools } from '../plugins/tool-bridge.js';
 import { logger } from '../utils/logger.js';
 import { runOwnerApproved } from './call-approval.js';
+import { noteUndoable } from '../undo/journal.js';
 
 /** Tools whose results are outside text. */
 const SOURCE_TOOLS = new Set([
@@ -193,6 +194,8 @@ function guardTool(name: string, t: Tool, deps: GuardDeps): Tool {
         return withAutoBlocks(result, blocks, deps);
       } finally {
         noteAutoStep(sourceLabel(name, input));
+        // Undo (ADR-054): what leaves the machine can't be taken back; say so with the undo.
+        if (OUTBOUND_TOOLS.has(name) || isMcp(name) || (isPlugin(name) && guardTier(name) === 'outbound')) noteUndoable(sourceLabel(name, input));
       }
     },
   } as Tool;

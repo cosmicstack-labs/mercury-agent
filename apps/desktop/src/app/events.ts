@@ -218,6 +218,10 @@ export function handleEvent(store: ConversationStore, event: string, raw: string
     case "research_plan_resolved":
       if (conv.researchPlan?.id === data.id) conv.setResearchPlan(null);
       break;
+    case "undo_available":
+      // The task that just finished changed files: offer to undo it (ADR-054).
+      if (typeof data.id === "string") conv.setUndo({ id: data.id, title: String(data.title ?? ""), summary: String(data.summary ?? "files changed") });
+      break;
     case "notice":
       if (typeof data.message === "string") conv.setNotice({ message: data.message, level: data.level === "warning" ? "warning" : "info", at: Date.now() });
       break;
@@ -552,6 +556,8 @@ export async function sendMessage(surface: Surface, content: string, attachments
     store.getState().setMessages([]);
     if (surface === "code") useCodeSessions.getState().upsert({ id, folder: code?.folder ?? null, createdAt: new Date().toISOString() });
   }
+  // A new task: the last one's undo offer goes (it stays in /undo list).
+  store.getState().setUndo(null);
   const shown = content || `(Attached: ${attachments.map((a) => a.name).join(", ")})`;
   const optimistic: ChatMessage = {
     id: crypto.randomUUID(),
