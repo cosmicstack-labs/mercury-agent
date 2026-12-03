@@ -37,6 +37,13 @@ final class ConversationModel {
   /// Stop was pressed; the turn ends when the runtime confirms (or after a few seconds).
   var stopping = false
   var notice: Notice?
+  /// The last task here changed files and can be undone (ADR-054).
+  var undo: UndoOffer?
+  /// What undoing it would do, while the owner decides.
+  var undoPlan: String?
+  /// What the last undo did.
+  var undoResult: String?
+  var undoing = false
   var error: String?
   var loaded = false
 
@@ -125,6 +132,36 @@ final class ConversationModel {
     loaded = true
     listen()
     await catchUp(id)
+    await offerUndo(id)
+  }
+
+  // MARK: Undo (ADR-054)
+
+  /// Opening a chat: offer to undo its last task, if that task is still the last thing you asked.
+  func offerUndo(_ id: String) async {
+    guard undo == nil, let last = await client.undoTasks(threadId: id).first, !last.undone, threadId == id else { return }
+    let yours = messages.last(where: { $0.role == "user" })?.content ?? ""
+    let asked = yours.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    if last.title == String(asked.prefix(200)) { undo = last }
+  }
+
+  /// "Undo changes": fetch what it would do, to confirm.
+  func askUndo() async {
+    guard let offer = undo else { return }
+    undoing = true
+    defer { undoing = false }
+    do { undoPlan = try await client.undoPlan(offer.id) } catch { self.error = error.localizedDescription }
+  }
+
+  func confirmUndo() async {
+    guard let offer = undo else { return }
+    undoPlan = nil
+    undoing = true
+    defer { undoing = false }
+    do {
+      undoResult = try await client.undoTask(offer.id)
+      undo = nil
+    } catch { self.error = error.localizedDescription }
   }
 
   /// Messages from the runtime: what a person reads, with each reply's stored thought process.
@@ -209,6 +246,8 @@ final class ConversationModel {
     let keptMedia = media
     draft = ""; attachments = []; media = nil
     error = nil
+    // A new task: the last one's undo offer goes (it stays in /undo list).
+    undo = nil; undoResult = nil
     let shown = text.isEmpty ? "(Attached: \(files.map(\.name).joined(separator: ", ")))" : text
     var optimistic = ChatMessage(role: "user", content: shown)
     if !files.isEmpty { optimistic.attachments = files.map { SentAttachment(name: $0.name, kind: $0.isImage ? "image" : "document", mime: $0.mime) } }
@@ -452,6 +491,9 @@ final class ConversationModel {
       }
     case "notice":
       if let m = data["message"] as? String { notice = Notice(text: m, warning: data["level"] as? String == "warning") }
+    case "undo_available":
+      // The task that just finished changed files: offer to undo it (ADR-054).
+      if let offer = UndoOffer(data) { undo = offer; undoResult = nil }
     case "step_start":
       queued = nil
       let tool = data["tool"] as? String ?? ""
