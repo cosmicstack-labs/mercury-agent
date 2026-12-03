@@ -170,7 +170,7 @@ describe("Mercury's own checks before the reviewer (triageAction)", () => {
 
   it('lets plain work through without a model call: the analysis files Auto mode used to block', () => {
     // From the audit log: writing analysis output while studying a song.
-    expect(triageAction('Write to file: /tmp/vocal-analysis.txt', ctx)).toMatchObject({ allow: true });
+    expect(triageAction(`Write to file: ${join(tmpdir(), 'vocal-analysis.txt')}`, ctx)).toMatchObject({ allow: true });
     expect(triageAction(`Mercury needs write access to:\n${join(home, 'Downloads')}\n\nAllow access?`, ctx)).toMatchObject({ allow: true });
     expect(triageAction(`Write to file: ${join(home, 'Downloads', 'song-analysis.md')}`, ctx)).toMatchObject({ allow: true });
     expect(triageAction(`Write to file: ${join(project, 'src', 'index.ts')}`, ctx)).toMatchObject({ allow: true });
