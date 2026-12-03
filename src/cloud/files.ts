@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { artifactStore } from '../artifacts/store.js';
+import { listRenderers, readRendererAsset } from '../plugins/renderers.js';
 import { getMercuryHome } from '../utils/config.js';
 import { logger } from '../utils/logger.js';
 
@@ -142,6 +143,27 @@ export async function cloudFileIdFor(item: { id?: unknown; path?: unknown; mime?
   return ref?.id ?? null;
 }
 
+/**
+ * Plugin renderers (Plugin API 1.3) for Mercury Cloud chat, sent with
+ * agent.state: a fenced block in a language a plugin claims is drawn by that
+ * plugin's HTML, which Cloud fetches like a file (file.read) by `fileId`. The
+ * id carries the plugin version, so an update isn't served from a stale cache.
+ */
+export function cloudRenderers(): Array<{ pluginId: string; pluginName: string; language: string; title?: string; fileId: string }> {
+  try {
+    return listRenderers().map((renderer) => ({
+      pluginId: renderer.pluginId,
+      pluginName: renderer.pluginName,
+      language: renderer.language,
+      ...(renderer.title ? { title: renderer.title } : {}),
+      fileId: `renderer:${renderer.pluginId}:${renderer.language}:${renderer.pluginVersion.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 24)}`,
+    }));
+  } catch (err) {
+    logger.warn({ err: err instanceof Error ? err.message : String(err) }, 'Could not list plugin renderers for Mercury Cloud');
+    return [];
+  }
+}
+
 /** Files attached in Cloud chat, as the refs a user message keeps (metadata.cloudFiles). */
 export function cloudFileRefs(attachments: unknown): Array<{ fileId: string; name: string; mime?: string }> {
   if (!Array.isArray(attachments)) return [];
@@ -168,16 +190,28 @@ export async function sendFileToCloud(payload: unknown, send: CloudFileSender): 
   if (!requestId) return;
   const fail = (code: 'not_found' | 'too_large' | 'failed', message: string) => { void send('file.error', { requestId, code, message }); };
 
-  const file = readableFile(text(request.fileId));
-  if (!file) return fail('not_found', 'This file isn’t shared from the agent’s computer.');
+  const fileId = text(request.fileId);
+  let file: { name: string; mimeType: string };
   let data: Buffer;
-  try {
-    const info = await stat(file.path);
-    if (!info.isFile()) return fail('not_found', 'This file is no longer on the agent’s computer.');
-    if (info.size > CLOUD_FILE_MAX_BYTES) return fail('too_large', 'This file is too large to show in Mercury Cloud.');
-    data = await readFile(file.path);
-  } catch {
-    return fail('not_found', 'This file is no longer on the agent’s computer.');
+  if (fileId.startsWith('renderer:')) {
+    // A plugin renderer's HTML, for Cloud chat to draw that plugin's blocks.
+    const [, pluginId = '', language = ''] = fileId.split(':');
+    const asset = readRendererAsset(pluginId, language);
+    if (!asset) return fail('not_found', 'This plugin renderer isn’t installed or enabled on the agent’s computer.');
+    file = { name: `${language}.html`, mimeType: 'text/html' };
+    data = Buffer.from(asset.html, 'utf8');
+  } else {
+    const shared = readableFile(fileId);
+    if (!shared) return fail('not_found', 'This file isn’t shared from the agent’s computer.');
+    file = shared;
+    try {
+      const info = await stat(shared.path);
+      if (!info.isFile()) return fail('not_found', 'This file is no longer on the agent’s computer.');
+      if (info.size > CLOUD_FILE_MAX_BYTES) return fail('too_large', 'This file is too large to show in Mercury Cloud.');
+      data = await readFile(shared.path);
+    } catch {
+      return fail('not_found', 'This file is no longer on the agent’s computer.');
+    }
   }
 
   const chunks = Math.max(1, Math.ceil(data.length / CLOUD_FILE_CHUNK_BYTES));

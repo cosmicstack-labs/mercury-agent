@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, resolve as pathResolve } from 'node:path';
 import { ownerTasks, type OwnerTask } from './security/owner-tasks.js';
 import { ownerApprovals, type OwnerApproval } from './security/owner-approvals.js';
-import { shareFileWithCloud, cloudFileIdFor, resolveCloudFile, sendFileToCloud, receiveFileFromCloud, type CloudFileSender } from './cloud/files.js';
+import { shareFileWithCloud, cloudFileIdFor, cloudRenderers, resolveCloudFile, sendFileToCloud, receiveFileFromCloud, type CloudFileSender } from './cloud/files.js';
 import type { ChannelAttachment } from './types/channel.js';
 import { Command } from 'commander';
 import { publishStatus, setStatusPublisher } from './core/provider-status.js';
@@ -3115,6 +3115,8 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
             // Lets Mercury Cloud show the version and offer an update.
             version: pkgVersion,
             platform: `${process.platform}-${process.arch}`,
+            // Plugin renderers, so Cloud chat draws plugin blocks as this computer does.
+            renderers: cloudRenderers(),
           },
           timestamp: new Date().toISOString(),
         });

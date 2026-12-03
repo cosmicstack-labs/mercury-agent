@@ -9,8 +9,30 @@ const home = mkdtempSync(join(tmpdir(), 'mercury-files-'));
 vi.mock('../utils/config.js', () => ({ getMercuryHome: () => home }));
 const artifacts = new Map<string, { id: string; name: string; mime: string; storedPath: string; originalPath: string }>();
 vi.mock('../artifacts/store.js', () => ({ artifactStore: () => ({ get: (id: string) => artifacts.get(id) ?? null }) }));
+vi.mock('../plugins/renderers.js', () => ({
+  listRenderers: () => [{ pluginId: 'diff-viewer', pluginName: 'Diff viewer', pluginVersion: '1.2.0+build', language: 'diff', title: 'Diff', sandbox: 'iframe', url: '/x' }],
+  readRendererAsset: (pluginId: string, language: string) => (pluginId === 'diff-viewer' && language === 'diff' ? { html: '<p>diff renderer</p>', pluginId, language } : null),
+}));
 
-import { CLOUD_FILE_CHUNK_BYTES, CLOUD_FILE_MAX_BYTES, cloudFileIdFor, cloudFileRefs, receiveFileFromCloud, resolveCloudFile, sendFileToCloud, shareFileWithCloud } from './files.js';
+import { CLOUD_FILE_CHUNK_BYTES, CLOUD_FILE_MAX_BYTES, cloudFileIdFor, cloudFileRefs, cloudRenderers, receiveFileFromCloud, resolveCloudFile, sendFileToCloud, shareFileWithCloud } from './files.js';
+
+describe('Plugin renderers for Cloud chat', () => {
+  it('lists them with an id that changes with the plugin version', () => {
+    expect(cloudRenderers()).toEqual([{ pluginId: 'diff-viewer', pluginName: 'Diff viewer', language: 'diff', title: 'Diff', fileId: 'renderer:diff-viewer:diff:1.2.0_build' }]);
+  });
+
+  it('sends a renderer\'s HTML when Cloud asks for it, and nothing for one that isn\'t installed', async () => {
+    const sent: Array<{ type: string; payload: Record<string, unknown> }> = [];
+    const send = vi.fn(async (type: string, payload: Record<string, unknown>) => { sent.push({ type, payload }); return true; });
+
+    await sendFileToCloud({ requestId: 'r1', fileId: 'renderer:diff-viewer:diff:1.2.0_build' }, send);
+    await sendFileToCloud({ requestId: 'r2', fileId: 'renderer:other:chart:1' }, send);
+
+    expect(sent[0]).toMatchObject({ type: 'file.data', payload: { name: 'diff.html', mimeType: 'text/html', done: true } });
+    expect(Buffer.from(sent[0].payload.data as string, 'base64').toString()).toBe('<p>diff renderer</p>');
+    expect(sent[1]).toMatchObject({ type: 'file.error', payload: { requestId: 'r2', code: 'not_found' } });
+  });
+});
 
 type Sent = { type: string; payload: Record<string, unknown> };
 
