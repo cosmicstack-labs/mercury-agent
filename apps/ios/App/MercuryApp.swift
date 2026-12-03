@@ -5,6 +5,9 @@ import MercuryUI
 @main
 struct MercuryApp: App {
   @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+  @Environment(\.scenePhase) private var phase
+
+  init() { WatchBridge.shared.start() }
 
   var body: some Scene {
     WindowGroup {
@@ -14,6 +17,8 @@ struct MercuryApp: App {
       RootView()
       #endif
     }
+    // The Apple Watch app gets the active Mercury whenever the phone app comes forward.
+    .onChange(of: phase) { _, now in if now == .active { WatchBridge.shared.sync() } }
   }
 }
 

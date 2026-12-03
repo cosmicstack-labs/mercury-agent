@@ -306,9 +306,19 @@ chat.get('/api/chat/activity', (c) => {
   return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' } });
 });
 
-/** Prompts still waiting for an answer in a session (opening it shows them). */
+/**
+ * Prompts still waiting for an answer in a session (opening it shows them).
+ * `?all=1`: every chat's, each with its sessionId and the chat's title (the Apple Watch's "Needs you").
+ */
 chat.get('/api/chat/pending', (c) => {
   if (!webChannel) return c.json({ prompts: [] });
+  if (c.req.query('all') === '1') {
+    const titleOf = (id?: string) => {
+      if (!id || !sessions) return undefined;
+      try { return sessions.get(id).title; } catch { return undefined; }
+    };
+    return c.json({ prompts: webChannel.allPending().map((e) => ({ type: e.type, ...e.data, sessionId: e.sessionId, chatTitle: titleOf(e.sessionId) })) });
+  }
   const sessionId = c.req.query('sessionId') ?? '';
   if (!sessionId) return c.json({ prompts: [] });
   return c.json({ prompts: webChannel.pendingFor(sessionId).map((e) => ({ type: e.type, ...e.data })) });

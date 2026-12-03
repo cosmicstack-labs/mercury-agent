@@ -186,6 +186,11 @@ export class WebChannel extends BaseChannel {
     return [...prompts, ...plans];
   }
 
+  /** Every chat's waiting prompts (the watch's "Needs you"), each with its session. */
+  allPending(): Array<ChatEvent & { sessionId?: string }> {
+    return [...this.pendingInteractions.values()].filter((i) => i.event).map((i) => ({ ...i.event!, sessionId: i.sessionId }));
+  }
+
   /** Research plans waiting for the owner's Start (see askResearchPlan). */
   private researchPlans = new Map<string, { sessionId?: string; event: ChatEvent; resolve: (a: { action: 'start' | 'cancel'; questions: string[] }) => void; timer: ReturnType<typeof setTimeout>; questions: string[] }>();
 
