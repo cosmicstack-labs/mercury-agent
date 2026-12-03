@@ -131,17 +131,24 @@ struct CallScreen: View {
   var done: () -> Void
 
   var body: some View {
-    VStack(spacing: 8) {
+    VStack(spacing: 6) {
       MercuryMark(color: tint)
-        .frame(width: 46, height: 58)
-        .scaleEffect(call.phase == .speaking ? 1.08 : 1)
-        .animation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true), value: call.phase == .speaking)
-      Text(status).font(.footnote.weight(.semibold))
+        .frame(width: 44, height: 56)
+        .scaleEffect(pulse ? 1.08 : 1)
+        .animation(pulse ? .easeInOut(duration: 0.6).repeatForever(autoreverses: true) : .default, value: pulse)
+        .onTapGesture { call.cutInNow() }
+      Text(status).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
       if let started = call.started, call.active {
         Text(started, style: .timer).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
       }
-      if !call.caption.isEmpty {
-        ScrollView { Text(call.caption).font(.caption2).foregroundStyle(.secondary) }.frame(maxHeight: 46)
+      if !call.heard.isEmpty || !call.caption.isEmpty {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 4) {
+            if !call.heard.isEmpty { Text("“\(call.heard)”").font(.caption2).foregroundStyle(.secondary) }
+            if !call.caption.isEmpty { WatchMarkdown(text: call.caption) }
+          }
+        }
+        .frame(maxHeight: 60)
       }
       Spacer(minLength: 0)
       if call.active {
@@ -158,9 +165,11 @@ struct CallScreen: View {
     .padding(.horizontal, 6)
   }
 
+  private var pulse: Bool { call.phase == .speaking || call.phase == .hearing }
+
   private var tint: Color {
     switch call.phase {
-    case .speaking, .listening: .mercuryGreen
+    case .listening, .hearing, .speaking: .mercuryGreen
     case .working: .yellow
     case .ended: .gray
     default: .mercuryGreen.opacity(0.5)
@@ -170,9 +179,10 @@ struct CallScreen: View {
   private var status: String {
     switch call.phase {
     case .idle, .connecting: "Calling Mercury…"
-    case .listening: call.muted ? "Muted" : "Listening"
-    case .speaking: "Mercury is speaking"
+    case .listening: call.muted ? "Muted" : "Listening…"
+    case .hearing: "Hearing you…"
     case .working: "Mercury is on it…"
+    case .speaking: "Mercury is speaking · tap to cut in"
     case .ended(let why): why ?? "Call ended"
     }
   }
@@ -187,13 +197,14 @@ struct AskScreen: View {
   @State private var reply: String?
   @State private var failed: String?
   @State private var speaker = AVSpeechSynthesizer()
+  @State private var player: AVAudioPlayer?
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 10) {
         Text(question).font(.footnote).foregroundStyle(.secondary)
         if let reply {
-          Text(reply).font(.footnote)
+          WatchMarkdown(text: reply)
         } else if let failed {
           Text(failed).font(.footnote).foregroundStyle(.orange)
         } else {
@@ -207,17 +218,24 @@ struct AskScreen: View {
       do {
         let (text, _) = try await model.ask(question)
         reply = text
-        speak(WatchCall.spoken(text).components(separatedBy: "\n[").first ?? text)
+        speak(WatchCall.spokenOnly(text))
       } catch {
         failed = WatchModel.message(error)
       }
     }
-    .onDisappear { speaker.stopSpeaking(at: .immediate) }
+    .onDisappear { speaker.stopSpeaking(at: .immediate); player?.stop() }
   }
 
   private func speak(_ text: String) {
     try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-    speaker.speak(AVSpeechUtterance(string: text))
+    Task {
+      if let audio = try? await model.speech(text), let p = try? AVAudioPlayer(data: audio) {
+        player = p
+        p.play()
+      } else {
+        speaker.speak(AVSpeechUtterance(string: text))
+      }
+    }
   }
 }
 
@@ -262,12 +280,7 @@ struct ThreadScreen: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 8) {
           ForEach(lines) { l in
-            Text(l.text.count > 600 ? l.text.prefix(600) + "…" : l.text)
-              .font(.caption)
-              .padding(8)
-              .background(RoundedRectangle(cornerRadius: 10).fill(l.mine ? Color.gray.opacity(0.3) : Color.mercuryGreen.opacity(0.15)))
-              .frame(maxWidth: .infinity, alignment: l.mine ? .trailing : .leading)
-              .id(l.id)
+            Bubble(line: l).id(l.id)
           }
         }
       }
@@ -276,6 +289,26 @@ struct ThreadScreen: View {
         lines = await model.lines(thread.id)
         if let last = lines.last { proxy.scrollTo(last.id, anchor: .bottom) }
       }
+    }
+  }
+}
+
+/// One line of a chat: yours as plain text on the right, Mercury's rendered on the left.
+struct Bubble: View {
+  let line: WatchLine
+
+  var body: some View {
+    content
+      .padding(8)
+      .background(RoundedRectangle(cornerRadius: 10).fill(line.mine ? Color.gray.opacity(0.3) : Color.mercuryGreen.opacity(0.15)))
+      .frame(maxWidth: .infinity, alignment: line.mine ? .trailing : .leading)
+  }
+
+  @ViewBuilder private var content: some View {
+    if line.mine {
+      Text(line.text).font(.caption)
+    } else {
+      WatchMarkdown(text: line.text.count > 2500 ? String(line.text.prefix(2500)) + "\n\n…" : line.text)
     }
   }
 }

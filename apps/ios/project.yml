@@ -79,8 +79,6 @@ targets:
         # Works on its own once connected (it still ships inside the iPhone app).
         WKRunsIndependentlyOfCompanionApp: true
         NSMicrophoneUsageDescription: Mercury uses the microphone when you call it or ask it something.
-        # Calls are CallKit calls (watchOS allows the live voice connection only during one).
-        WKBackgroundModes: [voip]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:

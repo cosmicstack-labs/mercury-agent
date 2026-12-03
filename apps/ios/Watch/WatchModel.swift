@@ -128,6 +128,36 @@ final class WatchModel: NSObject, WCSessionDelegate {
     return json
   }
 
+  /// POST raw bytes (speech for /api/transcribe).
+  func upload(_ path: String, data: Data, type: String) async throws -> [String: Any] {
+    guard let baseURL, let token, let url = URL(string: baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + path) else { throw WatchError.notPaired }
+    var r = URLRequest(url: url, timeoutInterval: 60)
+    r.httpMethod = "POST"
+    r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    r.setValue(type, forHTTPHeaderField: "Content-Type")
+    let (body, res) = try await URLSession.shared.upload(for: r, from: data)
+    let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+    let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+    if code == 401 { throw WatchError.unauthorized }
+    if code == 412 { throw WatchError.server("Mercury has no speech service. Add one in Settings › Voice.") }
+    guard (200..<300).contains(code) else { throw WatchError.server(json["error"] as? String ?? "Mercury answered \(code).") }
+    return json
+  }
+
+  /// Mercury's voice reading `text` (POST /api/speak): audio to play.
+  func speech(_ text: String) async throws -> Data {
+    guard let baseURL, let token, let url = URL(string: baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/api/speak") else { throw WatchError.notPaired }
+    var r = URLRequest(url: url, timeoutInterval: 60)
+    r.httpMethod = "POST"
+    r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    r.httpBody = try JSONSerialization.data(withJSONObject: ["text": text])
+    let (data, res) = try await URLSession.shared.data(for: r)
+    let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+    guard (200..<300).contains(code), !data.isEmpty else { throw WatchError.server(code == 412 ? "Mercury has no speech service." : "Mercury couldn't speak (\(code)).") }
+    return data
+  }
+
   /// What Mercury needs from you, and the recent chats.
   func refresh() async {
     guard paired else { return }
@@ -169,7 +199,10 @@ final class WatchModel: NSObject, WCSessionDelegate {
     guard let t = try? await call("GET", "/api/chat/threads/\(threadId)") else { return [] }
     return (t["messages"] as? [[String: Any]] ?? []).compactMap { m in
       let role = m["role"] as? String
-      guard role == "user" || role == "assistant", let text = m["content"] as? String, !text.isEmpty else { return nil }
+      // Only what a person reads: not tool activity, summaries or other bookkeeping (as on the iPhone).
+      let kind = m["kind"] as? String
+      guard role == "user" || role == "assistant", kind == nil || kind == "message",
+            let text = m["content"] as? String, !text.isEmpty else { return nil }
       return WatchLine(id: m["id"] as? String ?? UUID().uuidString, mine: role == "user", text: text)
     }.suffix(12)
   }
@@ -194,7 +227,7 @@ final class WatchModel: NSObject, WCSessionDelegate {
     while Date.now < deadline {
       try await Task.sleep(for: .seconds(1.5))
       let messages = (try? await call("GET", "/api/chat/threads/\(thread)"))?["messages"] as? [[String: Any]] ?? []
-      if let reply = messages.last(where: { ($0["role"] as? String) == "assistant" && !seen.contains($0["id"] as? String ?? "") }),
+      if let reply = messages.last(where: { ($0["role"] as? String) == "assistant" && (($0["kind"] as? String) ?? "message") == "message" && !seen.contains($0["id"] as? String ?? "") }),
          let text = reply["content"] as? String, !text.isEmpty {
         return (text, thread)
       }
