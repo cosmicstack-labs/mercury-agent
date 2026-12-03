@@ -48,9 +48,9 @@ function copyDirSync(src, dest) {
   const { builtinModules } = require('node:module');
   const bundle = fs.readFileSync(path.join(__dirname, '..', 'dist', 'mercury.js'), 'utf8');
   const runtime = new Set([...bundle.matchAll(/__require\("([^"]+)"\)/g)].map((m) => m[1]));
-  // Optional native speed-ups that their libraries load inside try/catch and
-  // fall back from when absent (ws, discord.js, node-fetch).
-  const optional = new Set(['bufferutil', 'utf-8-validate', 'zlib-sync', 'encoding']);
+  // Optional extras that their libraries load inside try/catch and fall back
+  // from when absent (debug, ws, discord.js, node-fetch); external in tsup.
+  const optional = new Set(['supports-color', 'bufferutil', 'utf-8-validate', 'zlib-sync', 'encoding']);
   const foreign = [...runtime].filter((id) => !id.startsWith('node:') && !builtinModules.includes(id.split('/')[0]) && !optional.has(id));
   if (foreign.length) {
     console.error(`  ✗ runtime require of bundled-away packages (breaks standalone binaries): ${foreign.join(', ')}`);

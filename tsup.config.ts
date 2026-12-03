@@ -113,5 +113,14 @@ export default defineConfig({
     "better-sqlite3",
     "bun:sqlite",
     "node:sqlite",
+    // Optional extras that libraries load inside try/catch and that are not
+    // in our lockfile: keep them external so a stray local copy is never
+    // bundled and local and CI builds come out the same (debug, ws,
+    // discord.js, node-fetch).
+    "supports-color",
+    "bufferutil",
+    "utf-8-validate",
+    "zlib-sync",
+    "encoding",
   ],
 });
