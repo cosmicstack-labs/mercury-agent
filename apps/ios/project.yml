@@ -76,11 +76,18 @@ targets:
         CFBundleDisplayName: Mercury
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(MERCURY_BUNDLE_ID)
+        # Works on its own once connected (it still ships inside the iPhone app).
+        WKRunsIndependentlyOfCompanionApp: true
+        NSMicrophoneUsageDescription: Mercury uses the microphone when you call it or ask it something.
+        # Calls are CallKit calls (watchOS allows the live voice connection only during one).
+        WKBackgroundModes: [voip]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(MERCURY_BUNDLE_ID).watchkitapp
+        # The Mercury mark (Watch/Assets.xcassets).
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "4"

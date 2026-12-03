@@ -12,36 +12,36 @@ struct WatchPrompt: Identifiable, Equatable {
   let chat: String?
 }
 
-/// A chat Mercury is working on now.
-struct WatchRun: Identifiable, Equatable {
-  let id: String
-  let activity: String
-  let startedAt: Date
-  let steps: Int
-}
-
-/// The last task that changed files and can still be undone (ADR-054).
-struct WatchUndo: Identifiable, Equatable {
+/// A recent chat: its title and the last thing said.
+struct WatchThread: Identifiable, Equatable {
   let id: String
   let title: String
-  let summary: String
+  let preview: String
+  let fromMercury: Bool
+  let updatedAt: Date
 }
 
-/// The watch's Mercury: the phone hands over its address and device token (WatchBridge on the
-/// phone); the watch then talks to Mercury itself, over the phone's connection or Wi-Fi.
+/// One line of a chat, as the watch shows it.
+struct WatchLine: Identifiable, Equatable {
+  let id: String
+  let mine: Bool
+  let text: String
+}
+
+/// The watch's Mercury. The first time, the iPhone hands over its address and device token
+/// (WatchBridge on the phone; asking wakes the iPhone app in the background, nobody has to open
+/// it). From then on the watch talks to Mercury itself, kept in its own Keychain.
 @MainActor @Observable
 final class WatchModel: NSObject, WCSessionDelegate {
   var name: String?
   var prompts: [WatchPrompt] = []
-  var running: [WatchRun] = []
-  var undo: WatchUndo?
-  var undoPlan: String?
-  var undoResult: String?
+  var threads: [WatchThread] = []
   var error: String?
-  var loading = false
+  /// Waiting for the iPhone's first handover.
+  var connecting = false
 
-  private var baseURL: URL?
-  private var token: String?
+  private(set) var baseURL: URL?
+  private(set) var token: String?
 
   var paired: Bool { baseURL != nil && token != nil }
 
@@ -49,36 +49,45 @@ final class WatchModel: NSObject, WCSessionDelegate {
     super.init()
     if let url = UserDefaults.standard.string(forKey: "baseURL") { baseURL = URL(string: url) }
     name = UserDefaults.standard.string(forKey: "name")
-    token = Self.keychainGet()
+    token = Keychain.get()
     if WCSession.isSupported() {
       WCSession.default.delegate = self
       WCSession.default.activate()
     }
   }
 
-  // MARK: The phone's Mercury
+  // MARK: The iPhone's handover
 
   private func adopt(_ context: [String: Any]) {
     guard let url = (context["baseURL"] as? String).flatMap(URL.init(string:)), let t = context["token"] as? String, !t.isEmpty else { return }
     baseURL = url
     token = t
     name = context["name"] as? String
+    connecting = false
+    error = nil
     UserDefaults.standard.set(url.absoluteString, forKey: "baseURL")
     UserDefaults.standard.set(name, forKey: "name")
-    Self.keychainSet(t)
+    Keychain.set(t)
     Task { await refresh() }
   }
 
-  /// Ask the phone for its Mercury (when the watch has none yet).
+  /// Ask the iPhone for its Mercury. The message wakes the iPhone app in the background.
   func askPhone() {
-    guard WCSession.default.activationState == .activated, WCSession.default.isReachable else {
-      error = "Open Mercury on your iPhone once, so the watch can connect."
+    let s = WCSession.default
+    guard s.activationState == .activated else { return }
+    connecting = true
+    guard s.isReachable else {
+      connecting = false
+      error = "Your iPhone isn't nearby. Bring it close, with Bluetooth on."
       return
     }
-    WCSession.default.sendMessage(["want": "mercury"], replyHandler: { reply in
-      Task { @MainActor in self.adopt(reply) }
+    s.sendMessage(["want": "mercury"], replyHandler: { reply in
+      Task { @MainActor in
+        if reply.isEmpty { self.connecting = false; self.error = "Pair your iPhone with Mercury first (Settings › Remote access › Pair a phone)." }
+        else { self.adopt(reply) }
+      }
     }, errorHandler: { err in
-      Task { @MainActor in self.error = err.localizedDescription }
+      Task { @MainActor in self.connecting = false; self.error = err.localizedDescription }
     })
   }
 
@@ -93,12 +102,17 @@ final class WatchModel: NSObject, WCSessionDelegate {
     Task { @MainActor in self.adopt(context) }
   }
 
+  nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+    let reachable = session.isReachable
+    Task { @MainActor in if reachable && !self.paired { self.askPhone() } }
+  }
+
   // MARK: Mercury's API
 
-  private func call(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> [String: Any] {
+  func call(_ method: String, _ path: String, body: [String: Any]? = nil, timeout: TimeInterval = 20) async throws -> [String: Any] {
     guard let baseURL, let token else { throw WatchError.notPaired }
     guard let url = URL(string: baseURL.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + path) else { throw WatchError.notPaired }
-    var r = URLRequest(url: url, timeoutInterval: 20)
+    var r = URLRequest(url: url, timeoutInterval: timeout)
     r.httpMethod = method
     r.setValue("application/json", forHTTPHeaderField: "Accept")
     r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -114,37 +128,31 @@ final class WatchModel: NSObject, WCSessionDelegate {
     return json
   }
 
-  /// Everything the watch shows, at once.
+  /// What Mercury needs from you, and the recent chats.
   func refresh() async {
     guard paired else { return }
-    loading = true
-    defer { loading = false }
     do {
       async let p = call("GET", "/api/chat/pending?all=1")
-      async let r = call("GET", "/api/chat/running")
-      async let u = call("GET", "/api/undo/tasks")
-      let (pj, rj) = try await (p, r)
-      prompts = (pj["prompts"] as? [[String: Any]] ?? []).compactMap { e in
+      async let t = call("GET", "/api/chat/threads")
+      let (pj, tj) = try await (p, t)
+      prompts = (pj["prompts"] as? [[String: Any]] ?? []).compactMap(Self.prompt)
+      threads = (tj["threads"] as? [[String: Any]] ?? []).prefix(12).compactMap { e in
         guard let id = e["id"] as? String else { return nil }
-        let text = (e["prompt"] ?? e["question"]) as? String ?? "Mercury needs you"
-        let options = (e["options"] as? [String]) ?? ((e["options"] as? [[String: Any]])?.compactMap { $0["value"] as? String }) ?? ["yes", "no"]
-        return WatchPrompt(id: id, text: text, options: options, sessionId: e["sessionId"] as? String, chat: e["chatTitle"] as? String)
-      }
-      running = (rj["running"] as? [[String: Any]] ?? []).map { e in
-        WatchRun(id: (e["sessionId"] ?? e["channelId"]) as? String ?? UUID().uuidString, activity: e["activity"] as? String ?? "Working",
-                 startedAt: Date(timeIntervalSince1970: ((e["startedAt"] as? Double) ?? 0) / 1000), steps: e["steps"] as? Int ?? 0)
-      }
-      // An older Mercury has no undo: the watch just doesn't offer it.
-      if let uj = try? await u, let last = (uj["tasks"] as? [[String: Any]])?.first(where: { ($0["undoneAt"] as? String) == nil }),
-         let id = last["id"] as? String {
-        undo = WatchUndo(id: id, title: last["title"] as? String ?? "", summary: last["summary"] as? String ?? "files changed")
-      } else {
-        undo = nil
+        let preview = (e["preview"] as? String ?? "").replacingOccurrences(of: "\n", with: " ")
+        return WatchThread(id: id, title: (e["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Chat", preview: preview,
+                           fromMercury: e["lastRole"] as? String == "assistant", updatedAt: Self.date(e["updatedAt"]))
       }
       error = nil
     } catch {
-      self.error = (error as? WatchError)?.message ?? error.localizedDescription
+      self.error = Self.message(error)
     }
+  }
+
+  static func prompt(_ e: [String: Any]) -> WatchPrompt? {
+    guard let id = e["id"] as? String else { return nil }
+    let text = (e["prompt"] ?? e["question"]) as? String ?? "Mercury needs you"
+    let options = (e["options"] as? [String]) ?? ((e["options"] as? [[String: Any]])?.compactMap { $0["value"] as? String }) ?? ["yes", "no"]
+    return WatchPrompt(id: id, text: text, options: options, sessionId: e["sessionId"] as? String, chat: e["chatTitle"] as? String)
   }
 
   func answer(_ prompt: WatchPrompt, _ action: String) async {
@@ -152,33 +160,74 @@ final class WatchModel: NSObject, WCSessionDelegate {
       _ = try await call("POST", "/api/chat/permission/\(prompt.id)", body: ["action": action, "targetId": prompt.sessionId ?? ""])
       prompts.removeAll { $0.id == prompt.id }
     } catch {
-      self.error = (error as? WatchError)?.message ?? error.localizedDescription
+      self.error = Self.message(error)
     }
   }
 
-  func askUndo() async {
-    guard let undo else { return }
-    do { undoPlan = try await call("GET", "/api/undo/tasks/\(undo.id)")["text"] as? String ?? "" } catch {
-      self.error = (error as? WatchError)?.message ?? error.localizedDescription
-    }
+  /// A chat's last lines.
+  func lines(_ threadId: String) async -> [WatchLine] {
+    guard let t = try? await call("GET", "/api/chat/threads/\(threadId)") else { return [] }
+    return (t["messages"] as? [[String: Any]] ?? []).compactMap { m in
+      let role = m["role"] as? String
+      guard role == "user" || role == "assistant", let text = m["content"] as? String, !text.isEmpty else { return nil }
+      return WatchLine(id: m["id"] as? String ?? UUID().uuidString, mine: role == "user", text: text)
+    }.suffix(12)
   }
 
-  func confirmUndo() async {
-    guard let undo else { return }
-    undoPlan = nil
-    do {
-      undoResult = try await call("POST", "/api/undo/tasks/\(undo.id)", body: [:])["text"] as? String ?? "Undone."
-      self.undo = nil
-    } catch {
-      self.error = (error as? WatchError)?.message ?? error.localizedDescription
+  // MARK: Asking Mercury
+
+  /// Send a message and wait for Mercury's reply (up to five minutes: a task can take a while).
+  /// `voiceCall`: the call it belongs to, so the thread is named "Voice call · <time>".
+  func ask(_ text: String, threadId: String? = nil, voiceCall: String? = nil) async throws -> (reply: String, threadId: String) {
+    let thread: String
+    if let threadId { thread = threadId } else {
+      let created = try await call("POST", "/api/chat/threads", body: [:])
+      guard let id = created["id"] as? String else { throw WatchError.server("Mercury didn't start a chat.") }
+      thread = id
     }
+    let before = (try? await call("GET", "/api/chat/threads/\(thread)"))?["messages"] as? [[String: Any]] ?? []
+    let seen = Set(before.compactMap { $0["id"] as? String })
+    var body: [String: Any] = ["content": text, "sessionId": thread]
+    if let voiceCall { body["voiceCall"] = voiceCall }
+    _ = try await call("POST", "/api/chat/send", body: body)
+    let deadline = Date.now.addingTimeInterval(300)
+    while Date.now < deadline {
+      try await Task.sleep(for: .seconds(1.5))
+      let messages = (try? await call("GET", "/api/chat/threads/\(thread)"))?["messages"] as? [[String: Any]] ?? []
+      if let reply = messages.last(where: { ($0["role"] as? String) == "assistant" && !seen.contains($0["id"] as? String ?? "") }),
+         let text = reply["content"] as? String, !text.isEmpty {
+        return (text, thread)
+      }
+    }
+    throw WatchError.server("Mercury is still working on it. The answer will be in the chat.")
   }
 
-  // MARK: Keychain (the device token)
+  static func message(_ error: Error) -> String { (error as? WatchError)?.message ?? error.localizedDescription }
 
+  private static func date(_ v: Any?) -> Date {
+    guard let s = v as? String else { return .distantPast }
+    let f = ISO8601DateFormatter()
+    f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return f.date(from: s) ?? .distantPast
+  }
+}
+
+enum WatchError: Error {
+  case notPaired, unauthorized, server(String)
+  var message: String {
+    switch self {
+    case .notPaired: "Mercury isn't connected yet."
+    case .unauthorized: "Your iPhone's pairing was removed. Pair the iPhone again."
+    case .server(let m): m
+    }
+  }
+}
+
+/// The device token, in the watch's own Keychain.
+enum Keychain {
   private static let account = "mercury-token"
 
-  private static func keychainSet(_ value: String) {
+  static func set(_ value: String) {
     let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: account]
     SecItemDelete(base as CFDictionary)
     var add = base
@@ -187,22 +236,11 @@ final class WatchModel: NSObject, WCSessionDelegate {
     SecItemAdd(add as CFDictionary, nil)
   }
 
-  private static func keychainGet() -> String? {
+  static func get() -> String? {
     let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: account,
                             kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
     var out: AnyObject?
     guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
     return String(data: d, encoding: .utf8)
-  }
-}
-
-enum WatchError: Error {
-  case notPaired, unauthorized, server(String)
-  var message: String {
-    switch self {
-    case .notPaired: "Open Mercury on your iPhone once, so the watch can connect."
-    case .unauthorized: "This iPhone's pairing was removed. Pair the iPhone again."
-    case .server(let m): m
-    }
   }
 }

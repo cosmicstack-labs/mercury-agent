@@ -1,8 +1,14 @@
+import AVFAudio
 import SwiftUI
 
-/// Mercury on the Apple Watch: what Mercury needs from you, what it's doing, and undo for the
-/// last task that changed files. It uses the iPhone's pairing (WatchBridge) and talks to your
-/// Mercury directly.
+extension Color {
+  /// Mercury's green (the iPhone app's dark-mode Theme.green): the mark and live states.
+  static let mercuryGreen = Color(.sRGB, red: 0x34 / 255, green: 0xE1 / 255, blue: 0xA1 / 255)
+}
+
+/// Mercury on the Apple Watch: call Mercury, ask it something by voice, answer what it needs from
+/// you, and read your recent chats. It uses the iPhone's pairing once (WatchBridge), then talks to
+/// your Mercury on its own.
 @main
 struct MercuryWatchApp: App {
   @State private var model = WatchModel()
@@ -10,133 +16,265 @@ struct MercuryWatchApp: App {
 
   var body: some Scene {
     WindowGroup {
-      WatchRoot(model: model)
+      Home(model: model)
         .onChange(of: phase) { _, now in if now == .active { Task { await model.refresh() } } }
     }
   }
 }
 
-struct WatchRoot: View {
-  @Bindable var model: WatchModel
+// MARK: Home
 
-  var body: some View {
-    if !model.paired {
-      VStack(spacing: 10) {
-        Image(systemName: "iphone.and.arrow.forward").font(.title2)
-        Text("Open Mercury on your iPhone").font(.headline).multilineTextAlignment(.center)
-        Text("The watch uses your iPhone's Mercury.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-        Button("Try again") { model.askPhone() }
-        if let e = model.error { Text(e).font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center) }
-      }
-      .padding()
-    } else {
-      TabView {
-        NeedsYouPage(model: model)
-        StatusPage(model: model)
-        UndoPage(model: model)
-      }
-      .tabViewStyle(.verticalPage)
-      .task {
-        // Keep it fresh while it's on the wrist.
-        while !Task.isCancelled {
-          await model.refresh()
-          try? await Task.sleep(for: .seconds(10))
-        }
-      }
-    }
-  }
-}
-
-struct NeedsYouPage: View {
+struct Home: View {
   @Bindable var model: WatchModel
+  @State private var call: WatchCall?
+  @State private var asked: String?
 
   var body: some View {
     NavigationStack {
-      List {
-        if model.prompts.isEmpty {
-          Label("Nothing needs you", systemImage: "checkmark.circle").foregroundStyle(.secondary)
-        }
-        ForEach(model.prompts) { p in
-          VStack(alignment: .leading, spacing: 6) {
-            if let chat = p.chat, !chat.isEmpty { Text(chat).font(.caption2).foregroundStyle(.secondary) }
-            Text(p.text.split(separator: "\n").prefix(3).joined(separator: "\n")).font(.footnote)
-            ForEach(p.options.prefix(3), id: \.self) { o in
-              Button(label(o)) { Task { await model.answer(p, o) } }
-                .tint(o == "no" ? .red : o == "yes" ? .green : .accentColor)
+      if model.paired {
+        List {
+          header.listRowBackground(Color.clear)
+          if !model.prompts.isEmpty {
+            NavigationLink { NeedsYou(model: model) } label: {
+              Label(model.prompts.count == 1 ? "Mercury needs you" : "\(model.prompts.count) things need you", systemImage: "exclamationmark.circle.fill")
+                .foregroundStyle(.orange).font(.footnote.weight(.semibold))
             }
           }
-          .padding(.vertical, 4)
-        }
-        if let e = model.error { Text(e).font(.footnote).foregroundStyle(.orange) }
-      }
-      .navigationTitle(model.prompts.isEmpty ? "Mercury" : "Needs you (\(model.prompts.count))")
-    }
-  }
+          Button {
+            let c = WatchCall(model: model)
+            call = c
+            Task { await c.start() }
+          } label: {
+            Label("Call Mercury", systemImage: "phone.fill").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+          }
+          .listRowBackground(Capsule().fill(Color.mercuryGreen.opacity(0.9)))
+          .foregroundStyle(.black)
 
-  private func label(_ option: String) -> String {
-    switch option { case "yes": "Allow"; case "no": "Deny"; case "always": "Always allow"; default: option.capitalized }
-  }
-}
+          TextFieldLink(prompt: Text("Ask Mercury")) {
+            Label("Ask", systemImage: "mic.fill").frame(maxWidth: .infinity, minHeight: 36)
+          } onSubmit: { text in
+            let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { asked = t }
+          }
 
-struct StatusPage: View {
-  @Bindable var model: WatchModel
-
-  var body: some View {
-    NavigationStack {
-      List {
-        if model.running.isEmpty {
-          Label("Idle", systemImage: "moon.zzz").foregroundStyle(.secondary)
-        }
-        ForEach(model.running) { r in
-          VStack(alignment: .leading, spacing: 2) {
-            Text(r.activity.isEmpty ? "Working" : r.activity).font(.footnote).lineLimit(3)
-            HStack {
-              Text(r.startedAt, style: .relative)
-              if r.steps > 0 { Text("· \(r.steps) steps") }
+          if !model.threads.isEmpty {
+            Section("Recent") {
+              ForEach(model.threads) { t in
+                NavigationLink { ThreadScreen(model: model, thread: t) } label: {
+                  VStack(alignment: .leading, spacing: 2) {
+                    Text(t.title).font(.footnote.weight(.semibold)).lineLimit(1)
+                    if !t.preview.isEmpty { Text(t.preview).font(.caption2).foregroundStyle(.secondary).lineLimit(2) }
+                  }
+                }
+              }
             }
-            .font(.caption2).foregroundStyle(.secondary)
+          }
+          if let e = model.error { Text(e).font(.caption2).foregroundStyle(.orange) }
+        }
+        .navigationDestination(item: $asked) { q in AskScreen(model: model, question: q) }
+        .task {
+          while !Task.isCancelled {
+            await model.refresh()
+            try? await Task.sleep(for: .seconds(15))
           }
         }
+      } else {
+        Connecting(model: model)
       }
-      .navigationTitle(model.name ?? "Status")
+    }
+    .fullScreenCover(item: $call) { c in CallScreen(call: c) { call = nil } }
+  }
+
+  private var header: some View {
+    HStack(spacing: 8) {
+      MercuryMark().frame(width: 26, height: 32)
+      VStack(alignment: .leading, spacing: 0) {
+        Text("Mercury").font(.headline)
+        if let n = model.name, !n.isEmpty, n != "Mercury" { Text(n).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+      }
     }
   }
 }
 
-struct UndoPage: View {
+extension WatchCall: Identifiable {
+  nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
+}
+
+extension String: @retroactive Identifiable {
+  public var id: String { self }
+}
+
+/// The first time only: the iPhone hands its Mercury to the watch.
+struct Connecting: View {
   @Bindable var model: WatchModel
 
   var body: some View {
-    NavigationStack {
+    VStack(spacing: 10) {
+      MercuryMark().frame(width: 44, height: 56)
+      Text("Mercury").font(.headline)
+      if model.connecting {
+        ProgressView()
+        Text("Connecting through your iPhone…").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+      } else {
+        Text(model.error ?? "Keep your iPhone nearby to connect.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        Button("Connect") { model.askPhone() }
+      }
+    }
+    .padding()
+  }
+}
+
+// MARK: Call
+
+struct CallScreen: View {
+  @Bindable var call: WatchCall
+  var done: () -> Void
+
+  var body: some View {
+    VStack(spacing: 8) {
+      MercuryMark(color: tint)
+        .frame(width: 46, height: 58)
+        .scaleEffect(call.phase == .speaking ? 1.08 : 1)
+        .animation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true), value: call.phase == .speaking)
+      Text(status).font(.footnote.weight(.semibold))
+      if let started = call.started, call.active {
+        Text(started, style: .timer).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+      }
+      if !call.caption.isEmpty {
+        ScrollView { Text(call.caption).font(.caption2).foregroundStyle(.secondary) }.frame(maxHeight: 46)
+      }
+      Spacer(minLength: 0)
+      if call.active {
+        HStack(spacing: 14) {
+          Button { call.toggleMute() } label: { Image(systemName: call.muted ? "mic.slash.fill" : "mic.fill") }
+            .buttonStyle(.bordered).tint(call.muted ? .orange : .gray)
+          Button { call.hangUp() } label: { Image(systemName: "phone.down.fill") }
+            .buttonStyle(.borderedProminent).tint(.red)
+        }
+      } else {
+        Button("Done", action: done)
+      }
+    }
+    .padding(.horizontal, 6)
+  }
+
+  private var tint: Color {
+    switch call.phase {
+    case .speaking, .listening: .mercuryGreen
+    case .working: .yellow
+    case .ended: .gray
+    default: .mercuryGreen.opacity(0.5)
+    }
+  }
+
+  private var status: String {
+    switch call.phase {
+    case .idle, .connecting: "Calling Mercury…"
+    case .listening: call.muted ? "Muted" : "Listening"
+    case .speaking: "Mercury is speaking"
+    case .working: "Mercury is on it…"
+    case .ended(let why): why ?? "Call ended"
+    }
+  }
+}
+
+// MARK: Ask
+
+/// You asked by voice (dictation): Mercury's answer, read aloud.
+struct AskScreen: View {
+  @Bindable var model: WatchModel
+  let question: String
+  @State private var reply: String?
+  @State private var failed: String?
+  @State private var speaker = AVSpeechSynthesizer()
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 10) {
+        Text(question).font(.footnote).foregroundStyle(.secondary)
+        if let reply {
+          Text(reply).font(.footnote)
+        } else if let failed {
+          Text(failed).font(.footnote).foregroundStyle(.orange)
+        } else {
+          HStack(spacing: 6) { ProgressView().frame(width: 18); Text("Mercury is on it…").font(.footnote) }
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .navigationTitle("Mercury")
+    .task {
+      do {
+        let (text, _) = try await model.ask(question)
+        reply = text
+        speak(WatchCall.spoken(text).components(separatedBy: "\n[").first ?? text)
+      } catch {
+        failed = WatchModel.message(error)
+      }
+    }
+    .onDisappear { speaker.stopSpeaking(at: .immediate) }
+  }
+
+  private func speak(_ text: String) {
+    try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+    speaker.speak(AVSpeechUtterance(string: text))
+  }
+}
+
+// MARK: Needs you
+
+struct NeedsYou: View {
+  @Bindable var model: WatchModel
+
+  var body: some View {
+    List {
+      if model.prompts.isEmpty { Text("Nothing needs you now.").foregroundStyle(.secondary) }
+      ForEach(model.prompts) { p in
+        VStack(alignment: .leading, spacing: 6) {
+          if let chat = p.chat, !chat.isEmpty { Text(chat).font(.caption2).foregroundStyle(.secondary) }
+          Text(p.text.split(separator: "\n").prefix(4).joined(separator: "\n")).font(.footnote)
+          HStack {
+            ForEach(p.options.filter { $0 == "yes" || $0 == "no" }, id: \.self) { o in
+              Button(o == "yes" ? "Allow" : "Deny") { Task { await model.answer(p, o) } }
+                .tint(o == "yes" ? .mercuryGreen : .red)
+            }
+          }
+          ForEach(p.options.filter { $0 != "yes" && $0 != "no" }.prefix(3), id: \.self) { o in
+            Button(o == "always" ? "Always allow" : o.capitalized) { Task { await model.answer(p, o) } }
+          }
+        }
+        .padding(.vertical, 4)
+      }
+    }
+    .navigationTitle("Needs you")
+  }
+}
+
+// MARK: A chat
+
+struct ThreadScreen: View {
+  @Bindable var model: WatchModel
+  let thread: WatchThread
+  @State private var lines: [WatchLine] = []
+
+  var body: some View {
+    ScrollViewReader { proxy in
       ScrollView {
-        VStack(alignment: .leading, spacing: 10) {
-          if let result = model.undoResult {
-            Label("Undone", systemImage: "checkmark.circle").font(.headline)
-            Text(result).font(.footnote).foregroundStyle(.secondary)
-          } else if let u = model.undo {
-            Text(u.title).font(.footnote).lineLimit(3)
-            Text(u.summary).font(.caption2).foregroundStyle(.secondary)
-            Button {
-              Task { await model.askUndo() }
-            } label: {
-              Label("Undo changes", systemImage: "clock.arrow.circlepath")
-            }
-          } else {
-            Label("Nothing to undo", systemImage: "clock.arrow.circlepath").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(lines) { l in
+            Text(l.text.count > 600 ? l.text.prefix(600) + "…" : l.text)
+              .font(.caption)
+              .padding(8)
+              .background(RoundedRectangle(cornerRadius: 10).fill(l.mine ? Color.gray.opacity(0.3) : Color.mercuryGreen.opacity(0.15)))
+              .frame(maxWidth: .infinity, alignment: l.mine ? .trailing : .leading)
+              .id(l.id)
           }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .navigationTitle("Undo")
-      .sheet(isPresented: Binding(get: { model.undoPlan != nil }, set: { if !$0 { model.undoPlan = nil } })) {
-        ScrollView {
-          VStack(alignment: .leading, spacing: 10) {
-            Text(model.undoPlan ?? "").font(.footnote)
-            Text("Files changed again since then are left as they are.").font(.caption2).foregroundStyle(.secondary)
-            Button("Undo changes", role: .destructive) { Task { await model.confirmUndo() } }
-            Button("Keep them", role: .cancel) { model.undoPlan = nil }
-          }
-        }
+      .navigationTitle(thread.title)
+      .task {
+        lines = await model.lines(thread.id)
+        if let last = lines.last { proxy.scrollTo(last.id, anchor: .bottom) }
       }
     }
   }
