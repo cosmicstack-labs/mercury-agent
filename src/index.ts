@@ -150,6 +150,17 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
  * this computer; Cloud asks for one (file.read) when a chat shows it.
  * Anything that can't be shared (too large, gone) is passed on without an id.
  */
+/**
+ * The Image / Video / Music switch of Cloud chat (agent.command `media`): this
+ * message asks for that kind of media, as the desktop's switch does.
+ */
+function cloudMedia(value: unknown): { media: { kind: 'image' | 'video' | 'music'; aspect?: string } } | undefined {
+  const raw = value && typeof value === 'object' ? value as { kind?: unknown; aspect?: unknown } : null;
+  if (raw?.kind !== 'image' && raw?.kind !== 'video' && raw?.kind !== 'music') return undefined;
+  const aspect = raw.aspect === 'square' || raw.aspect === 'landscape' || raw.aspect === 'portrait' ? raw.aspect : undefined;
+  return { media: { kind: raw.kind, ...(aspect ? { aspect } : {}) } };
+}
+
 async function withCloudFileIds(type: string, data: Record<string, unknown> | undefined): Promise<Record<string, unknown> | undefined> {
   if (!data) return data;
   const field = type === 'media_ready' ? 'artifacts' : 'items';
@@ -3686,7 +3697,7 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
                 agent.researchMode.setOff();
               }
               return delivered;
-            }, attachments);
+            }, attachments, cloudMedia(msg.payload?.media));
             cloudClient!.sendCommandAck(requestId);
           } catch (err: any) {
             cloudClient!.sendStream({

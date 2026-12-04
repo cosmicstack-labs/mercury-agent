@@ -15,7 +15,7 @@
 export type BridgeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A group of routes Cloud turns on together, reported in agent.state (bridge.areas). */
-export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts';
+export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media';
 
 export interface BridgeRoute {
   method: BridgeMethod;
@@ -46,6 +46,12 @@ export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   { method: 'GET', path: '/api/artifacts', area: 'artifacts' },
   { method: 'GET', path: '/api/artifacts/:uuid', area: 'artifacts' },
   { method: 'GET', path: '/api/artifacts/:uuid/file', area: 'artifacts' },
+  // 19.5: media models (the default per kind, the speech choice) and the
+  // videos and songs a chat is still making.
+  { method: 'GET', path: '/api/media/models', area: 'media' },
+  { method: 'PUT', path: '/api/media/default', area: 'media' },
+  { method: 'PUT', path: '/api/media/speech', area: 'media' },
+  { method: 'GET', path: '/api/media/jobs', area: 'media' },
 ];
 
 /** A `:param` matches one path segment of ordinary characters, never a slash or "..". */

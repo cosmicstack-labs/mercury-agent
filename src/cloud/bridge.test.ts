@@ -49,7 +49,7 @@ describe('the bridge route list', () => {
   });
 
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
-    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'research', 'artifacts'] });
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'research', 'artifacts', 'media'] });
     mode = 'off';
     expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
   });

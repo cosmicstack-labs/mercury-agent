@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, rename, stat, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -17,7 +17,10 @@ import { logger } from '../utils/logger.js';
  * arbitrary path.
  */
 
+/** Largest attachment Cloud chat sends to this computer. */
 export const CLOUD_FILE_MAX_BYTES = 25 * 1024 * 1024;
+/** Largest file this computer sends to Cloud chat (a video, say), read a chunk at a time. */
+export const CLOUD_FILE_MAX_READ_BYTES = 200 * 1024 * 1024;
 /** File bytes per message (sent base64-encoded, so about 340 KB on the wire). */
 export const CLOUD_FILE_CHUNK_BYTES = 256 * 1024;
 const MAX_SHARED_FILES = 2000;
@@ -91,7 +94,7 @@ export async function shareFileWithCloud(path: string, mimeType: string, name = 
   try {
     const fullPath = resolve(path);
     const info = await stat(fullPath);
-    if (!info.isFile() || info.size === 0 || info.size > CLOUD_FILE_MAX_BYTES) return null;
+    if (!info.isFile() || info.size === 0 || info.size > CLOUD_FILE_MAX_READ_BYTES) return null;
     const files = sharedFiles();
     const type = mimeType || 'application/octet-stream';
     const known = Object.entries(files).find(([, file]) => file.path === fullPath && file.size === info.size && file.mtimeMs === info.mtimeMs);
@@ -192,14 +195,19 @@ export async function sendFileToCloud(payload: unknown, send: CloudFileSender): 
 
   const fileId = text(request.fileId);
   let file: { name: string; mimeType: string };
-  let data: Buffer;
+  /** The bytes from `offset`, up to `length` of them. */
+  let read: (offset: number, length: number) => Promise<Buffer>;
+  let size: number;
+  let close = async (): Promise<void> => undefined;
   if (fileId.startsWith('renderer:')) {
     // A plugin renderer's HTML, for Cloud chat to draw that plugin's blocks.
     const [, pluginId = '', language = ''] = fileId.split(':');
     const asset = readRendererAsset(pluginId, language);
     if (!asset) return fail('not_found', 'This plugin renderer isn’t installed or enabled on the agent’s computer.');
     file = { name: `${language}.html`, mimeType: 'text/html' };
-    data = Buffer.from(asset.html, 'utf8');
+    const html = Buffer.from(asset.html, 'utf8');
+    size = html.length;
+    read = async (offset, length) => html.subarray(offset, offset + length);
   } else {
     const shared = readableFile(fileId);
     if (!shared) return fail('not_found', 'This file isn’t shared from the agent’s computer.');
@@ -207,27 +215,42 @@ export async function sendFileToCloud(payload: unknown, send: CloudFileSender): 
     try {
       const info = await stat(shared.path);
       if (!info.isFile()) return fail('not_found', 'This file is no longer on the agent’s computer.');
-      if (info.size > CLOUD_FILE_MAX_BYTES) return fail('too_large', 'This file is too large to show in Mercury Cloud.');
-      data = await readFile(shared.path);
+      if (info.size > CLOUD_FILE_MAX_READ_BYTES) return fail('too_large', 'This file is too large to show in Mercury Cloud.');
+      size = info.size;
+      // Read a chunk at a time, so a large video is never held in memory whole.
+      const handle = await open(shared.path, 'r');
+      read = async (offset, length) => {
+        const buffer = Buffer.alloc(Math.min(length, size - offset));
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
+        return buffer.subarray(0, bytesRead);
+      };
+      close = () => handle.close();
     } catch {
       return fail('not_found', 'This file is no longer on the agent’s computer.');
     }
   }
 
-  const chunks = Math.max(1, Math.ceil(data.length / CLOUD_FILE_CHUNK_BYTES));
-  for (let seq = 0; seq < chunks; seq += 1) {
-    const chunk = data.subarray(seq * CLOUD_FILE_CHUNK_BYTES, (seq + 1) * CLOUD_FILE_CHUNK_BYTES);
-    const sent = await send('file.data', {
-      requestId,
-      seq,
-      data: chunk.toString('base64'),
-      done: seq === chunks - 1,
-      ...(seq === 0 ? { name: file.name, mimeType: file.mimeType, size: data.length } : {}),
-    });
-    if (!sent) {
-      logger.warn({ requestId, seq }, 'Stopped sending a file to Mercury Cloud: the connection is busy or closed');
-      return;
+  try {
+    const chunks = Math.max(1, Math.ceil(size / CLOUD_FILE_CHUNK_BYTES));
+    for (let seq = 0; seq < chunks; seq += 1) {
+      const chunk = await read(seq * CLOUD_FILE_CHUNK_BYTES, CLOUD_FILE_CHUNK_BYTES);
+      const sent = await send('file.data', {
+        requestId,
+        seq,
+        data: chunk.toString('base64'),
+        done: seq === chunks - 1,
+        ...(seq === 0 ? { name: file.name, mimeType: file.mimeType, size } : {}),
+      });
+      if (!sent) {
+        logger.warn({ requestId, seq }, 'Stopped sending a file to Mercury Cloud: the connection is busy or closed');
+        return;
+      }
     }
+  } catch (err) {
+    logger.warn({ err: err instanceof Error ? err.message : String(err), requestId }, 'Could not read a file for Mercury Cloud');
+    fail('failed', 'The agent couldn’t read this file.');
+  } finally {
+    await close().catch(() => undefined);
   }
 }
 

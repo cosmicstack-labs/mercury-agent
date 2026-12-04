@@ -761,10 +761,10 @@ export class WebChannel extends BaseChannel {
     this.emit(msg);
   }
 
-  emitCloudMessage(content: string, requestId: string, sessionId: string, externalConversationId: string, messageId: string | undefined, onEvent: CloudEventHandler, attachments?: ChannelAttachment[]): void {
+  emitCloudMessage(content: string, requestId: string, sessionId: string, externalConversationId: string, messageId: string | undefined, onEvent: CloudEventHandler, attachments?: ChannelAttachment[], scope?: { media?: { kind: 'image' | 'video' | 'music'; aspect?: string } }): void {
     this.cloudEventHandlers.set(requestId, onEvent);
     this.cloudRequestSessions.set(requestId, sessionId);
-    this.emitMessageInThread(content, requestId, sessionId, requestId, externalConversationId, messageId, attachments?.length ? attachments : undefined);
+    this.emitMessageInThread(content, requestId, sessionId, requestId, externalConversationId, messageId, attachments?.length ? attachments : undefined, scope?.media ? { media: scope.media } : undefined);
   }
 
   private releaseCloudHandler(targetId: string): void {

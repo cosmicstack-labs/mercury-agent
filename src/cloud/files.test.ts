@@ -14,7 +14,7 @@ vi.mock('../plugins/renderers.js', () => ({
   readRendererAsset: (pluginId: string, language: string) => (pluginId === 'diff-viewer' && language === 'diff' ? { html: '<p>diff renderer</p>', pluginId, language } : null),
 }));
 
-import { CLOUD_FILE_CHUNK_BYTES, CLOUD_FILE_MAX_BYTES, cloudFileIdFor, cloudFileRefs, cloudRenderers, receiveFileFromCloud, resolveCloudFile, sendFileToCloud, shareFileWithCloud } from './files.js';
+import { CLOUD_FILE_CHUNK_BYTES, CLOUD_FILE_MAX_BYTES, CLOUD_FILE_MAX_READ_BYTES, cloudFileIdFor, cloudFileRefs, cloudRenderers, receiveFileFromCloud, resolveCloudFile, sendFileToCloud, shareFileWithCloud } from './files.js';
 
 describe('Plugin renderers for Cloud chat', () => {
   it('lists them with an id that changes with the plugin version', () => {
@@ -64,7 +64,7 @@ describe('Sharing files with Mercury Cloud', () => {
 
   it('refuses missing, empty and oversized files', async () => {
     const big = fileIn('big.mov', Buffer.alloc(0));
-    truncateSync(big, CLOUD_FILE_MAX_BYTES + 1);
+    truncateSync(big, CLOUD_FILE_MAX_READ_BYTES + 1);
 
     await expect(shareFileWithCloud(join(home, 'missing.png'), 'image/png')).resolves.toBeNull();
     await expect(shareFileWithCloud(fileIn('empty.txt', Buffer.alloc(0)), 'text/plain')).resolves.toBeNull();
@@ -132,6 +132,27 @@ describe('Sending a file Cloud asks for (file.read)', () => {
 
     expect(sent[0].payload).toMatchObject({ name: 'sunset.png', mimeType: 'image/png', done: true });
     expect(Buffer.from(sent[0].payload.data as string, 'base64').toString()).toBe('stored-copy');
+  });
+
+  it('sends a file larger than an attachment (a video), a chunk at a time', async () => {
+    const path = fileIn('long-video.mp4', Buffer.alloc(0));
+    truncateSync(path, CLOUD_FILE_MAX_BYTES + 3 * CLOUD_FILE_CHUNK_BYTES + 10);
+    const ref = await shareFileWithCloud(path, 'video/mp4');
+    let total = 0;
+    let chunks = 0;
+    let last: Record<string, unknown> = {};
+    const send = vi.fn(async (_type: string, payload: Record<string, unknown>) => {
+      total += Buffer.from(payload.data as string, 'base64').length;
+      chunks += 1;
+      last = payload;
+      return true;
+    });
+
+    await sendFileToCloud({ requestId: 'big', fileId: ref!.id }, send);
+
+    expect(total).toBe(CLOUD_FILE_MAX_BYTES + 3 * CLOUD_FILE_CHUNK_BYTES + 10);
+    expect(chunks).toBe(Math.ceil(total / CLOUD_FILE_CHUNK_BYTES));
+    expect(last.done).toBe(true);
   });
 
   it('stops when the connection cannot take more', async () => {
