@@ -5,8 +5,10 @@ import { basename, extname, isAbsolute, relative, resolve, join } from 'node:pat
 import { writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, rmSync } from 'node:fs';
 import type { Tool } from 'ai';
 import type { ChannelAttachment } from '../types/channel.js';
-import type { MercuryConfig } from '../utils/config.js';
-import type { ProviderRegistry } from '../providers/registry.js';
+import type { MercuryConfig, ProviderConfig } from '../utils/config.js';
+import { createProvider, type ProviderRegistry } from '../providers/registry.js';
+import type { BaseProvider } from '../providers/base.js';
+import { getCloudTokenStore } from '../cloud/token-store.js';
 import type { TokenBudget } from '../utils/tokens.js';
 import type { CapabilityRegistry } from '../capabilities/registry.js';
 import type { UserMemoryStore } from '../memory/user-memory.js';
@@ -1023,6 +1025,8 @@ export class BotManager {
       heartbeat.unref?.();
       const taskForJob = this.tasks.byJob(job.id);
       if (taskForJob) this.tasks.update(taskForJob.id, { status: 'running', startedAt: Date.now() });
+      const preparing = this.prepareProvider(botId);
+      if (preparing) await preparing;
       const turn = this.buildTurn(botId, manifest, job, controller.signal);
       this.jobContext.set(job.id, { trigger: job.trigger, prompt: job.prompt ?? '', ...(job.fromBot ? { fromBot: job.fromBot } : {}) });
       const handed = this.jobTaint.get(job.id);
@@ -1606,6 +1610,20 @@ export class BotManager {
   resolveProviderFor(botId: string): ReturnType<typeof resolveProvider> {
     const manifest = this.store.get(botId);
     return resolveProvider(this.providers, manifest ?? { id: botId, name: botId, enabled: true } as BotManifest, this.config);
+  }
+
+  prepareProvider(botId: string): Promise<void> | undefined {
+    const want = this.store.get(botId)?.model;
+    if (!want?.provider || !want.model) return;
+    const model = want.model;
+    const base = typeof this.providers.getUsable === 'function' ? this.providers.getUsable(want.provider) : this.providers.get(want.provider);
+    if (!base || base.model === model || botModelProviders.get(base)?.has(model)) return;
+    const pc = Object.values(this.config.providers).find((p): p is ProviderConfig => typeof p === 'object' && p.name === want.provider);
+    if (!pc) return;
+    return createProvider({ ...pc, model }, pc.name === 'mercuryCloud' ? getCloudTokenStore() : undefined).then(
+      (built) => { botModelProviders.set(base, (botModelProviders.get(base) ?? new Map()).set(model, built)); },
+      (err) => { logger.warn({ botId, provider: pc.name, model, err }, "Bot model could not be set up — using the provider's own model"); },
+    );
   }
 
   /**
@@ -2550,11 +2568,13 @@ export class BotManager {
   }
 }
 
+const botModelProviders = new WeakMap<BaseProvider, Map<string, BaseProvider>>();
+
 function resolveProvider(providers: ProviderRegistry, manifest: BotManifest, config?: MercuryConfig) {
   const requested = manifest.model?.provider;
   const getUsable = typeof providers.getUsable === 'function' ? providers.getUsable.bind(providers) : (name?: string) => (name ? providers.get(name) : undefined);
   const provider = getUsable(requested);
-  if (provider) return provider;
+  if (provider) return botModelProviders.get(provider)?.get(manifest.model?.model ?? '') ?? provider;
   if (requested) {
     logger.warn({ botId: manifest.id, requested }, 'Bot provider not registered or not usable (no key / key rejected) — falling back to default');
   }

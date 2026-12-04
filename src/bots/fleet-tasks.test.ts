@@ -266,6 +266,39 @@ describe('fleet tasks (ADR-021)', () => {
     expect(m.resolveProviderFor('alpha').name).toBe('stub');
   });
 
+  function makeModelManager(): BotManager {
+    const config = getDefaultConfig() as MercuryConfig;
+    config.providers.openaiCompat = { ...config.providers.openaiCompat, enabled: true, baseUrl: 'http://127.0.0.1:9/v1', model: 'base-model' };
+    const compat = { ...stubProvider, name: 'openaiCompat', model: 'base-model', getModel: () => 'base-model' };
+    const registry = { get: (name?: string) => (name === 'openaiCompat' ? compat : undefined), getDefault: () => stubProvider } as never;
+    const m = new BotManager({ config, providers: registry, tokenBudget, store: new BotStore(join(root, 'bots')), userMemoryFactory: () => null });
+    managers.push(m);
+    return m;
+  }
+
+  it('a bot runs on the model it names for its own provider', async () => {
+    const m = makeModelManager();
+    store.update('alpha', x => { x.model = { provider: 'openaiCompat', model: 'bot-model' }; });
+    mockedGenerateText.mockImplementation((async () => reply('ok')) as never);
+    m.enqueue('alpha', { trigger: 'chat', prompt: 'hi' });
+    await vi.waitFor(() => expect(mockedGenerateText).toHaveBeenCalled());
+    const used = (mockedGenerateText.mock.calls[0][0] as { model: { modelId?: string } }).model;
+    expect(used.modelId).toBe('bot-model');
+    expect(m.resolveProviderFor('alpha').name).toBe('openaiCompat');
+    expect(m.resolveProviderFor('alpha').getModel()).toBe('bot-model');
+  });
+
+  it('a bot keeps the provider model when it names no model or its provider is unusable', async () => {
+    const m = makeModelManager();
+    store.update('alpha', x => { x.model = { provider: 'openaiCompat' }; });
+    store.update('beta', x => { x.model = { provider: 'missing' as never, model: 'bot-model' }; });
+    await m.prepareProvider('alpha');
+    await m.prepareProvider('beta');
+    expect(m.resolveProviderFor('alpha').getModel()).toBe('base-model');
+    expect(m.resolveProviderFor('beta').name).toBe('stub');
+    expect(m.resolveProviderFor('beta').getModel()).toBe('stub-model');
+  });
+
   it('renders prompts and digests', () => {
     const task = { id: 't1', batchId: 'b', requester: 'lead', assignee: 'alpha', goal: 'do it', acceptance: 'a file', status: 'done' as const, createdAt: 0, result: { outcome: 'deliverable', summary: 'done it', deliverables: ['/x/y.md'] } };
     expect(renderTaskPrompt(task, 'Lead', { outcome: 'deliverable', summary: 'prev', deliverables: ['/p.md'] })).toContain('- file: /p.md');
