@@ -220,6 +220,12 @@ fun SettingsScreen(
     }
     item {
       ListItem(
+        headlineContent = { Text("Privacy policy") }, trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
+        modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mercuryagent.sh/privacy"))) },
+      )
+    }
+    item {
+      ListItem(
         headlineContent = { Text("Source on GitHub") }, trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
         modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/cosmicstack-labs/mercury-agent"))) },
       )

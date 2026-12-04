@@ -73,11 +73,24 @@ No other third party receives data from the apps.
 
 The apps are not directed at children under 13 and are not designed to be used by them.
 
-## Your choices
+## Your choices and deleting your data {#your-choices}
 
-Everything the apps send lives on your own Mercury. You can delete conversations in the app, remove
-a paired device from your Mercury, or delete your Mercury's data at any time. Uninstalling the app
-removes everything it kept on the device.
+Everything the Mercury Agent app sends is kept on your own Mercury, not by Cosmic Stack, so you
+can delete it yourself at any time:
+
+1. **Delete a conversation:** in the app, open the chat list, swipe a chat to the left, or
+   long-press it and choose **Delete**. It is deleted from your Mercury, with its messages.
+2. **Remove this phone from your Mercury:** in the app, go to **Settings › Disconnect this phone**,
+   or edit a Mercury in the switcher and choose **Remove this Mercury**. This deletes the device
+   token from the phone and revokes it on your Mercury.
+3. **Delete everything on the phone:** uninstall the app. This removes the saved connections,
+   tokens and settings it kept on the device.
+4. **Delete everything on your Mercury:** remove Mercury's data folder (`~/.mercury`) on the
+   computer or server it runs on.
+
+Cosmic Stack holds no data about you to delete, except a report you chose to email us. To have a
+report deleted, write to [mercury@cosmicstack.org](mailto:mercury@cosmicstack.org) and we will
+delete it within 30 days.
 
 ## Changes
 
