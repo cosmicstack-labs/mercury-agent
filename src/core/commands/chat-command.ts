@@ -1334,7 +1334,7 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
     }
 
     if (sub === 'on' || sub === 'plan') {
-      agent.researchMode.setOn(undefined, { sessionId: channelId, planFirst: sub === 'plan' });
+      agent.researchMode.setOn(undefined, { sessionId: channelId, canonicalSessionId: asked?.sessionId, planFirst: sub === 'plan' });
       web?.sendResearchArmed(true, channelId, { planFirst: sub === 'plan' });
       await channel.send(`Research: **On** for your next message here${sub === 'plan' ? ' (plan first)' : ''}. I'll search live sources, cross-check them and write a full report; then research switches off again. \`/research off\` cancels.`, channelId);
       return true;
@@ -1348,8 +1348,8 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
     }
 
     if (sub === 'toggle') {
-      const on = !agent.researchMode.armedForSession(channelId);
-      if (on) agent.researchMode.setOn(undefined, { sessionId: channelId });
+      const on = !agent.researchMode.armedForSession(channelId, asked?.sessionId);
+      if (on) agent.researchMode.setOn(undefined, { sessionId: channelId, canonicalSessionId: asked?.sessionId });
       else agent.researchMode.setOff();
       web?.sendResearchArmed(on, channelId);
       await channel.send(`Research: **${on ? 'On' : 'Off'}**${on ? ' for your next message here' : ''}`, channelId);

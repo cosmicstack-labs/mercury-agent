@@ -1949,7 +1949,7 @@ export class Agent {
 
     if (choice.toLowerCase().startsWith('full')) {
       const planFirst = /plan first/i.test(choice);
-      this.researchMode.setOn(msg.content.trim().slice(0, 160), { sessionId: msg.channelId, planFirst });
+      this.researchMode.setOn(msg.content.trim().slice(0, 160), { sessionId: msg.channelId, canonicalSessionId: msg.sessionId, planFirst });
       if (channel instanceof WebChannel) {
         // The research chip says it from here on (state, phase, sources).
         channel.sendResearchArmed(true, msg.channelId, { topic: msg.content.trim().slice(0, 160), planFirst });
@@ -3784,7 +3784,7 @@ export class Agent {
     let chatFolder: string | null = null;
     let cwdBeforeChatFolder: string | null = null;
     // Research switched on for this chat: this message is the run.
-    const researchRun = !isSlashCommand && msg.channelType !== 'internal' && this.researchMode.armedForSession(msg.channelId)
+    const researchRun = !isSlashCommand && msg.channelType !== 'internal' && this.researchMode.armedForSession(msg.channelId, msg.sessionId)
       ? this.researchMode.beginRun(msg.channelId, msg.content, this.saverMode.adjustMaxSteps(MAX_STEPS) * 3)
       : null;
     if (researchRun) this.emitResearch(msg, researchRun);

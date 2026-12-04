@@ -42,10 +42,14 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('GET', '/api/terminal/exec')).toBeNull();
     expect(matchBridgeRoute('GET', '/api/status/../security')).toBeNull();
     expect(matchBridgeRoute('GET', '//api/status')).toBeNull();
+    // A UUID parameter only takes a UUID: /api/artifacts/folder (a host path) is not an artifact.
+    expect(matchBridgeRoute('GET', '/api/artifacts/0b0c8a52-3f2e-4c1a-9d7e-1f2a3b4c5d6e/file')).toMatchObject({ area: 'artifacts' });
+    expect(matchBridgeRoute('GET', '/api/artifacts/folder')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/chat/research/plan/rp_123')).toMatchObject({ area: 'research' });
   });
 
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
-    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget'] });
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'research', 'artifacts'] });
     mode = 'off';
     expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
   });

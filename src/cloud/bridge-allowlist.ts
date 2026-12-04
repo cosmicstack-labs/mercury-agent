@@ -15,11 +15,14 @@
 export type BridgeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A group of routes Cloud turns on together, reported in agent.state (bridge.areas). */
-export type BridgeArea = 'status' | 'budget';
+export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts';
 
 export interface BridgeRoute {
   method: BridgeMethod;
-  /** The path as written in the route file, e.g. /api/bots/:id/inbox. */
+  /**
+   * The path as in the route file, e.g. /api/bots/:id/inbox. `:uuid` matches
+   * only a UUID, so a sibling route (/api/artifacts/folder) can't pass as an id.
+   */
   path: string;
   area: BridgeArea;
   /** A server-sent event stream: Cloud subscribes to it (api.subscribe) instead of requesting it. */
@@ -32,14 +35,26 @@ export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   // 19.8 (phase 1): the daily budget and saver mode.
   { method: 'GET', path: '/api/budget', area: 'budget' },
   { method: 'PUT', path: '/api/budget', area: 'budget' },
+  // 19.6: a chat's research (by its canonical session, or a Cloud turn's request id),
+  // "write the report now", research off, and the owner's answer to a research plan.
+  { method: 'GET', path: '/api/chat/threads/:uuid/research', area: 'research' },
+  { method: 'POST', path: '/api/chat/threads/:uuid/research/finish', area: 'research' },
+  { method: 'POST', path: '/api/chat/threads/:uuid/research/off', area: 'research' },
+  { method: 'POST', path: '/api/chat/research/plan/:id', area: 'research' },
+  // 19.6 / 19.5: the agent's artifacts (list, details, the file itself, and
+  // Markdown as PDF or Word with ?as=pdf|docx). Exporting to a folder stays local.
+  { method: 'GET', path: '/api/artifacts', area: 'artifacts' },
+  { method: 'GET', path: '/api/artifacts/:uuid', area: 'artifacts' },
+  { method: 'GET', path: '/api/artifacts/:uuid/file', area: 'artifacts' },
 ];
 
 /** A `:param` matches one path segment of ordinary characters, never a slash or "..". */
 const SEGMENT = '[A-Za-z0-9_~-][A-Za-z0-9._~-]*';
+const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
 const COMPILED = BRIDGE_ROUTES.map((route) => ({
   route,
-  pattern: new RegExp(`^${route.path.split('/').map((part) => (part.startsWith(':') ? SEGMENT : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`),
+  pattern: new RegExp(`^${route.path.split('/').map((part) => (part === ':uuid' ? UUID : part.startsWith(':') ? SEGMENT : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`),
 }));
 
 /** The listed route this call is, or null (refused). `path` is the pathname alone, no query. */
