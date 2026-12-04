@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
@@ -523,7 +524,7 @@ private fun MessageRow(m: ChatMessage, trace: TurnTrace?, onEdit: (String) -> Un
   }
 }
 
-/** Under a finished reply: copy it, share it, and what it cost (a bottom sheet). */
+/** Under a finished reply: copy it, share it, report it, and what it cost (a bottom sheet). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReplyActions(m: ChatMessage) {
@@ -532,6 +533,7 @@ private fun ReplyActions(m: ChatMessage) {
   val context = LocalContext.current
   var copied by remember { mutableStateOf(false) }
   var info by remember { mutableStateOf(false) }
+  var report by remember { mutableStateOf(false) }
   LaunchedEffect(copied) { if (copied) { delay(1600); copied = false } }
   val tint = Mercury.colors.ink3
   // IconButtons carry 12dp of padding: the row moves left so its icons line up with the text.
@@ -546,6 +548,27 @@ private fun ReplyActions(m: ChatMessage) {
       val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, m.content)
       context.startActivity(Intent.createChooser(send, null))
     }) { Icon(Icons.Outlined.Share, "Share", Modifier.size(18.dp), tint = tint) }
+    // Google Play's AI-generated content policy: a way to report an offensive or harmful reply.
+    IconButton(onClick = { report = true }) { Icon(Icons.Outlined.Flag, "Report this reply", Modifier.size(18.dp), tint = tint) }
+    if (report) AlertDialog(
+      onDismissRequest = { report = false },
+      title = { Text("Report this reply?") },
+      text = { Text("If this reply is offensive, harmful or wrong, tell Cosmic Stack. Your email app opens with the reply in it; nothing is sent until you send it.") },
+      confirmButton = {
+        TextButton(onClick = {
+          report = false
+          val body = "What's wrong with this reply:\n\n\n---\nThe reply:\n${m.content.take(4000)}"
+          val mail = Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:"))
+            .putExtra(Intent.EXTRA_EMAIL, arrayOf("mercury@cosmicstack.org"))
+            .putExtra(Intent.EXTRA_SUBJECT, "Report: a Mercury reply")
+            .putExtra(Intent.EXTRA_TEXT, body)
+          runCatching { context.startActivity(mail) }.onFailure {
+            context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/cosmicstack-labs/mercury-agent/issues/new")))
+          }
+        }) { Text("Report") }
+      },
+      dismissButton = { TextButton(onClick = { report = false }) { Text("Cancel") } },
+    )
     m.usage?.let { u ->
       IconButton(onClick = { info = true }) { Icon(Icons.Outlined.Info, "Details", Modifier.size(18.dp), tint = tint) }
       if (info) ModalBottomSheet(onDismissRequest = { info = false }) {

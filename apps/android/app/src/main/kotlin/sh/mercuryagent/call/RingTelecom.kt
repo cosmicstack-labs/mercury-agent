@@ -36,9 +36,9 @@ import sh.mercuryagent.core.RingInvite
  * Mercury ringing this phone, as Android shows an incoming call (ADR-046; iOS: CallKitCall's
  * reportIncoming): a self-managed incoming call through core-telecom, so headsets, watches and the
  * car can answer and a real call takes priority, plus the call notification Android wants with it:
- * CallStyle, Answer and Decline, the ringtone (repeating) and vibration, and a full-screen intent
- * that opens [IncomingCallActivity] over the lock screen (Android 14+ only when the owner allowed
- * full-screen calls once, see [canRingFullScreen]). Only while the app's process is alive: there is
+ * CallStyle, Answer and Decline, the ringtone (repeating) and vibration; tapping it opens
+ * [IncomingCallActivity]. No full-screen intent: Google Play keeps that permission for apps whose
+ * main purpose is calling or alarms, so the ring is a heads-up notification. Only while the app's process is alive: there is
  * no push and no service for it. Answering hands over to the app's normal voice call ([CallTelecom]).
  */
 class RingTelecom(private val context: Context, private val scope: CoroutineScope) : RingPresenter {
@@ -137,7 +137,7 @@ class RingTelecom(private val context: Context, private val scope: CoroutineScop
       Intent(context, RingActionReceiver::class.java).setAction(ACTION_DECLINE).putExtra(EXTRA_RING, invite.id),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
-    val fullScreen = PendingIntent.getActivity(
+    val open = PendingIntent.getActivity(
       context, invite.id.hashCode() + 1,
       Intent(context, IncomingCallActivity::class.java).putExtra(EXTRA_RING, invite.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -150,8 +150,7 @@ class RingTelecom(private val context: Context, private val scope: CoroutineScop
       .setCategory(NotificationCompat.CATEGORY_CALL)
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-      .setFullScreenIntent(fullScreen, true)
-      .setContentIntent(fullScreen)
+      .setContentIntent(open)
       .setOngoing(true)
       .setAutoCancel(false)
       .setTimeoutAfter(((invite.expiresAt?.toEpochMilli() ?: (System.currentTimeMillis() + 45_000)) - System.currentTimeMillis()).coerceIn(5_000, 90_000))
@@ -184,10 +183,6 @@ class RingTelecom(private val context: Context, private val scope: CoroutineScop
       }
       nm.createNotificationChannel(ch)
     }
-
-    /** Android 14+ shows full-screen calls only once the owner allowed it (Settings → Calls from Mercury). */
-    fun canRingFullScreen(context: Context): Boolean =
-      Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
   }
 }
 

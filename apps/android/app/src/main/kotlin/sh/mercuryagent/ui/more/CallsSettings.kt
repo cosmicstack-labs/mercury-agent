@@ -1,13 +1,8 @@
 package sh.mercuryagent.ui.more
 
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -25,11 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import sh.mercuryagent.AppContainer
-import sh.mercuryagent.call.RingTelecom
 import sh.mercuryagent.core.MercuryClient
 import sh.mercuryagent.core.ReachSettings
 import sh.mercuryagent.core.reachSettings
@@ -38,7 +31,7 @@ import sh.mercuryagent.core.updateReachSettings
 
 /**
  * Settings → Calls from Mercury (ADR-046; iOS: CallsSettings): whether Mercury may ring this phone,
- * the full-screen permission Android 14+ asks for once, the owner's calls switch and quiet hours
+ * the owner's calls switch and quiet hours
  * (for every phone), and a test ring.
  */
 @Composable
@@ -47,13 +40,11 @@ fun CallsSettings(container: AppContainer, client: MercuryClient, onBack: () -> 
   val scope = rememberCoroutineScope()
   var ringOn by remember { mutableStateOf(container.ringer.ringOn) }
   var notifyOn by remember { mutableStateOf(container.ringer.notifyOn) }
-  var fullScreen by remember { mutableStateOf(RingTelecom.canRingFullScreen(context)) }
   var settings by remember { mutableStateOf<ReachSettings?>(null) }
   var error by remember { mutableStateOf<String?>(null) }
   var tested by remember { mutableStateOf<String?>(null) }
   var picking by remember { mutableStateOf<String?>(null) }
   val problem by container.reachProblem.collectAsStateWithLifecycle()
-  LifecycleResumeEffect(Unit) { fullScreen = RingTelecom.canRingFullScreen(context); onPauseOrDispose {} }
   LaunchedEffect(client.baseUrl) {
     try { settings = client.reachSettings(); error = null } catch (e: Exception) { error = e.message }
   }
@@ -67,24 +58,6 @@ fun CallsSettings(container: AppContainer, client: MercuryClient, onBack: () -> 
       ToggleRow("Ring this phone", "Mercury calls you here while the app is open or still running", ringOn) { v -> ringOn = v; container.setReach(ring = v) }
     }
     item { ToggleRow("Show Mercury's notifications", null, notifyOn) { v -> notifyOn = v; container.setReach(notify = v) } }
-    if (ringOn && !fullScreen && Build.VERSION.SDK_INT >= 34) item {
-      ListItem(
-        headlineContent = { Text("Let calls show on the lock screen") },
-        supportingContent = {
-          androidx.compose.foundation.layout.Column {
-            Text("Android asks once before an app can show an incoming call full screen. Without it, Mercury's calls ring as a notification.")
-            Button(
-              onClick = {
-                runCatching {
-                  context.startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}")))
-                }
-              },
-              modifier = Modifier.padding(top = 8.dp),
-            ) { Text("Allow") }
-          }
-        },
-      )
-    }
     item {
       ListItem(
         headlineContent = { Text("Test ring") },

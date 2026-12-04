@@ -70,7 +70,7 @@ class AppContainer(context: Context) {
   }
 
   private suspend fun registerReach(c: sh.mercuryagent.core.MercuryClient) {
-    val caps = buildList { add("telecom"); if (sh.mercuryagent.call.RingTelecom.canRingFullScreen(app)) add("full-screen-intent") }
+    val caps = listOf("telecom")
     reachProblem.value = try {
       c.registerReach(ringer.ringOn, ringer.notifyOn, appVersion, caps); null
     } catch (e: sh.mercuryagent.core.MercuryException.Server) {

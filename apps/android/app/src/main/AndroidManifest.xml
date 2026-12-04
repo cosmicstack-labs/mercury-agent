@@ -15,9 +15,8 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.VIBRATE" />
-  <!-- Mercury rings this phone (ADR-046): the incoming call over the lock screen. Android 14+
-       asks the owner once (Settings → Calls from Mercury). -->
-  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <!-- No USE_FULL_SCREEN_INTENT: Google Play grants it only to apps whose main purpose is calling
+       or alarms, so Mercury's rings (ADR-046) arrive as a high-priority call notification. -->
   <uses-feature android:name="android.hardware.microphone" android:required="false" />
   <uses-feature android:name="android.hardware.sensor.proximity" android:required="false" />
   <uses-feature android:name="android.hardware.telephony" android:required="false" />

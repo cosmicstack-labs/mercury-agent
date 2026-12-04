@@ -186,6 +186,7 @@ const config: Config = {
             {label: 'Second Brain memory', to: '/docs/reference/second-brain'},
             {label: 'Completion contract', to: '/docs/reference/completion-architecture'},
             {label: 'Honest comparison', to: '/#compare'},
+            {label: 'Privacy policy', to: '/privacy'},
           ],
         },
         {
