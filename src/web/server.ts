@@ -6,7 +6,7 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { logger } from '../utils/logger.js';
-import { authGuard, errorHandler } from './middleware.js';
+import { authGuard, cloudCallerEnv, errorHandler } from './middleware.js';
 import { apiCors } from './cors.js';
 import { retirePasswordSignIn, getWebPort } from './auth.js';
 import { loadConfig } from '../utils/config.js';
@@ -273,6 +273,15 @@ if (spaAvailable) {
 export { setShutdownHandler, setMcpManager };
 export { setStopCallback, setSessionBusyLookup, setQueueControls, setResearchControls, setTurnControls };
 export { updateStatus, setUserMemory, setWebChannel, setScheduler, setAgentSupervisor, setBackgroundTaskManager, setSpotifyClient, setProgrammingMode, setModelSwitchCallback, setCurrentProviderCallback, setStatusSnapshotCallback, setKanbanSupervisor, setKanbanBoardManager, setKanbanProviders, setIDEProviders, setBotManager, setBotsWebhookSecret };
+
+/**
+ * Run a request through the whole app as Mercury Cloud (src/cloud/bridge.ts).
+ * The guard and every route check apply, with Cloud as a remote caller; only
+ * the bridge calls this.
+ */
+export async function dispatchAsCloud(request: Request): Promise<Response> {
+  return app.fetch(request, cloudCallerEnv());
+}
 
 let webServer: ReturnType<typeof createAdaptorServer> | null = null;
 

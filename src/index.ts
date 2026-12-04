@@ -11,6 +11,7 @@ import { basename, dirname, join, resolve as pathResolve } from 'node:path';
 import { ownerTasks, type OwnerTask } from './security/owner-tasks.js';
 import { ownerApprovals, type OwnerApproval } from './security/owner-approvals.js';
 import { shareFileWithCloud, cloudFileIdFor, cloudRenderers, resolveCloudFile, sendFileToCloud, receiveFileFromCloud, type CloudFileSender } from './cloud/files.js';
+import { bridgeCapabilities, endAllSubscriptions, handleApiRequest, handleApiSubscribe, handleApiUnsubscribe, type BridgeSender } from './cloud/bridge.js';
 import type { ChannelAttachment } from './types/channel.js';
 import { Command } from 'commander';
 import { publishStatus, setStatusPublisher } from './core/provider-status.js';
@@ -113,7 +114,7 @@ import { withBaseUrl } from './providers/basic-auth.js';
 import { initCloudTokenStore } from './cloud/token-store.js';
 import { clearCloudRuntimeOnline, markCloudRuntimeOnline } from './cloud/runtime-status.js';
 import { setupPhoneReach, onBackgroundTaskDone, onBotInboxEntry } from './reach/wiring.js';
-import { startWebServer, stopWebServer, updateStatus as updateWebStatus, setUserMemory as setWebUserMemory, setWebChannel as setWebWebChannel, setScheduler as setWebScheduler, setAgentSupervisor as setWebSupervisor, setBackgroundTaskManager as setWebBgTasks, setSpotifyClient as setWebSpotify, setProgrammingMode as setWebProgrammingMode, setModelSwitchCallback as setWebModelSwitch, setCurrentProviderCallback as setWebCurrentProvider, setStatusSnapshotCallback as setWebStatusSnapshot, setKanbanSupervisor as setWebKanban, setKanbanBoardManager as setWebBoardManager, setKanbanProviders as setWebKanbanProviders, setIDEProviders as setWebIDEProviders, setSessionRepository as setWebSessions, setSessionSyncEnabledCallback as setWebSessionSyncEnabled, setBotManager as setWebBotManager, setBotsWebhookSecret, setShutdownHandler, setMcpManager as setWebMcpManager, setStopCallback as setWebStop, setSessionBusyLookup as setWebSessionBusy, setQueueControls as setWebQueueControls, setTurnControls as setWebTurnControls, setResearchControls as setWebResearchControls, setBudgetControls as setWebBudgetControls } from './web/server.js';
+import { dispatchAsCloud, startWebServer, stopWebServer, updateStatus as updateWebStatus, setUserMemory as setWebUserMemory, setWebChannel as setWebWebChannel, setScheduler as setWebScheduler, setAgentSupervisor as setWebSupervisor, setBackgroundTaskManager as setWebBgTasks, setSpotifyClient as setWebSpotify, setProgrammingMode as setWebProgrammingMode, setModelSwitchCallback as setWebModelSwitch, setCurrentProviderCallback as setWebCurrentProvider, setStatusSnapshotCallback as setWebStatusSnapshot, setKanbanSupervisor as setWebKanban, setKanbanBoardManager as setWebBoardManager, setKanbanProviders as setWebKanbanProviders, setIDEProviders as setWebIDEProviders, setSessionRepository as setWebSessions, setSessionSyncEnabledCallback as setWebSessionSyncEnabled, setBotManager as setWebBotManager, setBotsWebhookSecret, setShutdownHandler, setMcpManager as setWebMcpManager, setStopCallback as setWebStop, setSessionBusyLookup as setWebSessionBusy, setQueueControls as setWebQueueControls, setTurnControls as setWebTurnControls, setResearchControls as setWebResearchControls, setBudgetControls as setWebBudgetControls } from './web/server.js';
 import { validateApiKey, validateBaseUrl, validateModelName } from './providers/provider-meta.js';
 import { setFirstProviderHandler, setProvidersReload } from './web/api/providers.js';
 import { setCloudReload } from './web/api/cloud.js';
@@ -3030,7 +3031,11 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
       const { MercuryCloudClient } = await import('./cloud/client.js');
       cloudClient = new MercuryCloudClient(config.cloud.wsUrl, cloudTokenStore!, (connected) => {
         if (connected) markCloudRuntimeOnline(config.cloud.agentId, runtimeMode);
-        else clearCloudRuntimeOnline(process.pid);
+        else {
+          clearCloudRuntimeOnline(process.pid);
+          // Live views Cloud had open end with the connection; Cloud subscribes again when it's back.
+          endAllSubscriptions();
+        }
       });
       const activeSessionSynchronizer = new CloudSessionSynchronizer(sessions, () => ({
         apiUrl: config.cloud.apiUrl,
@@ -3103,6 +3108,27 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
         await receiveFileFromCloud(msg.payload, sendFileMessage);
       });
 
+      // Cloud's bridge to this agent's own API (cloud/bridge.ts): listed routes
+      // only, run as a remote caller, and the owner's cloud.bridge setting applies.
+      const sendBridgeMessage: BridgeSender = (type, payload) => cloudClient!.sendPaced({
+        type,
+        agentId: config.cloud.agentId,
+        payload,
+        timestamp: new Date().toISOString(),
+      });
+      cloudClient.on('api.request', async (msg) => {
+        if (msg.agentId && msg.agentId !== config.cloud.agentId) return;
+        await handleApiRequest(msg.payload, sendBridgeMessage, dispatchAsCloud);
+      });
+      cloudClient.on('api.subscribe', async (msg) => {
+        if (msg.agentId && msg.agentId !== config.cloud.agentId) return;
+        await handleApiSubscribe(msg.payload, sendBridgeMessage, dispatchAsCloud);
+      });
+      cloudClient.on('api.unsubscribe', (msg) => {
+        if (msg.agentId && msg.agentId !== config.cloud.agentId) return;
+        handleApiUnsubscribe(msg.payload);
+      });
+
       cloudClient.on('agent.status', () => {
         cloudClient!.send({
           type: 'agent.state',
@@ -3117,6 +3143,8 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
             platform: `${process.platform}-${process.arch}`,
             // Plugin renderers, so Cloud chat draws plugin blocks as this computer does.
             renderers: cloudRenderers(),
+            // What Cloud can reach through its bridge to this agent's API.
+            bridge: bridgeCapabilities(),
           },
           timestamp: new Date().toISOString(),
         });

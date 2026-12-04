@@ -124,6 +124,12 @@ export interface CloudConfig {
   tier: string;
   agentApiKey: string;
   accessKey?: string;
+  /**
+   * What Mercury Cloud may do through its bridge to this agent's API
+   * (src/cloud/bridge.ts): `full` (the listed routes), `read` (only reads),
+   * `off`. Owner-gated routes still ask the owner either way.
+   */
+  bridge?: 'off' | 'read' | 'full';
 }
 
 export interface MercuryConfig {
@@ -444,6 +450,7 @@ export function getDefaultConfig(): MercuryConfig {
       tier: getEnv('MERCURY_CLOUD_TIER', 'free'),
       agentApiKey: getEnv('MERCURY_CLOUD_AGENT_API_KEY', ''),
       accessKey: getEnv('MERCURY_CLOUD_ACCESS_KEY', ''),
+      bridge: (['off', 'read', 'full'] as const).find((mode) => mode === getEnv('MERCURY_CLOUD_BRIDGE', 'full')) ?? 'full',
     },
     providers: {
       default: getEnv('DEFAULT_PROVIDER', 'deepseek') as ProviderName,

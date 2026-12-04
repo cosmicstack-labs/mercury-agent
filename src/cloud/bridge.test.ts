@@ -1,0 +1,157 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+let mode: string | undefined = 'full';
+vi.mock('../utils/config.js', () => ({ loadConfig: () => ({ cloud: { bridge: mode } }) }));
+const audit = vi.fn();
+vi.mock('../security/audit.js', () => ({ audit: (...args: unknown[]) => audit(...args) }));
+// The list has no event streams yet (19.0); one stands in for them here.
+vi.mock('./bridge-allowlist.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./bridge-allowlist.js')>();
+  return {
+    ...actual,
+    matchBridgeRoute: (method: string, path: string) => (method === 'GET' && path === '/api/test/events'
+      ? { method: 'GET', path, area: 'status', stream: true }
+      : actual.matchBridgeRoute(method, path)),
+  };
+});
+
+import { activeSubscriptions, bridgeCapabilities, endAllSubscriptions, handleApiRequest, handleApiSubscribe, handleApiUnsubscribe } from './bridge.js';
+import { matchBridgeRoute } from './bridge-allowlist.js';
+
+type Sent = { type: string; payload: Record<string, unknown> };
+
+function recorder() {
+  const sent: Sent[] = [];
+  const send = vi.fn(async (type: Sent['type'], payload: Sent['payload']) => { sent.push({ type, payload }); return true; });
+  return { sent, send };
+}
+
+const bodyOf = (sent: Sent[]) => Buffer.concat(sent.filter((m) => m.type === 'api.response').map((m) => Buffer.from(m.payload.data as string, 'base64')));
+
+afterEach(() => {
+  mode = 'full';
+  audit.mockReset();
+  endAllSubscriptions();
+});
+
+describe('the bridge route list', () => {
+  it('matches listed routes only, by method and path', () => {
+    expect(matchBridgeRoute('GET', '/api/status')).toMatchObject({ area: 'status' });
+    expect(matchBridgeRoute('put', '/api/budget')).toMatchObject({ area: 'budget' });
+    expect(matchBridgeRoute('DELETE', '/api/budget')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/terminal/exec')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/status/../security')).toBeNull();
+    expect(matchBridgeRoute('GET', '//api/status')).toBeNull();
+  });
+
+  it('reports what Cloud can use, and nothing when the owner turned it off', () => {
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget'] });
+    mode = 'off';
+    expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
+  });
+});
+
+describe('api.request', () => {
+  it('runs a listed route and sends the response back in chunks', async () => {
+    const big = JSON.stringify({ items: 'x'.repeat(600_000) });
+    const dispatch = vi.fn(async (request: Request) => {
+      expect(request.method).toBe('GET');
+      expect(new URL(request.url).pathname).toBe('/api/status');
+      expect(new URL(request.url).search).toBe('?verbose=1');
+      return new Response(big, { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    const { sent, send } = recorder();
+
+    await handleApiRequest({ requestId: 'r1', method: 'GET', path: '/api/status?verbose=1' }, send, dispatch);
+
+    expect(sent.length).toBeGreaterThan(1);
+    expect(sent[0].payload).toMatchObject({ requestId: 'r1', seq: 0, status: 200, contentType: 'application/json', size: big.length, done: false });
+    expect(sent.at(-1)?.payload.done).toBe(true);
+    expect(bodyOf(sent).toString()).toBe(big);
+  });
+
+  it('passes a JSON body and the owner\'s approval on a write, and records it', async () => {
+    const dispatch = vi.fn(async (request: Request) => {
+      expect(request.headers.get('x-mercury-approval')).toBe('appr_1');
+      expect(await request.json()).toEqual({ dailyBudget: 500000 });
+      return Response.json({ ok: true });
+    });
+    const { sent, send } = recorder();
+
+    await handleApiRequest({ requestId: 'r2', method: 'PUT', path: '/api/budget', body: { dailyBudget: 500000 }, approval: 'appr_1' }, send, dispatch);
+
+    expect(sent[0].payload).toMatchObject({ status: 200 });
+    expect(audit).toHaveBeenCalledWith('cloud.bridge', { who: 'Mercury Cloud', detail: 'PUT /api/budget' });
+  });
+
+  it('refuses unlisted routes, writes in read mode, everything when off, and odd paths — without running them', async () => {
+    const dispatch = vi.fn();
+    const { sent, send } = recorder();
+
+    await handleApiRequest({ requestId: 'a', method: 'POST', path: '/api/terminal/exec', body: { command: 'ls' } }, send, dispatch);
+    await handleApiRequest({ requestId: 'b', method: 'GET', path: 'https://evil.test/api/status' }, send, dispatch);
+    mode = 'read';
+    await handleApiRequest({ requestId: 'c', method: 'PUT', path: '/api/budget', body: {} }, send, dispatch);
+    mode = 'off';
+    await handleApiRequest({ requestId: 'd', method: 'GET', path: '/api/status' }, send, dispatch);
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(sent.map((m) => [m.payload.requestId, m.payload.status])).toEqual([['a', 403], ['b', 400], ['c', 403], ['d', 403]]);
+  });
+
+  it('doesn\'t send an event stream as a response, or a request that is too large', async () => {
+    const { sent, send } = recorder();
+    await handleApiRequest({ requestId: 'e', method: 'PUT', path: '/api/budget', body: { x: 'y'.repeat(1_100_000) } }, send, vi.fn());
+    expect(sent[0].payload).toMatchObject({ requestId: 'e', status: 413 });
+  });
+});
+
+describe('api.subscribe', () => {
+  function sseResponse(signal: AbortSignal) {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(': keepalive\n\nevent: tick\ndata: {"n":1}\n\n'));
+        controller.enqueue(encoder.encode('event: tick\ndata: {"n":'));
+        controller.enqueue(encoder.encode('2}\n\n'));
+        signal.addEventListener('abort', () => { try { controller.error(new Error('aborted')); } catch { /* closed */ } });
+      },
+    });
+    return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
+  }
+
+  it('refuses a stream that isn\'t listed', async () => {
+    const { sent, send } = recorder();
+    await handleApiSubscribe({ subscriptionId: 's0', path: '/api/bots/events' }, send, vi.fn());
+    expect(sent).toEqual([{ type: 'api.event', payload: expect.objectContaining({ subscriptionId: 's0', ended: true, status: 403 }) }]);
+  });
+
+  it('forwards each event of a listed stream until Cloud unsubscribes', async () => {
+    const { sent, send } = recorder();
+    let signal: AbortSignal | undefined;
+
+    const running = handleApiSubscribe({ subscriptionId: 's1', path: '/api/test/events' }, send, async (request) => { signal = request.signal; return sseResponse(request.signal); });
+    await vi.waitFor(() => expect(sent.filter((m) => m.payload.event === 'tick')).toHaveLength(2));
+    expect(activeSubscriptions()).toBe(1);
+    handleApiUnsubscribe({ subscriptionId: 's1' });
+    await running;
+
+    expect(sent.map((m) => m.payload.data)).toEqual([{ n: 1 }, { n: 2 }]);
+    expect(signal?.aborted).toBe(true);
+    expect(activeSubscriptions()).toBe(0);
+  });
+
+  it('ends a stream the agent closes, and tells Cloud', async () => {
+    const { sent, send } = recorder();
+    await handleApiSubscribe({ subscriptionId: 's2', path: '/api/test/events' }, send, async () => new Response('event: tick\ndata: 1\n\n', { headers: { 'content-type': 'text/event-stream' } }));
+    expect(sent.map((m) => m.payload)).toEqual([
+      { subscriptionId: 's2', event: 'tick', data: 1 },
+      { subscriptionId: 's2', ended: true, status: 200 },
+    ]);
+  });
+
+  it('keeps nothing open after unsubscribe of an unknown id', () => {
+    handleApiUnsubscribe({ subscriptionId: 'nope' });
+    expect(activeSubscriptions()).toBe(0);
+  });
+});

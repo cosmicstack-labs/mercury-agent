@@ -58,6 +58,12 @@ export type WSMessageType =
   | 'file.data'
   | 'file.saved'
   | 'file.error'
+  // Cloud's bridge to this agent's API (see cloud/bridge.ts).
+  | 'api.request'
+  | 'api.response'
+  | 'api.subscribe'
+  | 'api.unsubscribe'
+  | 'api.event'
   | 'token.refreshed';
 
 export interface WSMessage {
