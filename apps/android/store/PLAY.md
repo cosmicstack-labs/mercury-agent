@@ -28,30 +28,44 @@ Use **Play App Signing** (the default): Google holds the app signing key; we upl
 
 ## Store listing
 
-- **App name:** Mercury
-- **Short description (80):** Chat, talk and work with your own Mercury AI agent from your phone.
-- **Category:** Productivity
+- **App name:** Mercury Agent
+- **Short description (80):** Chat with your own agent on your computer, by text or voice, from anywhere.
+- **Category:** Productivity · **Tags:** Productivity, Tools
 - **Contact email:** mercury@cosmicstack.org · **Website:** https://mercuryagent.sh
 - **Privacy policy:** https://mercuryagent.sh/privacy
+- **Graphics:** `icon-512.png`, `feature-graphic-1024x500.png`, `screenshots/1-ask.png` … `4-connect.png`
+  (1080×1920; real screens from the release build, demo chats only; sources in `src/`)
+
+Listing rules followed: no other companies' names or logos (model providers included), no
+"best", "#1", "free" or rankings, no emoji, no keyword lists, no claims the app can't back up, and
+the description says plainly that the app needs Mercury running on your own computer.
 
 **Full description:**
 
-> Mercury is an open-source AI agent that you run yourself, on your own computer or server. This
-> app connects your phone to your Mercury, so you can work with it from anywhere.
+> Mercury Agent puts your own agent in your pocket.
 >
-> You need Mercury running first. Install it free from mercuryagent.sh, then scan the pairing QR
-> code it shows. There is no account to make.
+> Mercury runs on your computer or your server, not on ours. This app connects to it, so you can ask questions, hand off tasks and check on them from anywhere.
 >
-> • Chat with your agent, with images, files and links, and watch each task as it happens
-> • Talk to it: dictate, or start a hands-free voice call
-> • Approve or decline what Mercury asks before it acts
-> • Get notified when a task finishes or needs you
-> • Your bots, artifacts and saved chats, all in one place
-> • Switch between several Mercurys, at home and on a server
+> What you can do
+> • Ask anything and get clear answers with tables, lists and code
+> • Hand off real work: Mercury can write files, run tasks and look things up on your computer
+> • Undo a task's changes with one tap if you don't like the result
+> • Approve or decline before Mercury does something you want to check first
+> • Talk instead of typing: dictate a message, or start a hands-free voice call
+> • Get a notification when a task finishes or needs your answer
+> • Switch between several Mercurys, say one at home and one on a server
 >
-> Your conversations stay on your own Mercury. Cosmic Stack has no account, analytics or ads, and
-> collects nothing. Mercury uses the AI provider you choose (for example OpenAI, Google or Anthropic)
-> with your own key.
+> Private by design
+> Your chats stay on your own Mercury. There is no account to create, no ads and no tracking. Mercury works with the model provider you choose, using your own key.
+>
+> Getting started
+> 1. Install Mercury on your computer from mercuryagent.sh. It's open source.
+> 2. Run /server pair, then scan the QR code with this app.
+> 3. Start chatting.
+>
+> Mercury Agent needs Mercury running on a computer or server you control. It doesn't work on its own.
+>
+> Questions or feedback: mercury@cosmicstack.org
 
 ## App access (for Google's reviewers)
 
