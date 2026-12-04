@@ -73,7 +73,9 @@ No other third party receives data from the apps.
 
 The apps are not directed at children under 13 and are not designed to be used by them.
 
-## Your choices and deleting your data {#your-choices}
+## Your choices
+
+### Deleting your data
 
 Everything the Mercury Agent app sends is kept on your own Mercury, not by Cosmic Stack, so you
 can delete it yourself at any time:
