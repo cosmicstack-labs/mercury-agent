@@ -131,6 +131,7 @@ fun ChatDrawer(
   onAddMercury: () -> Unit,
   /** Edit in the switcher: a new friendly name and logo for a Mercury. */
   onEditMercury: (id: String, name: String, logo: String) -> Unit,
+  onRemoveMercury: (id: String) -> Unit,
 ) {
   val ui by vm.ui.collectAsStateWithLifecycle()
   val history by vm.history.collectAsStateWithLifecycle()
@@ -223,6 +224,7 @@ fun ChatDrawer(
 
   if (switching) MercurySwitcherSheet(
     connections, connection.id, onSwitch = onSwitchMercury, onEdit = onEditMercury, onAdd = onAddMercury, onDismiss = { switching = false },
+    onRemove = onRemoveMercury,
   )
   renaming?.let { t ->
     RenameDialog(t.displayTitle.takeIf { it != "New chat" }.orEmpty(), onDismiss = { renaming = null }) { vm.rename(t, it); renaming = null }

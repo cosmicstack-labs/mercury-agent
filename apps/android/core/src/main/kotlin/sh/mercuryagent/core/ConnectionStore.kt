@@ -103,10 +103,14 @@ class ConnectionStore(
     save()
   }
 
-  /** Forgets a Mercury: tells it to revoke this phone's token, then deletes the token and the record. */
+  /**
+   * Forgets a Mercury: asks it to revoke this phone's token, then deletes the token and the record.
+   * The revoke is a courtesy (a few seconds at most): a Mercury that's offline or gone is forgotten
+   * all the same.
+   */
   suspend fun remove(id: String) {
     val c = _state.value.connections.firstOrNull { it.id == id } ?: return
-    client(c).revoke()
+    kotlinx.coroutines.withTimeoutOrNull(4_000) { client(c).revoke() }
     secrets.remove(account(id))
     _state.update { s ->
       val rest = s.connections.filter { it.id != id }

@@ -192,6 +192,7 @@ private fun Home(container: AppContainer, connection: Connection) {
               onSwitchMercury = { id -> closeThen { container.connections.activate(id) } },
               onAddMercury = { closeThen { nav.navigate(AddMercuryRoute) } },
               onEditMercury = { id, name, logo -> container.connections.update(id, name, logo) },
+              onRemoveMercury = { id -> container.scope.launch { container.connections.remove(id) } },
             )
           }
         },

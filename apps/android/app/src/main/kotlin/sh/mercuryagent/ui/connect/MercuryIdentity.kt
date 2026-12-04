@@ -134,6 +134,7 @@ fun NameStep(vm: ConnectViewModel, ui: ConnectUi) {
 fun MercurySwitcherSheet(
   connections: List<Connection>, current: String,
   onSwitch: (String) -> Unit, onEdit: (id: String, name: String, logo: String) -> Unit, onAdd: () -> Unit, onDismiss: () -> Unit,
+  onRemove: (id: String) -> Unit = {},
 ) {
   var editing by remember { mutableStateOf<Connection?>(null) }
   ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -162,13 +163,16 @@ fun MercurySwitcherSheet(
       )
     }
   }
-  editing?.let { c -> EditMercurySheet(c, onDismiss = { editing = null }) { n, l -> onEdit(c.id, n, l); editing = null } }
+  editing?.let { c ->
+    EditMercurySheet(c, onDismiss = { editing = null }, onRemove = { editing = null; onRemove(c.id) }) { n, l -> onEdit(c.id, n, l); editing = null }
+  }
 }
 
-/** Rename a Mercury and pick its logo. */
+/** Rename a Mercury and pick its logo, or remove it from this phone ([onRemove], after asking). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditMercurySheet(connection: Connection, onDismiss: () -> Unit, onSave: (name: String, logo: String) -> Unit) {
+fun EditMercurySheet(connection: Connection, onDismiss: () -> Unit, onRemove: (() -> Unit)? = null, onSave: (name: String, logo: String) -> Unit) {
+  var removing by remember { mutableStateOf(false) }
   var name by rememberSaveable(connection.id) { mutableStateOf(connection.name) }
   var logo by rememberSaveable(connection.id) { mutableStateOf(connection.logoId) }
   ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -180,9 +184,23 @@ fun EditMercurySheet(connection: Connection, onDismiss: () -> Unit, onSave: (nam
       }
       Spacer(Modifier.height(8.dp))
       NameAndLogoForm(name, { name = it }, logo, { logo = it }, connection.name)
+      if (onRemove != null) {
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider()
+        TextButton(onClick = { removing = true }, modifier = Modifier.padding(top = 8.dp)) {
+          Text("Remove this Mercury", color = MaterialTheme.colorScheme.error)
+        }
+      }
       Spacer(Modifier.height(24.dp))
     }
   }
+  if (removing && onRemove != null) androidx.compose.material3.AlertDialog(
+    onDismissRequest = { removing = false },
+    title = { Text("Remove ${connection.name}?") },
+    text = { Text("It's removed from this phone, and this phone's access is revoked on that Mercury if it can be reached. Its chats stay on that Mercury. You can connect again any time.") },
+    confirmButton = { TextButton(onClick = { removing = false; onRemove() }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
+    dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancel") } },
+  )
 }
 
 private fun hostOf(url: String) = url.substringAfter("://").substringBefore('/').ifEmpty { url }

@@ -130,26 +130,37 @@ private fun CodeBlock(b: Markdown.Block.Code) {
 private fun Table(b: Markdown.Block.Table, color: Color) {
   val columns = maxOf(b.header.size, b.rows.maxOfOrNull { it.size } ?: 0)
   val line = MaterialTheme.colorScheme.outlineVariant
-  Box(Modifier.horizontalScroll(rememberScrollState()).border(1.dp, line, MaterialTheme.shapes.small)) {
-    // Column by column, single-line cells, so every row lines up whatever its text.
-    Row {
+  val head = MaterialTheme.typography.labelLarge
+  val body = MaterialTheme.typography.bodyMedium
+  // Each column's width up front: its longest cell on one line, at most 240dp (longer text wraps
+  // inside its cell, as on iOS). Rows then line up and grow to their tallest cell.
+  val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+  val density = androidx.compose.ui.platform.LocalDensity.current
+  val widths = remember(b, head, body) {
+    (0 until columns).map { c ->
+      val cells = listOf(b.header.getOrNull(c) to head) + b.rows.map { it.getOrNull(c) to body }
+      val px = cells.maxOf { (cell, style) -> cell?.let { measurer.measure(it.text, style, softWrap = false, maxLines = 1).size.width } ?: 0 }
+      with(density) { px.toDp() }.coerceIn(40.dp, 240.dp) + 1.dp
+    }
+  }
+  @Composable
+  fun cells(row: List<Markdown.Inline>, style: androidx.compose.ui.text.TextStyle, fill: Color) {
+    Row(Modifier.height(IntrinsicSize.Min).background(fill)) {
       for (c in 0 until columns) {
-        Column(Modifier.width(IntrinsicSize.Max)) {
-          val align = when (b.align.getOrNull(c)) { Markdown.Align.Center -> TextAlign.Center; Markdown.Align.End -> TextAlign.End; else -> TextAlign.Start }
-          Text(
-            annotated(b.header.getOrNull(c) ?: Markdown.Inline("")), maxLines = 1, softWrap = false, textAlign = align,
-            style = MaterialTheme.typography.labelLarge, color = color,
-            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 8.dp),
-          )
-          b.rows.forEach { row ->
-            HorizontalDivider(color = line)
-            Text(
-              annotated(row.getOrNull(c) ?: Markdown.Inline("")), maxLines = 1, softWrap = false, textAlign = align,
-              style = MaterialTheme.typography.bodyMedium, color = color,
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-          }
-        }
+        val align = when (b.align.getOrNull(c)) { Markdown.Align.Center -> TextAlign.Center; Markdown.Align.End -> TextAlign.End; else -> TextAlign.Start }
+        Text(
+          annotated(row.getOrNull(c) ?: Markdown.Inline("")), textAlign = align, style = style, color = color,
+          modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 8.dp).width(widths[c]),
+        )
+      }
+    }
+  }
+  Box(Modifier.horizontalScroll(rememberScrollState()).border(1.dp, line, MaterialTheme.shapes.small)) {
+    Column(Modifier.width(IntrinsicSize.Max)) {
+      if (b.header.isNotEmpty()) cells(b.header, head, MaterialTheme.colorScheme.surfaceContainerHigh)
+      b.rows.forEach { row ->
+        HorizontalDivider(color = line)
+        cells(row, body, Color.Transparent)
       }
     }
   }
