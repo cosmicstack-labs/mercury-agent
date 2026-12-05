@@ -137,44 +137,58 @@ struct CodeBlock: View {
 }
 
 /// A table in a rounded box: a tinted header, striped rows, sideways scrolling when wide.
+///
+/// Each column gets a fixed width up front (from its longest cell, at most 240 pt, so long text
+/// wraps inside its cell). Letting the grid negotiate widths measured rows at one width and drew
+/// them at another, so wrapped text spilled over the next row.
 struct MarkdownTable: View {
   var header: [AttributedString]
   var rows: [[AttributedString]]
 
   var columns: Int { max(header.count, rows.map(\.count).max() ?? 0) }
 
-  var body: some View {
-    // A table that fits spans the width, as on desktop; a wider one scrolls sideways.
-    ViewThatFits(in: .horizontal) {
-      grid
-      ScrollView(.horizontal, showsIndicators: false) { grid }
+  static let maxColumn: CGFloat = 240
+  static let minColumn: CGFloat = 48
+
+  /// A column's text width: its longest cell at about 7.5 pt a character (14 pt text), within limits.
+  var widths: [CGFloat] {
+    (0..<columns).map { c in
+      let cells = ([header] + rows).compactMap { $0.indices.contains(c) ? $0[c] : nil }
+      let longest = cells.map { String($0.characters).count }.max() ?? 0
+      return min(Self.maxColumn, max(Self.minColumn, CGFloat(longest) * 7.5 + 4))
     }
-    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  var body: some View {
+    ScrollView(.horizontal, showsIndicators: false) { grid }
+      .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+  }
+
+  var grid: some View {
+    let w = widths
+    return Grid(alignment: .topLeading, horizontalSpacing: 0, verticalSpacing: 0) {
+      if !header.isEmpty {
+        GridRow { ForEach(0..<columns, id: \.self) { c in cell(c < header.count ? header[c] : "", width: w[c], bold: true).background(Theme.ink.opacity(0.04)) } }
+      }
+      ForEach(rows.indices, id: \.self) { r in
+        Rectangle().fill(Theme.ink.opacity(0.08)).frame(height: 1).gridCellUnsizedAxes(.horizontal)
+        GridRow {
+          ForEach(0..<columns, id: \.self) { c in
+            cell(c < rows[r].count ? rows[r][c] : "", width: w[c], bold: false).background(r % 2 == 1 ? Theme.ink.opacity(0.025) : .clear)
+          }
+        }
+      }
+    }
     .clipShape(RoundedRectangle(cornerRadius: 10))
     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.ink.opacity(0.12)))
   }
 
-  var grid: some View {
-      Grid(alignment: .topLeading, horizontalSpacing: 0, verticalSpacing: 0) {
-        if !header.isEmpty {
-          GridRow { ForEach(0..<columns, id: \.self) { c in cell(c < header.count ? header[c] : "", bold: true).background(Theme.ink.opacity(0.04)) } }
-        }
-        ForEach(rows.indices, id: \.self) { r in
-          Rectangle().fill(Theme.ink.opacity(0.08)).frame(height: 1).gridCellUnsizedAxes(.horizontal)
-          GridRow {
-            ForEach(0..<columns, id: \.self) { c in
-              cell(c < rows[r].count ? rows[r][c] : "", bold: false).background(r % 2 == 1 ? Theme.ink.opacity(0.025) : .clear)
-            }
-          }
-        }
-      }
-  }
-
-  func cell(_ t: AttributedString, bold: Bool) -> some View {
+  func cell(_ t: AttributedString, width: CGFloat, bold: Bool) -> some View {
     Text(t).font(.system(size: 14, weight: bold ? .semibold : .regular))
-      .frame(maxWidth: 240, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(width: width, alignment: .leading)
       .padding(.vertical, 7).padding(.horizontal, 10)
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .frame(maxHeight: .infinity, alignment: .topLeading)
   }
 }
 
