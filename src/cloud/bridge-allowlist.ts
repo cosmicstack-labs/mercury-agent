@@ -15,7 +15,7 @@
 export type BridgeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A group of routes Cloud turns on together, reported in agent.state (bridge.areas). */
-export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards' | 'plugins' | 'voice';
+export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards' | 'plugins' | 'voice' | 'channels' | 'spotify' | 'google';
 
 export interface BridgeRoute {
   method: BridgeMethod;
@@ -156,6 +156,32 @@ export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   { method: 'GET', path: '/api/speak', area: 'voice' },
   { method: 'POST', path: '/api/speak', area: 'voice' },
   { method: 'GET', path: '/api/voice/providers', area: 'voice' },
+  // 19.7: messaging channels (Telegram, Discord, Slack, Signal: on or off,
+  // and who may talk to Mercury; letting someone in or making them an admin
+  // waits for the owner), linking Signal with signal-cli already installed,
+  // and pairing a plugin's channel (WhatsApp) by its QR or code, approved by
+  // the owner. Tokens, ids and numbers are set on the computer.
+  { method: 'GET', path: '/api/channels', area: 'channels' },
+  { method: 'PUT', path: '/api/channels/:type', area: 'channels' },
+  { method: 'POST', path: '/api/channels/:type/access', area: 'channels' },
+  { method: 'POST', path: '/api/channels/signal/link', area: 'channels' },
+  { method: 'GET', path: '/api/channels/signal/link', area: 'channels' },
+  { method: 'GET', path: '/api/plugins/:id/channel', area: 'channels' },
+  { method: 'POST', path: '/api/plugins/:id/pair', area: 'channels' },
+  { method: 'POST', path: '/api/plugins/:id/test', area: 'channels' },
+  // 19.7: Spotify: what's playing and the player's controls.
+  { method: 'GET', path: '/api/spotify/status', area: 'spotify' },
+  { method: 'GET', path: '/api/spotify/now-playing', area: 'spotify' },
+  { method: 'POST', path: '/api/spotify/play', area: 'spotify' },
+  { method: 'POST', path: '/api/spotify/pause', area: 'spotify' },
+  { method: 'POST', path: '/api/spotify/next', area: 'spotify' },
+  { method: 'POST', path: '/api/spotify/previous', area: 'spotify' },
+  { method: 'POST', path: '/api/spotify/volume', area: 'spotify' },
+  // 19.7: Google Workspace: the connection, signing in (gws already
+  // installed; the client secret stays here) and signing out.
+  { method: 'GET', path: '/api/google', area: 'google' },
+  { method: 'POST', path: '/api/google/connect', area: 'google' },
+  { method: 'POST', path: '/api/google/disconnect', area: 'google' },
 ];
 
 /** A `:param` matches one path segment of ordinary characters, never a slash or "..". */

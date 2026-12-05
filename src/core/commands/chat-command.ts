@@ -1468,7 +1468,9 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
       await channel.send('Spotify is not connected. Set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in your config, then run /spotify auth.', channelId);
       return true;
     }
-    const rawArgs = trimmed.slice('/spotify'.length).trim().toLowerCase();
+    // Lower case to match the subcommand; the authorization code keeps its case (it is case-sensitive).
+    const typedArgs = trimmed.slice('/spotify'.length).trim();
+    const rawArgs = typedArgs.toLowerCase();
 
     if (!rawArgs || rawArgs === 'status') {
       const auth = agent.spotifyClient.isAuthenticated() ? 'Connected' : 'Not connected';
@@ -1554,7 +1556,7 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
     }
 
     if (rawArgs.startsWith('code ')) {
-      const code = rawArgs.slice('code '.length).trim();
+      const code = typedArgs.slice('code '.length).trim();
       if (!code) {
         await channel.send('Usage: /spotify code <authorization-code>', channelId);
         return true;

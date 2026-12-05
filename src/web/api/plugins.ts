@@ -8,7 +8,7 @@
  * a LAN or Cloud-relayed session.
  */
 import { Hono, type Context } from 'hono';
-import { isThisComputer, principalOf } from '../middleware.js';
+import { isThisComputer, principalKey, principalOf } from '../middleware.js';
 import { requireOwner } from '../owner-gate.js';
 import { getPluginManager } from '../../plugins/manager.js';
 import { parseSource } from '../../plugins/installer.js';
@@ -190,10 +190,27 @@ plugins.post('/api/plugins/:id/settings', async (c) => {
 });
 
 // Plugin API 1.1 channels. The status includes a live QR code, and linking
-// gives an account to Mercury, so all of these are loopback-only.
+// gives an account to Mercury, so all of these are loopback-only, or wait for
+// the owner's approval elsewhere.
+//
+// A pairing the owner approved from another device (Mercury Cloud, a phone)
+// lets that device watch the channel's status, QR included, for a few minutes:
+// the code changes every ~20 s, and asking the owner at each look would make
+// pairing from there impossible.
+const PAIRING_WATCH_MS = 3 * 60_000;
+const pairingWatchers = new Map<string, number>();
+const watchKey = (c: Context, id: string) => `${principalKey(principalOf(c)) ?? 'unknown'}:${id}`;
+
+function maySeeChannel(c: Context, id: string): boolean {
+  const until = pairingWatchers.get(watchKey(c, id));
+  return !!until && until > Date.now();
+}
+
 plugins.get('/api/plugins/:id/channel', (c) => {
-  const denied = localOnly(c);
-  if (denied) return denied;
+  if (!maySeeChannel(c, c.req.param('id'))) {
+    const denied = localOnly(c);
+    if (denied) return denied;
+  }
   const status = getPluginManager().channelStatus(c.req.param('id'));
   // qr for the terminal (`mercury plugins pair`), qrImage for the dashboard.
   const qrImage = status?.qr ? `data:image/svg+xml;base64,${Buffer.from(qrSvg(status.qr)).toString('base64')}` : undefined;
@@ -206,6 +223,7 @@ plugins.post('/api/plugins/:id/pair', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { method?: unknown; phone?: unknown };
   const method = body.method === 'code' ? 'code' : 'qr';
   const phone = typeof body.phone === 'string' && /^\+?[\d\s-]{6,20}$/.test(body.phone) ? body.phone : undefined;
+  if (!isThisComputer(c)) pairingWatchers.set(watchKey(c, c.req.param('id')), Date.now() + PAIRING_WATCH_MS);
   try {
     return c.json({ status: await svc().pair(c.req.param('id'), { method, phone }) });
   } catch (err) {

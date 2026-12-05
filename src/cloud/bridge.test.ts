@@ -77,11 +77,10 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('POST', '/api/boards/b1/context/directory')).toBeNull();
     expect(matchBridgeRoute('POST', '/api/boards/b1/generate')).toBeNull();
     expect(matchBridgeRoute('GET', '/api/boards/b1/cards/c4/attachments/att_1/content')).toBeNull();
-    // Plugins: on, off, update and settings; never pairing, removal, rollback or update-all.
+    // Plugins: on, off, update and settings; never removal, rollback or update-all (pairing is under channels).
     expect(matchBridgeRoute('POST', '/api/plugins/weather/disable')).toMatchObject({ area: 'plugins' });
     expect(matchBridgeRoute('POST', '/api/plugins/install')).toMatchObject({ area: 'plugins' });
-    expect(matchBridgeRoute('POST', '/api/plugins/whatsapp/pair')).toBeNull();
-    expect(matchBridgeRoute('GET', '/api/plugins/whatsapp/channel')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/plugins/whatsapp/pair')).toMatchObject({ area: 'channels' });
     expect(matchBridgeRoute('DELETE', '/api/plugins/weather')).toBeNull();
     expect(matchBridgeRoute('POST', '/api/plugins/weather/rollback')).toBeNull();
     expect(matchBridgeRoute('POST', '/api/plugins/update')).toBeNull();
@@ -94,10 +93,18 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('PUT', '/api/voice/providers/deepgram')).toBeNull();
     expect(matchBridgeRoute('POST', '/api/voice/control')).toBeNull();
     expect(matchBridgeRoute('POST', '/api/mobile/voice/session')).toBeNull();
+    // Channels, Spotify and Google: never checking a token, unlinking, devices, or the login callback.
+    expect(matchBridgeRoute('PUT', '/api/channels/telegram')).toMatchObject({ area: 'channels' });
+    expect(matchBridgeRoute('POST', '/api/channels/telegram/check')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/plugins/whatsapp/channel')).toMatchObject({ area: 'channels' });
+    expect(matchBridgeRoute('POST', '/api/plugins/whatsapp/unlink')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/spotify/pause')).toMatchObject({ area: 'spotify' });
+    expect(matchBridgeRoute('GET', '/api/spotify/devices')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/google/connect')).toMatchObject({ area: 'google' });
   });
 
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
-    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards', 'plugins', 'voice'] });
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards', 'plugins', 'voice', 'channels', 'spotify', 'google'] });
     mode = 'off';
     expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
   });

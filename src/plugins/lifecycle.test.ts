@@ -9,6 +9,7 @@ import { runConformance, unresolvableImports } from './conformance.js';
 import { manifestSchema } from './types.js';
 import pluginRoutes from '../web/api/plugins.js';
 import { cloudCallerEnv } from '../web/middleware.js';
+import { ownerApprovals } from '../security/owner-approvals.js';
 import { inProcessPlugin, outOfProcessPlugin, tempHome } from './test-fixtures.js';
 
 let env: ReturnType<typeof tempHome>;
@@ -169,6 +170,22 @@ describe('web API', () => {
     expect((await pluginRoutes.request('/api/plugins/set-test/settings', post({ key: 'apiKey', value: 'sk-test-0000' }), cloud)).status).toBe(403);
     const after = (await (await pluginRoutes.request('/api/plugins/set-test', {}, loopback)).json()) as { plugin: { settings: Array<{ key: string; isSet?: boolean }> } };
     expect(after.plugin.settings.find((s) => s.key === 'apiKey')?.isSet).toBeFalsy();
+  });
+
+  it('lets a device watch a channel\'s status (its QR) only after the owner approves a pairing from it', async () => {
+    const dir = inProcessPlugin(src, { id: 'pair-test' });
+    expect((await pluginRoutes.request('/api/plugins/install', post({ source: dir }), loopback)).status).toBe(200);
+    const cloud = cloudCallerEnv();
+    expect((await pluginRoutes.request('/api/plugins/pair-test/channel', {}, cloud)).status).toBe(428);
+    const asked = await pluginRoutes.request('/api/plugins/pair-test/pair', post({ method: 'qr' }), cloud);
+    expect(asked.status).toBe(428);
+    const { approvalId, code } = (await asked.json()) as { approvalId: string; code: string };
+    ownerApprovals().decide(code, 'allow', 'test');
+    const approved = { ...post({ method: 'qr' }), headers: { 'content-type': 'application/json', 'x-mercury-approval': approvalId } };
+    expect((await pluginRoutes.request('/api/plugins/pair-test/pair', approved, cloud)).status).not.toBe(428);
+    expect((await pluginRoutes.request('/api/plugins/pair-test/channel', {}, cloud)).status).toBe(200);
+    // Another plugin's status still asks.
+    expect((await pluginRoutes.request('/api/plugins/web-test/channel', {}, cloud)).status).toBe(428);
   });
 
   it('returns 404 for an unknown plugin and 400 for a bad source', async () => {
