@@ -8,6 +8,7 @@ import { listLiveTools, resetToolBridge } from './tool-bridge.js';
 import { runConformance, unresolvableImports } from './conformance.js';
 import { manifestSchema } from './types.js';
 import pluginRoutes from '../web/api/plugins.js';
+import { cloudCallerEnv } from '../web/middleware.js';
 import { inProcessPlugin, outOfProcessPlugin, tempHome } from './test-fixtures.js';
 
 let env: ReturnType<typeof tempHome>;
@@ -135,10 +136,39 @@ describe('web API', () => {
     expect(list.status).toBe(200);
     expect(((await list.json()) as { items: Array<{ id: string }> }).items.map((i: { id: string }) => i.id)).toContain('web-test');
 
-    expect((await pluginRoutes.request('/api/plugins/web-test/disable', post({}), lan)).status).toBe(428);
+    const off = await pluginRoutes.request('/api/plugins/web-test/disable', post({}), lan);
+    expect(off.status).toBe(428);
+    expect(((await off.json()) as { error: string }).error).toContain('Turn off the plugin web-test');
     expect((await pluginRoutes.request('/api/plugins/web-test', { method: 'DELETE' }, lan)).status).toBe(428);
     expect((await pluginRoutes.request('/api/plugins/web-test', { method: 'DELETE' }, loopback)).status).toBe(200);
     expect(readState().plugins['web-test']).toBeUndefined();
+  });
+
+  it('lets Mercury Cloud install from the catalog only, with the owner\'s approval named for that plugin', async () => {
+    const cloud = cloudCallerEnv();
+    for (const source of [inProcessPlugin(src, { id: 'from-path' }), './from-path', 'https://example.com/p.tgz', 'github:someone/plugin']) {
+      const refused = await pluginRoutes.request('/api/plugins/install', post({ source }), cloud);
+      expect(refused.status).toBe(403);
+    }
+    const asks = await pluginRoutes.request('/api/plugins/install', post({ source: 'weather' }), cloud);
+    expect(asks.status).toBe(428);
+    expect(await asks.json()).toMatchObject({ approvalRequired: true, error: expect.stringContaining('Install the plugin weather') });
+  });
+
+  it('lets Mercury Cloud change a plugin\'s settings but never its keys', async () => {
+    const dir = inProcessPlugin(src, {
+      id: 'set-test',
+      secrets: ['FIXTURE_KEY'],
+      manifest: { settings: { fields: { greeting: { type: 'string', description: 'What it says' }, apiKey: { type: 'secret', secret: 'FIXTURE_KEY', description: 'Its key' } } } },
+    });
+    expect((await pluginRoutes.request('/api/plugins/install', post({ source: dir }), loopback)).status).toBe(200);
+    const cloud = cloudCallerEnv();
+    expect((await pluginRoutes.request('/api/plugins/set-test/settings', post({ key: 'greeting', value: 'Hi' }), cloud)).status).toBe(200);
+    const info = (await (await pluginRoutes.request('/api/plugins/set-test', {}, loopback)).json()) as { plugin: { settings: Array<{ key: string; value: unknown; isSet?: boolean }> } };
+    expect(info.plugin.settings.find((s) => s.key === 'greeting')?.value).toBe('Hi');
+    expect((await pluginRoutes.request('/api/plugins/set-test/settings', post({ key: 'apiKey', value: 'sk-test-0000' }), cloud)).status).toBe(403);
+    const after = (await (await pluginRoutes.request('/api/plugins/set-test', {}, loopback)).json()) as { plugin: { settings: Array<{ key: string; isSet?: boolean }> } };
+    expect(after.plugin.settings.find((s) => s.key === 'apiKey')?.isSet).toBeFalsy();
   });
 
   it('returns 404 for an unknown plugin and 400 for a bad source', async () => {

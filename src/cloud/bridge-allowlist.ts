@@ -15,7 +15,7 @@
 export type BridgeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A group of routes Cloud turns on together, reported in agent.state (bridge.areas). */
-export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards';
+export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards' | 'plugins';
 
 export interface BridgeRoute {
   method: BridgeMethod;
@@ -132,6 +132,22 @@ export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   { method: 'POST', path: '/api/boards/:id/halt-all', area: 'boards' },
   { method: 'GET', path: '/api/boards/:id/feedback', area: 'boards' },
   { method: 'POST', path: '/api/boards/:id/feedback/:feedback/respond', area: 'boards' },
+  // 19.3: plugins (list, health, details; turn on or off and update, each
+  // approved by the owner; settings, keys excepted; install from the catalog
+  // by id, approved by the owner), MCP servers to read, and skills on or off.
+  // Channels (pairing, QR codes), removal and rollback stay on the computer.
+  { method: 'GET', path: '/api/plugins', area: 'plugins' },
+  { method: 'GET', path: '/api/plugins/health', area: 'plugins' },
+  { method: 'GET', path: '/api/plugins/:id', area: 'plugins' },
+  { method: 'POST', path: '/api/plugins/install', area: 'plugins' },
+  { method: 'POST', path: '/api/plugins/:id/enable', area: 'plugins' },
+  { method: 'POST', path: '/api/plugins/:id/disable', area: 'plugins' },
+  { method: 'POST', path: '/api/plugins/:id/update', area: 'plugins' },
+  { method: 'POST', path: '/api/plugins/:id/settings', area: 'plugins' },
+  { method: 'GET', path: '/api/mcp', area: 'plugins' },
+  { method: 'GET', path: '/api/skills', area: 'plugins' },
+  { method: 'POST', path: '/api/skills/:id/activate', area: 'plugins' },
+  { method: 'POST', path: '/api/skills/:id/deactivate', area: 'plugins' },
 ];
 
 /** A `:param` matches one path segment of ordinary characters, never a slash or "..". */

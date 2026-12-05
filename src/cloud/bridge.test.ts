@@ -77,10 +77,20 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('POST', '/api/boards/b1/context/directory')).toBeNull();
     expect(matchBridgeRoute('POST', '/api/boards/b1/generate')).toBeNull();
     expect(matchBridgeRoute('GET', '/api/boards/b1/cards/c4/attachments/att_1/content')).toBeNull();
+    // Plugins: on, off, update and settings; never pairing, removal, rollback or update-all.
+    expect(matchBridgeRoute('POST', '/api/plugins/weather/disable')).toMatchObject({ area: 'plugins' });
+    expect(matchBridgeRoute('POST', '/api/plugins/install')).toMatchObject({ area: 'plugins' });
+    expect(matchBridgeRoute('POST', '/api/plugins/whatsapp/pair')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/plugins/whatsapp/channel')).toBeNull();
+    expect(matchBridgeRoute('DELETE', '/api/plugins/weather')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/plugins/weather/rollback')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/plugins/update')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/skills/install')).toBeNull();
+    expect(matchBridgeRoute('DELETE', '/api/skills/pdf-reader')).toBeNull();
   });
 
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
-    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards'] });
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards', 'plugins'] });
     mode = 'off';
     expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
   });
