@@ -15,7 +15,7 @@
 export type BridgeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A group of routes Cloud turns on together, reported in agent.state (bridge.areas). */
-export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards' | 'plugins';
+export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards' | 'plugins' | 'voice';
 
 export interface BridgeRoute {
   method: BridgeMethod;
@@ -148,6 +148,14 @@ export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   { method: 'GET', path: '/api/skills', area: 'plugins' },
   { method: 'POST', path: '/api/skills/:id/activate', area: 'plugins' },
   { method: 'POST', path: '/api/skills/:id/deactivate', area: 'plugins' },
+  // 19.4: dictation (a recording uploaded through the file relay, transcribed
+  // and deleted) and read-aloud (MP3 back), with the speech set-up's state.
+  // Voice keys, the host's microphone and devices, and live calls stay here.
+  { method: 'GET', path: '/api/transcribe', area: 'voice' },
+  { method: 'POST', path: '/api/transcribe/cloud', area: 'voice' },
+  { method: 'GET', path: '/api/speak', area: 'voice' },
+  { method: 'POST', path: '/api/speak', area: 'voice' },
+  { method: 'GET', path: '/api/voice/providers', area: 'voice' },
 ];
 
 /** A `:param` matches one path segment of ordinary characters, never a slash or "..". */

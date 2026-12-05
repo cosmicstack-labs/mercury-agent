@@ -87,10 +87,17 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('POST', '/api/plugins/update')).toBeNull();
     expect(matchBridgeRoute('POST', '/api/skills/install')).toBeNull();
     expect(matchBridgeRoute('DELETE', '/api/skills/pdf-reader')).toBeNull();
+    // Voice: dictation by upload and read-aloud; never raw audio, keys, the host mic or calls.
+    expect(matchBridgeRoute('POST', '/api/transcribe/cloud')).toMatchObject({ area: 'voice' });
+    expect(matchBridgeRoute('POST', '/api/transcribe')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/speak')).toMatchObject({ area: 'voice' });
+    expect(matchBridgeRoute('PUT', '/api/voice/providers/deepgram')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/voice/control')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/mobile/voice/session')).toBeNull();
   });
 
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
-    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards', 'plugins'] });
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards', 'plugins', 'voice'] });
     mode = 'off';
     expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
   });

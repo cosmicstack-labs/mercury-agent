@@ -1,6 +1,6 @@
-import { mkdir, open, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { artifactStore } from '../artifacts/store.js';
 import { listRenderers, readRendererAsset } from '../plugins/renderers.js';
@@ -115,6 +115,29 @@ export function resolveCloudFile(id: string): { path: string; name: string; mime
   const file = sharedFiles()[id];
   if (!file) return null;
   return { path: file.path, name: file.name, mimeType: file.mimeType };
+}
+
+/**
+ * A file Mercury Cloud uploaded here (an attachment or a dictation, saved
+ * under cloud-attachments), by its id. Never a file the agent shared.
+ */
+export function cloudUpload(id: string): { path: string; name: string; mimeType: string; size: number } | null {
+  const file = sharedFiles()[id];
+  if (!file) return null;
+  const path = resolve(file.path);
+  if (!path.startsWith(resolve(cloudAttachmentsDir()) + sep)) return null;
+  return { path, name: file.name, mimeType: file.mimeType, size: file.size };
+}
+
+/** Delete a file Mercury Cloud uploaded, and forget its id (a dictation isn't kept). */
+export async function deleteCloudUpload(id: string): Promise<void> {
+  const upload = cloudUpload(id);
+  if (!upload) return;
+  delete sharedFiles()[id];
+  await saveSharedFiles();
+  // Each upload has a folder of its own under cloud-attachments (receiveFileFromCloud).
+  const folder = dirname(upload.path);
+  await rm(folder === resolve(cloudAttachmentsDir()) ? upload.path : folder, { recursive: true, force: true }).catch(() => undefined);
 }
 
 /**
