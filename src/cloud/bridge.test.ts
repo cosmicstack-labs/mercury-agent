@@ -46,10 +46,17 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('GET', '/api/artifacts/0b0c8a52-3f2e-4c1a-9d7e-1f2a3b4c5d6e/file')).toMatchObject({ area: 'artifacts' });
     expect(matchBridgeRoute('GET', '/api/artifacts/folder')).toBeNull();
     expect(matchBridgeRoute('POST', '/api/chat/research/plan/rp_123')).toMatchObject({ area: 'research' });
+    // Bots: a bot id, never one of /api/bots/'s own routes (folder returns a host path).
+    expect(matchBridgeRoute('GET', '/api/bots/researcher')).toMatchObject({ area: 'bots' });
+    expect(matchBridgeRoute('GET', '/api/bots/folder')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/bots/events')).toMatchObject({ stream: true });
+    expect(matchBridgeRoute('GET', '/api/bots/researcher/outputs/drafts%2Freport%20v2.md/download')).toMatchObject({ area: 'bots' });
+    expect(matchBridgeRoute('POST', '/api/bots/researcher/permissions')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/bots')).toBeNull();
   });
 
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
-    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'research', 'artifacts', 'media'] });
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'research', 'artifacts', 'media', 'bots'] });
     mode = 'off';
     expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
   });
@@ -126,7 +133,7 @@ describe('api.subscribe', () => {
 
   it('refuses a stream that isn\'t listed', async () => {
     const { sent, send } = recorder();
-    await handleApiSubscribe({ subscriptionId: 's0', path: '/api/bots/events' }, send, vi.fn());
+    await handleApiSubscribe({ subscriptionId: 's0', path: '/api/voice/events' }, send, vi.fn());
     expect(sent).toEqual([{ type: 'api.event', payload: expect.objectContaining({ subscriptionId: 's0', ended: true, status: 403 }) }]);
   });
 

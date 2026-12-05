@@ -15,13 +15,15 @@
 export type BridgeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A group of routes Cloud turns on together, reported in agent.state (bridge.areas). */
-export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media';
+export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots';
 
 export interface BridgeRoute {
   method: BridgeMethod;
   /**
    * The path as in the route file, e.g. /api/bots/:id/inbox. `:uuid` matches
-   * only a UUID, so a sibling route (/api/artifacts/folder) can't pass as an id.
+   * only a UUID, so a sibling route (/api/artifacts/folder) can't pass as an id;
+   * `:bot` only a bot id that isn't one of /api/bots/'s own routes (folder…);
+   * `:file` one path segment, percent-encoded as needed (a deliverable's name).
    */
   path: string;
   area: BridgeArea;
@@ -52,15 +54,47 @@ export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   { method: 'PUT', path: '/api/media/default', area: 'media' },
   { method: 'PUT', path: '/api/media/speech', area: 'media' },
   { method: 'GET', path: '/api/media/jobs', area: 'media' },
+  // 19.1: bots, their live events, inbox and questions; running, stopping and
+  // messaging them; their runs, deliverables and persona. Creating bots,
+  // permissions, tiers, imports and opening folders stay on the computer.
+  { method: 'GET', path: '/api/bots', area: 'bots' },
+  { method: 'GET', path: '/api/bots/events', area: 'bots', stream: true },
+  { method: 'GET', path: '/api/bots/activity', area: 'bots' },
+  { method: 'GET', path: '/api/bots/inbox', area: 'bots' },
+  { method: 'POST', path: '/api/bots/inbox/read', area: 'bots' },
+  { method: 'GET', path: '/api/bots/approvals', area: 'bots' },
+  { method: 'POST', path: '/api/bots/approvals/:id', area: 'bots' },
+  { method: 'GET', path: '/api/bots-cost', area: 'bots' },
+  { method: 'POST', path: '/api/bots-stop-all', area: 'bots' },
+  { method: 'POST', path: '/api/bots-start-all', area: 'bots' },
+  { method: 'GET', path: '/api/bots/:bot', area: 'bots' },
+  { method: 'GET', path: '/api/bots/:bot/journal', area: 'bots' },
+  { method: 'GET', path: '/api/bots/:bot/runs', area: 'bots' },
+  { method: 'GET', path: '/api/bots/:bot/runs/:id', area: 'bots' },
+  { method: 'GET', path: '/api/bots/:bot/outputs', area: 'bots' },
+  { method: 'GET', path: '/api/bots/:bot/outputs/:file/preview', area: 'bots' },
+  { method: 'GET', path: '/api/bots/:bot/outputs/:file/download', area: 'bots' },
+  { method: 'GET', path: '/api/bots/:bot/persona', area: 'bots' },
+  { method: 'GET', path: '/api/bots/:bot/avatar', area: 'bots' },
+  { method: 'POST', path: '/api/bots/:bot/message', area: 'bots' },
+  { method: 'POST', path: '/api/bots/:bot/run', area: 'bots' },
+  { method: 'POST', path: '/api/bots/:bot/stop', area: 'bots' },
+  { method: 'POST', path: '/api/bots/:bot/start', area: 'bots' },
+  { method: 'POST', path: '/api/bots/:bot/enable', area: 'bots' },
+  { method: 'POST', path: '/api/bots/:bot/disable', area: 'bots' },
 ];
 
 /** A `:param` matches one path segment of ordinary characters, never a slash or "..". */
 const SEGMENT = '[A-Za-z0-9_~-][A-Za-z0-9._~-]*';
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+/** /api/bots/<name> routes that aren't a bot (src/web/api/bots.ts). */
+const BOTS_OWN = ['folder', 'outputs', 'tiers', 'import', 'inbox', 'approvals', 'events', 'activity', 'persona-builder', 'plan'];
+const BOT = `(?!(?:${BOTS_OWN.join('|')})$)[a-z0-9][a-z0-9-]{0,47}`;
+const FILE = '[^/]{1,300}';
 
 const COMPILED = BRIDGE_ROUTES.map((route) => ({
   route,
-  pattern: new RegExp(`^${route.path.split('/').map((part) => (part === ':uuid' ? UUID : part.startsWith(':') ? SEGMENT : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`),
+  pattern: new RegExp(`^${route.path.split('/').map((part) => (part === ':uuid' ? UUID : part === ':bot' ? BOT : part === ':file' ? FILE : part.startsWith(':') ? SEGMENT : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`),
 }));
 
 /** The listed route this call is, or null (refused). `path` is the pathname alone, no query. */

@@ -23,7 +23,7 @@ function testApp() {
   app.put('/api/budget', (c) => requireOwner(c, { id: 'test.budget', title: 'Change the budget' }) ?? c.json({ ok: true }));
   app.get('/api/budget', (c) => requireThisComputer(c, 'This') ?? c.json({ ok: true }));
   // Not listed for Cloud.
-  app.get('/api/bots', (c) => c.json({ reached: true }));
+  app.get('/api/permissions', (c) => c.json({ reached: true }));
   return app;
 }
 
@@ -37,7 +37,7 @@ describe('the Mercury Cloud caller', () => {
   });
 
   it('is refused anything not on the bridge list', async () => {
-    const res = await asCloud(testApp(), '/api/bots');
+    const res = await asCloud(testApp(), '/api/permissions');
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ notAllowed: true });
   });
