@@ -15,7 +15,7 @@
 export type BridgeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A group of routes Cloud turns on together, reported in agent.state (bridge.areas). */
-export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings';
+export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards';
 
 export interface BridgeRoute {
   method: BridgeMethod;
@@ -93,6 +93,45 @@ export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   { method: 'POST', path: '/api/bots/:bot/start', area: 'bots' },
   { method: 'POST', path: '/api/bots/:bot/enable', area: 'bots' },
   { method: 'POST', path: '/api/bots/:bot/disable', area: 'bots' },
+  // 19.2: schedules — list, make, edit (time, prompt, pause), delete, run now.
+  // A bot's routines show here too; their ids aren't plain segments, so they
+  // stay the bot's to change.
+  { method: 'GET', path: '/api/schedules', area: 'schedules' },
+  { method: 'POST', path: '/api/schedules', area: 'schedules' },
+  { method: 'PUT', path: '/api/schedules/:id', area: 'schedules' },
+  { method: 'DELETE', path: '/api/schedules/:id', area: 'schedules' },
+  { method: 'POST', path: '/api/schedules/:id/run', area: 'schedules' },
+  // 19.2: what is running now — background commands (output, cancel, clear
+  // finished) and sub-agents (halt all).
+  { method: 'GET', path: '/api/bg', area: 'tasks' },
+  { method: 'GET', path: '/api/bg/:id', area: 'tasks' },
+  { method: 'POST', path: '/api/bg/:id/cancel', area: 'tasks' },
+  { method: 'POST', path: '/api/bg/clear', area: 'tasks' },
+  { method: 'GET', path: '/api/agents', area: 'tasks' },
+  { method: 'POST', path: '/api/agents/halt', area: 'tasks' },
+  // 19.2: kanban boards — boards, cards (Cloud edits a card's task and
+  // priority only), running and halting, the live board, and answers to a
+  // card's questions. Generating a board, attachments and a board's
+  // context (folders, instructions) stay on the computer.
+  { method: 'GET', path: '/api/boards', area: 'boards' },
+  { method: 'POST', path: '/api/boards', area: 'boards' },
+  { method: 'GET', path: '/api/boards/:id', area: 'boards' },
+  { method: 'PATCH', path: '/api/boards/:id', area: 'boards' },
+  { method: 'DELETE', path: '/api/boards/:id', area: 'boards' },
+  { method: 'GET', path: '/api/boards/:id/events', area: 'boards', stream: true },
+  { method: 'POST', path: '/api/boards/:id/activate', area: 'boards' },
+  { method: 'POST', path: '/api/boards/:id/deactivate', area: 'boards' },
+  { method: 'POST', path: '/api/boards/:id/cards', area: 'boards' },
+  { method: 'PATCH', path: '/api/boards/:id/cards/:card', area: 'boards' },
+  { method: 'DELETE', path: '/api/boards/:id/cards/:card', area: 'boards' },
+  { method: 'POST', path: '/api/boards/:id/cards/reorder', area: 'boards' },
+  { method: 'POST', path: '/api/boards/:id/cards/clear-done', area: 'boards' },
+  { method: 'POST', path: '/api/boards/:id/cards/:card/run', area: 'boards' },
+  { method: 'POST', path: '/api/boards/:id/cards/:card/halt', area: 'boards' },
+  { method: 'POST', path: '/api/boards/:id/run-all', area: 'boards' },
+  { method: 'POST', path: '/api/boards/:id/halt-all', area: 'boards' },
+  { method: 'GET', path: '/api/boards/:id/feedback', area: 'boards' },
+  { method: 'POST', path: '/api/boards/:id/feedback/:feedback/respond', area: 'boards' },
 ];
 
 /** A `:param` matches one path segment of ordinary characters, never a slash or "..". */

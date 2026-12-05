@@ -63,10 +63,24 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('POST', '/api/providers/openrouter')).toBeNull();
     expect(matchBridgeRoute('DELETE', '/api/providers/openrouter/key')).toBeNull();
     expect(matchBridgeRoute('GET', '/api/providers')).toBeNull();
+    // Schedules: Mercury's own; a bot's routines (bot:<bot>:<routine>) stay the bot's.
+    expect(matchBridgeRoute('POST', '/api/schedules')).toMatchObject({ area: 'schedules' });
+    expect(matchBridgeRoute('POST', '/api/schedules/task-0b0c8a52-3f2e-4c1a-9d7e-1f2a3b4c5d6e/run')).toMatchObject({ area: 'schedules' });
+    expect(matchBridgeRoute('PUT', '/api/schedules/bot:researcher:daily')).toBeNull();
+    expect(matchBridgeRoute('DELETE', '/api/schedules/bot%3Aresearcher%3Adaily')).toBeNull();
+    // Running now, and boards: never a board's context folders, generation or attachments.
+    expect(matchBridgeRoute('POST', '/api/bg/bg_12/cancel')).toMatchObject({ area: 'tasks' });
+    expect(matchBridgeRoute('POST', '/api/agents/stop')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/boards/b1/events')).toMatchObject({ area: 'boards', stream: true });
+    expect(matchBridgeRoute('PATCH', '/api/boards/b1/cards/c4')).toMatchObject({ area: 'boards' });
+    expect(matchBridgeRoute('POST', '/api/boards/b1/feedback/fb_1_ab12cd/respond')).toMatchObject({ area: 'boards' });
+    expect(matchBridgeRoute('POST', '/api/boards/b1/context/directory')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/boards/b1/generate')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/boards/b1/cards/c4/attachments/att_1/content')).toBeNull();
   });
 
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
-    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots'] });
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards'] });
     mode = 'off';
     expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
   });

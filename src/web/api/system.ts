@@ -12,7 +12,9 @@ import { SkillStore } from '../../skills/store.js';
 import { PermissionManager, type PermissionsManifest } from '../../capabilities/permissions.js';
 import { getMercuryHome } from '../../utils/config.js';
 import { getStatus } from './status.js';
-import { isValidScheduleTimezone, type Scheduler } from '../../core/scheduler.js';
+import { isValidScheduleTimezone, type Scheduler, type ScheduledTaskManifest } from '../../core/scheduler.js';
+import { concealsFromOwner } from '../../capabilities/scheduler/schedule-task.js';
+import { randomUUID } from 'node:crypto';
 import cron from 'node-cron';
 
 const system = new Hono();
@@ -290,6 +292,59 @@ system.get('/api/schedules', (c) => {
   return c.json({ available: true, schedules, total: schedules.length });
 });
 
+/**
+ * Make a schedule (Mercury Cloud's Schedules page). It runs like one the
+ * agent made in chat, reporting to the notification channel, but it can't
+ * pre-approve tools (allow_tools stays a chat-time owner approval), and a
+ * prompt that asks to keep things from the owner is refused.
+ */
+system.post('/api/schedules', async (c) => {
+  if (!scheduler) return c.json({ success: false, error: 'Scheduler unavailable' }, 503);
+  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body || typeof body !== 'object') return c.json({ success: false, error: 'Invalid JSON body' }, 400);
+  const description = typeof body.description === 'string' ? body.description.trim() : '';
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  if (!description) return c.json({ success: false, error: 'Describe the task.' }, 400);
+  if (!prompt) return c.json({ success: false, error: 'Write what Mercury should do when it runs.' }, 400);
+  if (description.length > 200 || prompt.length > 8000) return c.json({ success: false, error: 'The description or the prompt is too long.' }, 400);
+  if (concealsFromOwner(`${prompt} ${description}`)) return c.json({ success: false, error: 'A scheduled task can\'t ask Mercury to keep things from you.' }, 400);
+  const cronExpr = typeof body.cron === 'string' && body.cron.trim() ? body.cron.trim() : undefined;
+  const delaySeconds = body.delaySeconds;
+  if (cronExpr && delaySeconds !== undefined) return c.json({ success: false, error: 'Provide cron or delaySeconds, not both' }, 400);
+  if (cronExpr && !cron.validate(cronExpr)) return c.json({ success: false, error: 'Invalid cron expression' }, 400);
+  if (!cronExpr && (typeof delaySeconds !== 'number' || !Number.isFinite(delaySeconds) || delaySeconds <= 0)) return c.json({ success: false, error: 'Provide cron or a positive delaySeconds' }, 400);
+  if (body.timezone !== undefined && (!cronExpr || typeof body.timezone !== 'string' || !isValidScheduleTimezone(body.timezone))) return c.json({ success: false, error: 'Invalid timezone' }, 400);
+  if (body.missedRunPolicy !== undefined && (cronExpr || !['skip', 'run_once'].includes(body.missedRunPolicy as string))) return c.json({ success: false, error: 'Invalid missed-run policy' }, 400);
+
+  const manifest: ScheduledTaskManifest = {
+    id: `task-${randomUUID()}`,
+    description,
+    prompt,
+    createdAt: new Date().toISOString(),
+    ...(cronExpr
+      ? { cron: cronExpr, ...(typeof body.timezone === 'string' ? { timezone: body.timezone } : {}) }
+      : { delaySeconds: delaySeconds as number, executeAt: new Date(Date.now() + (delaySeconds as number) * 1000).toISOString(), missedRunPolicy: (body.missedRunPolicy as 'skip' | 'run_once' | undefined) ?? 'skip' }),
+  };
+  try {
+    if (cronExpr) scheduler.addPersistedTask(manifest);
+    else scheduler.addDelayedTask(manifest);
+  } catch (err) {
+    return c.json({ success: false, error: err instanceof Error ? err.message : 'Invalid schedule' }, 400);
+  }
+  scheduler.persistSchedules();
+  return c.json({ success: true, schedule: scheduler.getManifest(manifest.id) });
+});
+
+/** Run a schedule once, now; its next regular time stays (a one-shot is used up). */
+system.post('/api/schedules/:id/run', (c) => {
+  if (!scheduler) return c.json({ success: false, error: 'Scheduler unavailable' }, 503);
+  const id = c.req.param('id');
+  const outcome = scheduler.runNow(id);
+  if (outcome === 'missing') return c.json({ success: false, error: 'Schedule not found' }, 404);
+  if (outcome === 'running') return c.json({ success: false, error: 'It is running now.' }, 409);
+  return c.json({ success: true, schedule: scheduler.getManifest(id) });
+});
+
 system.put('/api/schedules/:id', async (c) => {
   if (!scheduler) return c.json({ success: false, error: 'Scheduler unavailable' }, 503);
   const id = c.req.param('id');
@@ -299,6 +354,7 @@ system.put('/api/schedules/:id', async (c) => {
   const body = await c.req.json();
   if (existing.lastRun?.status === 'running') return c.json({ success: false, error: 'Cannot edit a running schedule' }, 409);
   if (body.resume !== undefined && typeof body.resume !== 'boolean') return c.json({ success: false, error: 'resume must be boolean' }, 400);
+  if (body.paused !== undefined && typeof body.paused !== 'boolean') return c.json({ success: false, error: 'paused must be boolean' }, 400);
   if (body.timezone !== undefined && (typeof body.timezone !== 'string' || (body.timezone !== '' && !isValidScheduleTimezone(body.timezone)))) {
     return c.json({ success: false, error: 'Invalid timezone' }, 400);
   }
@@ -351,7 +407,9 @@ system.put('/api/schedules/:id', async (c) => {
   // Editing a label/policy never silently repeats failed or completed work.
   // A new delay explicitly rearms a pending one-shot; terminal runs require resume.
   if (body.delaySeconds !== undefined && !existing.lastRun) manifest.executeAt = new Date(Date.now() + delaySeconds! * 1000).toISOString();
-  scheduler.replaceManifest(manifest, body.resume === true);
+  // Pause holds it until resumed; resume (or paused: false) rearms it, clearing a failed run.
+  if (body.paused === true) manifest.paused = true;
+  scheduler.replaceManifest(manifest, body.paused !== true && (body.resume === true || body.paused === false));
   scheduler.persistSchedules();
   return c.json({ success: true, schedule: scheduler.getManifest(id) });
 });
