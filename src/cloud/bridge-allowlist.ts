@@ -15,7 +15,7 @@
 export type BridgeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A group of routes Cloud turns on together, reported in agent.state (bridge.areas). */
-export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards' | 'plugins' | 'voice' | 'channels' | 'spotify' | 'google';
+export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards' | 'plugins' | 'voice' | 'channels' | 'spotify' | 'google' | 'brain';
 
 export interface BridgeRoute {
   method: BridgeMethod;
@@ -48,6 +48,10 @@ export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   { method: 'GET', path: '/api/providers/settings', area: 'settings' },
   { method: 'PUT', path: '/api/providers/roles', area: 'settings' },
   { method: 'POST', path: '/api/providers/:provider/check', area: 'settings' },
+  // 19.8 (phase 3): a provider on or off, its model, and OpenRouter's routing
+  // (order, quantizations, fallbacks). Keys and addresses are refused from
+  // Cloud (src/web/api/providers.ts).
+  { method: 'POST', path: '/api/providers/:provider', area: 'settings' },
   // 19.6: a chat's research (by its canonical session, or a Cloud turn's request id),
   // "write the report now", research off, and the owner's answer to a research plan.
   { method: 'GET', path: '/api/chat/threads/:uuid/research', area: 'research' },
@@ -182,6 +186,25 @@ export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   { method: 'GET', path: '/api/google', area: 'google' },
   { method: 'POST', path: '/api/google/connect', area: 'google' },
   { method: 'POST', path: '/api/google/disconnect', area: 'google' },
+  // 19.8 (phase 3): the Brain: what Mercury believes about the owner (held,
+  // recently learned, contested; confirm, forget, correct, settle a
+  // contest), the people it knows (their memories; merge two), and the
+  // graph of people and memories. Memories themselves, person checks and
+  // the quarantine stay on the computer.
+  { method: 'GET', path: '/api/brain/status', area: 'brain' },
+  { method: 'GET', path: '/api/brain/beliefs', area: 'brain' },
+  { method: 'GET', path: '/api/brain/beliefs/learned', area: 'brain' },
+  { method: 'GET', path: '/api/brain/beliefs/contested', area: 'brain' },
+  { method: 'POST', path: '/api/brain/beliefs/settle', area: 'brain' },
+  { method: 'GET', path: '/api/brain/beliefs/:uuid', area: 'brain' },
+  { method: 'POST', path: '/api/brain/beliefs/:uuid/confirm', area: 'brain' },
+  { method: 'POST', path: '/api/brain/beliefs/:uuid/forget', area: 'brain' },
+  { method: 'POST', path: '/api/brain/beliefs/:uuid/correct', area: 'brain' },
+  { method: 'GET', path: '/api/brain/persons', area: 'brain' },
+  { method: 'GET', path: '/api/brain/persons/:person', area: 'brain' },
+  { method: 'GET', path: '/api/brain/persons/:person/memories', area: 'brain' },
+  { method: 'POST', path: '/api/brain/persons/:person/merge', area: 'brain' },
+  { method: 'GET', path: '/api/brain/graph/v2', area: 'brain' },
 ];
 
 /** A `:param` matches one path segment of ordinary characters, never a slash or "..". */
@@ -191,10 +214,12 @@ const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-
 const BOTS_OWN = ['folder', 'outputs', 'tiers', 'import', 'inbox', 'approvals', 'events', 'activity', 'persona-builder', 'plan'];
 const BOT = `(?!(?:${BOTS_OWN.join('|')})$)[a-z0-9][a-z0-9-]{0,47}`;
 const FILE = '[^/]{1,300}';
+/** A person id in the Brain, never /api/brain/persons/'s own routes. */
+const PERSON = `(?!checks$)${'[A-Za-z0-9_~-][A-Za-z0-9._~-]*'}`;
 
 const COMPILED = BRIDGE_ROUTES.map((route) => ({
   route,
-  pattern: new RegExp(`^${route.path.split('/').map((part) => (part === ':uuid' ? UUID : part === ':bot' ? BOT : part === ':file' ? FILE : part.startsWith(':') ? SEGMENT : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`),
+  pattern: new RegExp(`^${route.path.split('/').map((part) => (part === ':uuid' ? UUID : part === ':bot' ? BOT : part === ':file' ? FILE : part === ':person' ? PERSON : part.startsWith(':') ? SEGMENT : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`),
 }));
 
 /** The listed route this call is, or null (refused). `path` is the pathname alone, no query. */

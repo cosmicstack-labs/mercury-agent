@@ -60,7 +60,8 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('PUT', '/api/permissions')).toBeNull();
     expect(matchBridgeRoute('PUT', '/api/providers/roles')).toMatchObject({ area: 'settings' });
     expect(matchBridgeRoute('POST', '/api/providers/openrouter/check')).toMatchObject({ area: 'settings' });
-    expect(matchBridgeRoute('POST', '/api/providers/openrouter')).toBeNull();
+    // Saving a provider: on or off, model, routing (the route refuses keys and addresses from Cloud).
+    expect(matchBridgeRoute('POST', '/api/providers/openrouter')).toMatchObject({ area: 'settings' });
     expect(matchBridgeRoute('DELETE', '/api/providers/openrouter/key')).toBeNull();
     expect(matchBridgeRoute('GET', '/api/providers')).toBeNull();
     // Schedules: Mercury's own; a bot's routines (bot:<bot>:<routine>) stay the bot's.
@@ -101,10 +102,17 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('POST', '/api/spotify/pause')).toMatchObject({ area: 'spotify' });
     expect(matchBridgeRoute('GET', '/api/spotify/devices')).toBeNull();
     expect(matchBridgeRoute('POST', '/api/google/connect')).toMatchObject({ area: 'google' });
+    // Brain: beliefs by UUID (not "learned"), people, never memories themselves or the quarantine.
+    expect(matchBridgeRoute('POST', '/api/brain/beliefs/0b0c8a52-3f2e-4c1a-9d7e-1f2a3b4c5d6e/correct')).toMatchObject({ area: 'brain' });
+    expect(matchBridgeRoute('POST', '/api/brain/beliefs/learned/confirm')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/brain/persons/per_lx9k2abc/merge')).toMatchObject({ area: 'brain' });
+    expect(matchBridgeRoute('GET', '/api/brain/persons/checks')).toBeNull();
+    expect(matchBridgeRoute('DELETE', '/api/brain/memory/m1')).toBeNull();
+    expect(matchBridgeRoute('POST', '/api/brain/quarantine/q1/restore')).toBeNull();
   });
 
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
-    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards', 'plugins', 'voice', 'channels', 'spotify', 'google'] });
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards', 'plugins', 'voice', 'channels', 'spotify', 'google', 'brain'] });
     mode = 'off';
     expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
   });

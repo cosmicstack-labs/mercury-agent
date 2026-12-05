@@ -280,6 +280,12 @@ providers.post('/api/providers/:name', async (c) => {
   const name = c.req.param('name');
   if (!isName(name)) return c.json({ error: 'Unknown provider' }, 400);
   const body = (await c.req.json().catch(() => ({}))) as { apiKey?: unknown; baseUrl?: unknown; model?: unknown; enabled?: unknown; routing?: unknown };
+  // Mercury Cloud turns a provider on or off, picks its model and OpenRouter's routing:
+  // keys and server addresses are set on this computer, never sent through Cloud.
+  if (principalOf(c)?.kind === 'cloud') {
+    const other = Object.keys(body).find((key) => key !== 'enabled' && key !== 'model' && key !== 'routing');
+    if (other) return c.json({ error: 'Mercury Cloud can turn a provider on or off and choose its model and routing. Set keys and addresses in Mercury on this computer.', field: other, notAllowed: true }, 403);
+  }
   const config = loadConfig();
   const p = config.providers[name];
   const meta = PROVIDER_META[name];

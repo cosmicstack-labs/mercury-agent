@@ -133,6 +133,21 @@ describe('providers settings', () => {
     expect(catalog.fn.mock.calls[0][1]).toMatchObject({ apiKey: 'sk-saveddeepseekkey0000000000', baseUrl: 'https://api.deepseek.com/v1' });
   });
 
+  it('lets Mercury Cloud turn a provider on or off and set its model or routing, never a key or address', async () => {
+    const asCloud = (body: unknown) => providers.request('http://mercury-cloud.invalid/api/providers/deepseek', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    }, cloudCallerEnv());
+    for (const body of [{ apiKey: 'sk-otherkey00000000000000000' }, { baseUrl: 'http://192.168.1.10:8080/v1' }, { model: 'deepseek-chat', apiKey: '' }]) {
+      expect((await asCloud(body)).status).toBe(403);
+    }
+    expect(yaml()).toContain('sk-saveddeepseekkey0000000000');
+    expect(yaml()).toContain('https://api.deepseek.com/v1');
+    const res = await asCloud({ model: 'deepseek-reasoner' });
+    expect(res.status).toBe(200);
+    expect(yaml()).toContain('deepseek-reasoner');
+    expect((await asCloud({ model: 'deepseek-chat' })).status).toBe(200);
+  });
+
   it('refreshes the account catalog during an explicit ChatGPT check', async () => {
     catalog.fn.mockResolvedValue({ recommendedModel: 'gpt-6.2-sol', models: ['gpt-6.1-sol'] });
     const res = await call('POST', '/api/providers/chatgptWeb/check');
