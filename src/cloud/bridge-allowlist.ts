@@ -15,7 +15,7 @@
 export type BridgeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A group of routes Cloud turns on together, reported in agent.state (bridge.areas). */
-export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots';
+export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings';
 
 export interface BridgeRoute {
   method: BridgeMethod;
@@ -34,9 +34,20 @@ export interface BridgeRoute {
 export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   // 19.0: what the agent is doing (provider, model, mode, tokens).
   { method: 'GET', path: '/api/status', area: 'status' },
-  // 19.8 (phase 1): the daily budget and saver mode.
+  // 19.8 (phase 1): the daily budget, saver mode and bot limits, and tokens day by day.
   { method: 'GET', path: '/api/budget', area: 'budget' },
   { method: 'PUT', path: '/api/budget', area: 'budget' },
+  { method: 'GET', path: '/api/usage/history', area: 'budget' },
+  // 19.8 (phase 1): the permission mode (a workspace change still asks the
+  // owner), the tool permissions to read, and which provider and model do
+  // which job. A provider check from Cloud tests only the saved settings
+  // (src/web/api/providers.ts); keys and addresses are set on the computer.
+  { method: 'GET', path: '/api/chat/settings', area: 'settings' },
+  { method: 'PUT', path: '/api/chat/settings', area: 'settings' },
+  { method: 'GET', path: '/api/permissions', area: 'settings' },
+  { method: 'GET', path: '/api/providers/settings', area: 'settings' },
+  { method: 'PUT', path: '/api/providers/roles', area: 'settings' },
+  { method: 'POST', path: '/api/providers/:provider/check', area: 'settings' },
   // 19.6: a chat's research (by its canonical session, or a Cloud turn's request id),
   // "write the report now", research off, and the owner's answer to a research plan.
   { method: 'GET', path: '/api/chat/threads/:uuid/research', area: 'research' },

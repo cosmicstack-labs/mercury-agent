@@ -1,4 +1,5 @@
 import { requireOwner } from '../owner-gate.js';
+import { principalOf } from '../middleware.js';
 import { Hono } from 'hono';
 import { getActiveProviders, isProviderConfigured, loadConfig, saveConfig, type MercuryConfig, type ProviderConfig, type ProviderName, type ProviderRouting } from '../../utils/config.js';
 import { PROVIDER_META, validateApiKey, validateBaseUrl, validateModelName } from '../../providers/provider-meta.js';
@@ -202,6 +203,11 @@ providers.post('/api/providers/:name/check', async (c) => {
   const name = c.req.param('name');
   if (!isName(name)) return c.json({ ok: false, error: 'Unknown provider' }, 400);
   const body = (await c.req.json().catch(() => ({}))) as { apiKey?: unknown; baseUrl?: unknown };
+  // Mercury Cloud lists the models of what is saved, nothing more: it never
+  // sends a key, and never points this computer at another address.
+  if (principalOf(c)?.kind === 'cloud' && (body.apiKey !== undefined || body.baseUrl !== undefined)) {
+    return c.json({ ok: false, error: 'Mercury Cloud can check only the saved settings. Change keys and addresses on this computer.' }, 403);
+  }
   const config = loadConfig();
   const pc = draft(config.providers[name], body, { forCheck: true });
   const issues = PROVIDER_META[name].signInOnly ? [] : problems(name, pc, body);

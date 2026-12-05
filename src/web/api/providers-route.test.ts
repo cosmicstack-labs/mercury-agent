@@ -31,6 +31,7 @@ const catalog = vi.hoisted(() => ({ fn: vi.fn() }));
 vi.mock('../../utils/provider-models.js', () => ({ fetchProviderModelCatalog: catalog.fn }));
 
 import providers, { setFirstProviderHandler, setProvidersReload } from './providers.js';
+import { cloudCallerEnv } from '../middleware.js';
 
 function call(method: string, path: string, body?: unknown) {
   return providers.request(`http://127.0.0.1${path}`, {
@@ -111,6 +112,25 @@ describe('providers settings', () => {
     expect(catalog.fn.mock.calls[0][1].apiKey).toBe('sk-ant-abcdefghijklmnopqrstuvwx');
     expect(catalog.fn.mock.calls[0][2]).toEqual({ limit: 5000 });
     expect(yaml()).not.toContain('sk-ant-abcdefghijklmnopqrstuvwx');
+  });
+
+  it('lets Mercury Cloud check only the saved settings: no key, no other address', async () => {
+    const asCloud = (body?: unknown) => providers.request('http://mercury-cloud.invalid/api/providers/deepseek/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }, cloudCallerEnv());
+    for (const body of [{ apiKey: 'sk-otherkey00000000000000000' }, { baseUrl: 'http://192.168.1.10:8080/v1' }]) {
+      const refused = await asCloud(body);
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({ ok: false });
+    }
+    expect(catalog.fn).not.toHaveBeenCalled();
+
+    catalog.fn.mockResolvedValue({ recommendedModel: 'deepseek-chat', models: ['deepseek-reasoner'] });
+    const saved = await asCloud();
+    expect(await saved.json()).toMatchObject({ ok: true, models: ['deepseek-chat', 'deepseek-reasoner'] });
+    expect(catalog.fn.mock.calls[0][1]).toMatchObject({ apiKey: 'sk-saveddeepseekkey0000000000', baseUrl: 'https://api.deepseek.com/v1' });
   });
 
   it('refreshes the account catalog during an explicit ChatGPT check', async () => {

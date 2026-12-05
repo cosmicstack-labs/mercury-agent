@@ -53,10 +53,20 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('GET', '/api/bots/researcher/outputs/drafts%2Freport%20v2.md/download')).toMatchObject({ area: 'bots' });
     expect(matchBridgeRoute('POST', '/api/bots/researcher/permissions')).toBeNull();
     expect(matchBridgeRoute('POST', '/api/bots')).toBeNull();
+    // Settings: the permission mode and model jobs; tool permissions to read only; no keys.
+    expect(matchBridgeRoute('GET', '/api/usage/history')).toMatchObject({ area: 'budget' });
+    expect(matchBridgeRoute('PUT', '/api/chat/settings')).toMatchObject({ area: 'settings' });
+    expect(matchBridgeRoute('GET', '/api/permissions')).toMatchObject({ area: 'settings' });
+    expect(matchBridgeRoute('PUT', '/api/permissions')).toBeNull();
+    expect(matchBridgeRoute('PUT', '/api/providers/roles')).toMatchObject({ area: 'settings' });
+    expect(matchBridgeRoute('POST', '/api/providers/openrouter/check')).toMatchObject({ area: 'settings' });
+    expect(matchBridgeRoute('POST', '/api/providers/openrouter')).toBeNull();
+    expect(matchBridgeRoute('DELETE', '/api/providers/openrouter/key')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/providers')).toBeNull();
   });
 
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
-    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'research', 'artifacts', 'media', 'bots'] });
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots'] });
     mode = 'off';
     expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
   });
