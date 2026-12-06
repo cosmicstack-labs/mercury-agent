@@ -43,6 +43,7 @@ import { resolveToolPath, type CwdSource } from '../capabilities/filesystem/reso
 import type {
   BotLiveState,
   BotManifest,
+  BotScheduleConfig,
   BotRunRecord,
   BotStatusSummary,
   BotTrigger,
@@ -147,7 +148,7 @@ type BotSchedulerLike = {
   addDelayedTask(m: { id: string; description: string; prompt: string; delaySeconds?: number; executeAt?: string; botId?: string; createdAt: string }): void;
   addPersistedTask(m: { id: string; cron: string; description: string; prompt: string; botId?: string; createdAt: string }): void;
   persistSchedules(): void;
-  getManifests(): Array<{ id: string; botId?: string }>;
+  getManifests(): Array<{ id: string; botId?: string; cron?: string; prompt?: string }>;
   removeTask(id: string): void;
 };
 
@@ -343,7 +344,10 @@ export class BotManager {
     };
     // Periodic due-sweep: retry-backoff jobs re-enter the in-memory queues
     // when their run_after elapses (also covers crash-restart backoffs).
-    this.dueTimer = setInterval(() => { this.resumeDueJobs(); this.sweepTaskDeadlines(); }, 30_000);
+    // It also brings the scheduler in line with each bot.yaml, so a routine
+    // added by any path (chat, file edit, API create, bundle import) starts
+    // without a restart.
+    this.dueTimer = setInterval(() => { this.resumeDueJobs(); this.sweepTaskDeadlines(); this.reconcileRoutines(); }, 30_000);
     this.dueTimer.unref?.();
     // Retention janitor: on boot + once a day, cool down aged files in the
     // fleet-shared folder into the archive and expire the archive (disabled
@@ -1937,6 +1941,53 @@ export class BotManager {
       });
     }
     scheduler.persistSchedules();
+  }
+
+  /**
+   * Make the scheduler match every bot's declared routines (bot.yaml), however
+   * the file changed: a bot created from chat, a hand edit, an API create, a
+   * bundle import, `/bots edit`. Missing or changed routines are registered
+   * (run state is kept), and declared routines a bot no longer has, or that
+   * belong to a disabled bot, are removed. Routines a bot made for itself
+   * (bot_schedule: `self-` / `routine-` ids) are never touched. Returns how
+   * many tasks changed.
+   */
+  reconcileRoutines(): number {
+    const scheduler = this.scheduler;
+    if (!scheduler) return 0;
+    let changed = 0;
+    try {
+      const tasks = new Map(scheduler.getManifests().map((t) => [t.id, t] as const));
+      for (const manifest of this.store.list()) {
+        const prefix = `bot:${manifest.id}:`;
+        const wanted = new Map<string, BotScheduleConfig>();
+        if (manifest.enabled) {
+          for (const r of manifest.schedules ?? []) {
+            if (r?.name && isValidCronExpression(r.cron)) wanted.set(`${prefix}${r.name}`, r);
+          }
+        }
+        for (const [id, r] of wanted) {
+          const t = tasks.get(id);
+          if (t && t.cron === r.cron && t.prompt === r.prompt) continue;
+          scheduler.addPersistedTask({ id, cron: r.cron, description: r.name, prompt: r.prompt, botId: manifest.id, createdAt: new Date().toISOString() });
+          changed++;
+        }
+        for (const t of tasks.values()) {
+          if (t.botId !== manifest.id || !t.id.startsWith(prefix) || !t.cron || wanted.has(t.id)) continue;
+          const rest = t.id.slice(prefix.length);
+          if (rest.startsWith('self-') || rest.startsWith('routine-')) continue;
+          scheduler.removeTask(t.id);
+          changed++;
+        }
+      }
+      if (changed > 0) {
+        scheduler.persistSchedules();
+        logger.info({ changed }, 'Bot routines synced with bot.yaml');
+      }
+    } catch (err: any) {
+      logger.warn({ err: err?.message }, 'Bot routine sync failed');
+    }
+    return changed;
   }
 
   // ---- control plane -------------------------------------------------------

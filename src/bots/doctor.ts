@@ -151,7 +151,7 @@ export function runBotDoctor(deps: DoctorDeps): DoctorReport {
           botId: manifest.id,
           severity: 'warning',
           check: 'schedule-registered',
-          detail: `Routine "${routine.name}" is configured in bot.yaml but not registered in the scheduler — run \`mercury restart\` to register bot routines`,
+          detail: `Routine "${routine.name}" is configured in bot.yaml but not registered in the scheduler — Mercury picks it up within a minute; if this stays, the routine's cron or prompt is invalid`,
         });
       }
     }

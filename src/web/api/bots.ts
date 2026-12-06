@@ -153,6 +153,8 @@ app.post('/api/bots', async (c: any) => {
       botManager.store.writePermissions(manifest.id, tierPermissionsFile(body.tier as PermissionTier));
     }
     botManager.invalidateRuntime(manifest.id);
+    // Routines in the new bot.yaml start now, not at the next restart.
+    botManager.reconcileRoutines();
     return c.json({ bot: manifest }, 201);
   } catch (err: any) {
     return c.json({ error: err?.message ?? 'Failed to create bot' }, 400);
