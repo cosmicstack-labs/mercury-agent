@@ -338,6 +338,7 @@ export async function handleBotsCommand(agent: Agent, trimmed: string, msg: Chan
       }
       bm.store.save(manifest);
       bm.invalidateRuntime(target);
+      bm.reconcileRoutines();
       await channel.send(`✏️ **${target}**.${path} = ${result.display}`, channelId);
     } catch (err: any) {
       await channel.send(`Failed: ${err?.message}`, channelId);
