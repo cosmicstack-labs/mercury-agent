@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.android)
@@ -13,14 +15,32 @@ android {
     applicationId = "sh.mercuryagent.android"
     minSdk = 29
     targetSdk = 36
+    // Every upload to Google Play needs a higher versionCode.
     versionCode = 1
-    versionName = "0.1.0"
+    versionName = "1.0.0"
     // The voice engine is built for phones (arm64) and emulators (x86_64) only.
     ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
   }
 
+  // Google Play: the upload key signs release builds; Play re-signs them with the app's key
+  // (Play App Signing). The key and its passwords never live in the repo: they are read from
+  // ~/.mercury-signing/upload.properties (or -Pmercury.signing=<file>) with storeFile,
+  // storePassword, keyAlias, keyPassword. Without it a release build is unsigned.
+  val signingFile = providers.gradleProperty("mercury.signing").orNull?.let(::file)
+    ?: file("${System.getProperty("user.home")}/.mercury-signing/upload.properties")
+  val upload = signingFile.takeIf { it.isFile }?.let { f ->
+    val p = Properties().apply { f.inputStream().use(::load) }
+    signingConfigs.create("upload") {
+      storeFile = File(p.getProperty("storeFile")).let { if (it.isAbsolute) it else File(f.parentFile, it.path) }
+      storePassword = p.getProperty("storePassword")
+      keyAlias = p.getProperty("keyAlias")
+      keyPassword = p.getProperty("keyPassword")
+    }
+  }
+
   buildTypes {
     release {
+      signingConfig = upload
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

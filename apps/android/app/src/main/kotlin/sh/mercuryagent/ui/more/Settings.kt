@@ -220,6 +220,12 @@ fun SettingsScreen(
     }
     item {
       ListItem(
+        headlineContent = { Text("Privacy policy") }, trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
+        modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mercuryagent.sh/privacy"))) },
+      )
+    }
+    item {
+      ListItem(
         headlineContent = { Text("Source on GitHub") }, trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
         modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/cosmicstack-labs/mercury-agent"))) },
       )
@@ -227,13 +233,15 @@ fun SettingsScreen(
   }
 
   editing?.let { c ->
-    sh.mercuryagent.ui.connect.EditMercurySheet(c, onDismiss = { editing = null }) { n, l -> store.update(c.id, n, l); editing = null }
+    sh.mercuryagent.ui.connect.EditMercurySheet(
+      c, onDismiss = { editing = null }, onRemove = { editing = null; container.scope.launch { store.remove(c.id) } },
+    ) { n, l -> store.update(c.id, n, l); editing = null }
   }
   if (confirm) AlertDialog(
     onDismissRequest = { confirm = false },
     title = { Text("Disconnect from ${connection.name}?") },
     text = { Text("This phone's device token is revoked on that Mercury. You can connect again any time.") },
-    confirmButton = { TextButton(onClick = { confirm = false; scope.launch { store.remove(connection.id) } }) { Text("Disconnect", color = MaterialTheme.colorScheme.error) } },
+    confirmButton = { TextButton(onClick = { confirm = false; container.scope.launch { store.remove(connection.id) } }) { Text("Disconnect", color = MaterialTheme.colorScheme.error) } },
     dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
   )
 }
