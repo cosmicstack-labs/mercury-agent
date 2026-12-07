@@ -983,3 +983,18 @@
   - A copy of every file Mercury changes is kept for two weeks (bounded by the caps above).
   - Each `run_command` gains a parse and, for commands that write, a copy of their targets before they run.
   - Shell commands are covered as far as they can be read; the owner is told exactly what Undo could not reverse.
+
+## ADR-055: Recall by meaning, on the provider the owner already uses
+
+- **Status:** accepted, 2026-12-07.
+- **Context:** Belief recall was SQLite FTS5 only. A question worded differently from the stored belief found nothing ("my deployment preference" vs "prefers Docker over Kubernetes"). A public review of Mercury (Zhihu, 2026-05-01) made this its main point, and it still held. Mercury runs on better-sqlite3, `bun:sqlite` (single-file builds) and `node:sqlite` (Termux, no toolchain), so a native vector extension or an on-device ONNX model would not run everywhere, and bundling one would roughly double the install.
+- **Decision:**
+  - Each belief in use gets an embedding from an OpenAI-compatible `/embeddings` endpoint, stored as a Float32 blob in `belief_vectors` (keyed by belief, model and a hash of its text, so a reworded belief is embedded again and vectors from different models are never compared).
+  - The embedder is the default chat provider's when it has one (OpenAI, OpenRouter, Gemini, local Ollama), or `memory.embeddings.provider` / `.model`; `enabled: false` turns it off. A key for another provider is never used on its own: belief text already goes to the chat provider, and to no one else.
+  - Recall embeds the owner's message (1.5 s limit, small cache), scans the vectors in memory (cosine ≥ 0.3), and fuses that list with the keyword list by reciprocal rank; held and confirmed beliefs first, then candidates, as before.
+  - Fail-open: a timeout uses keywords for that turn; an error uses keywords for 30 minutes and logs one warning.
+- **Consequences:**
+  - One embedding call per turn on the way to the first token (usually well under the limit), plus background calls for new or edited beliefs, batched 64 at a time.
+  - Providers without embeddings (Anthropic, DeepSeek) keep keyword recall unless the owner names an embedding provider.
+  - Bots still recall by keyword (`retrieveRelevant`); moving them over is a follow-up.
+

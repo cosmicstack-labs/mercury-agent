@@ -1,3 +1,4 @@
+import { resolveEmbedder } from '../memory/belief-vectors.js';
 import { generateText, streamText, stepCountIs } from 'ai';
 import path from 'node:path';
 import { homedir, tmpdir } from 'node:os';
@@ -3701,9 +3702,10 @@ export class Agent {
       try {
         const words = ownerWords(msg.content);
         const selfAsk = asksAboutSelf(words);
+        this.syncEmbedder();
         const relevant = selfAsk
           ? this.userMemory.beliefs.strongest(12)
-          : this.userMemory.beliefs.searchRelevant(words, beliefsForBudget(this.tokenBudget.getUsagePercentage()));
+          : await this.userMemory.relevantBeliefs(words, beliefsForBudget(this.tokenBudget.getUsagePercentage()));
         if (relevant.length > 0) {
           // Only sure beliefs earn "acted on without objection" credit;
           // a candidate the model happened to see proves nothing yet.
@@ -6100,6 +6102,18 @@ export class Agent {
     };
   }
   private warnedLearningProvider = false;
+
+  /**
+   * Meaning-based recall follows the chat provider (ADR-055): re-resolved per
+   * turn so a /models switch or a config reload takes effect; a no-op when
+   * the embedder did not change.
+   */
+  private syncEmbedder(): void {
+    if (!this.userMemory) return;
+    let current: string | undefined;
+    try { current = this.providers.getDefault().name; } catch { current = undefined; }
+    this.userMemory.setEmbedder(resolveEmbedder(this.config, current));
+  }
 
   /** Suggestions for a new chat (learning/suggestions.ts): refreshed from the heartbeat, a few times a day at most. */
   readonly suggestions = new SuggestionEngine({

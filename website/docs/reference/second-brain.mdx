@@ -36,7 +36,7 @@ What it learns are *working traits* that change how Mercury behaves: reply lengt
 ## How it works
 
 1. **Extraction** — After each turn, a strict extractor turns what you said and did into belief operations: create, support, contradict, or nothing at all. Mercury's own replies are never evidence about you.
-2. **Retrieval** — Before each message, up to 5 beliefs relevant to it (with their confidence and context) go into the prompt, and the "About you" / "How to work with you" brief sits in every prompt.
+2. **Retrieval** — Before each message, the beliefs relevant to it (with their confidence and context) go into the prompt: up to 8 while today's token budget has room, 5 past half, 2 near the end. They are found by keywords *and* by meaning (see [Recall by meaning](#recall-by-meaning)). The "About you" / "How to work with you" brief sits in every prompt.
 3. **Reflection** — After every hour of activity and at shutdown, one model pass reads your messages across sessions: it infers working traits, merges duplicates, flags contradictions, rewrites the brief, and lets faded beliefs retire.
 4. **Decay** — Confidence fades per kind (a fact over a year, a preference over months, a trait over weeks) unless the belief is seen again; what you stated outright never fades. A belief retires only when it faded *and* was contradicted or went stale for two half-lives.
 
@@ -44,23 +44,25 @@ What it learns are *working traits* that change how Mercury behaves: reply lengt
 
 **Upgrading from an older Mercury.** The first boot after the upgrade copies `second-brain.db` to `second-brain.pre-owner-model.db` next to it, then moves your memories into beliefs: real ones become candidates (or held, when they had been seen more than once); rows that were Mercury's own replies, credentials or templated filler are quarantined, never deleted, and wait in the dashboard under *Quarantined* with a Restore button. Nothing you could see before disappears, `/memory` and the dashboard keep working, and a reflection pass two minutes after that boot judges the migrated candidates against your real sessions.
 
-## Memory Tiers
+## Retired beliefs
 
-Mercury models memory in two tiers, mirroring how human memory works:
+A belief that faded and was contradicted, or went stale for two half-lives, is **retired**, not deleted: it leaves the prompt but stays in the database, searchable with `search_memory` and listed in the dashboard. A belief that was replaced links to the one that replaced it, with its evidence. Only `/memory forget` (or Delete in the dashboard) removes one from use, and that is your call.
 
-| Tier | Scope values | Behavior |
-|------|--------------|----------|
-| **Conscious** | `durable`, `active` | Always available for retrieval. Top-of-mind. |
-| **Subconscious** | `subconscious` | Out of active recall. Confidence does **not** decay here. Recalled automatically when relevant to the current conversation. |
+## Recall by meaning
 
-### Subconscious mechanics
+Keyword search alone only finds a belief that shares words with your question: "what was my deployment preference?" would miss "Prefers Docker over Kubernetes". So each belief also gets an embedding, a list of numbers that places sentences with similar meaning close together, and recall merges the keyword matches with the beliefs nearest in meaning. A belief on both lists ranks first.
 
-- After **30 days** without being referenced, an active memory is moved to the subconscious instead of being deleted.
-- Subconscious memories are preserved with their original confidence — no further decay applies while they sit there.
-- During retrieval, if conscious results are weak, Mercury also searches the subconscious and surfaces the strongest matches. When a subconscious memory is recalled into a relevant conversation, it is **promoted back to the conscious tier**.
-- Subconscious memories are only hard-deleted if explicitly dismissed. Otherwise they remain available forever.
+The embeddings come from **the provider you already chat with**, when it offers them: OpenAI, OpenRouter, Gemini, or a local Ollama (`ollama pull nomic-embed-text`). Your beliefs already go to that provider in every prompt, so this sends nothing to anyone new, and Mercury never uses some other provider just because its key is set. With a provider that has no embeddings (Anthropic, DeepSeek and others), recall stays keyword-only unless you choose one:
 
-This is why Mercury can resurface "I told you that two years ago" facts without polluting day-to-day reasoning.
+```yaml
+memory:
+  embeddings:
+    provider: openai                 # any name from `providers`
+    model: text-embedding-3-small    # optional; the usual model is picked per provider
+    # enabled: false                 # keyword recall only
+```
+
+Vectors are stored in the same `second-brain.db`, next to the beliefs. New and edited beliefs are embedded in the background. If the provider is slow, that turn uses keywords; if it fails (a missing model, a bad key), Mercury says so once in the log and uses keywords for half an hour before trying again.
 
 ## Memory Types
 
@@ -177,7 +179,7 @@ Second Brain is **enabled by default**. To disable it:
 
 When disabled, Mercury falls back to basic long-term fact search (JSONL, text-match only). No extraction, no consolidation, no SQLite.
 
-All data is stored locally in `~/.mercury/memory/second-brain/second-brain.db` (SQLite). Nothing leaves your machine.
+All data is stored locally in `~/.mercury/memory/second-brain/second-brain.db` (SQLite). What leaves your machine is what any prompt carries: the relevant beliefs go to your chat provider with each message, and, with [recall by meaning](#recall-by-meaning) on, belief text and your message go to the same provider's embedding endpoint.
 
 ## Troubleshooting
 

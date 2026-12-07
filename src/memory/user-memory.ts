@@ -2,6 +2,7 @@ import type { MercuryConfig } from '../utils/config.js';
 import { getMemoryDir } from '../utils/config.js';
 import { SecondBrainDB, type MemoryRow, type PersonListRow, type PersonGraph, type PersonKind } from './second-brain-db.js';
 import { BeliefStore, type Belief, type BeliefKind } from './beliefs.js';
+import { BeliefVectorStore, MIN_MEANING_SCORE, SemanticRecall, type Embedder } from './belief-vectors.js';
 import { looksLikeSecret } from '../learning/text.js';
 import { join } from 'node:path';
 import { copyFileSync, existsSync } from 'node:fs';
@@ -118,6 +119,9 @@ export class UserMemoryStore {
 
   /** The owner's own names: never a person, always "you". */
   private ownerNames: Set<string>;
+  private vectors: BeliefVectorStore;
+  private semantic: SemanticRecall | null = null;
+  private lastIndexAt = 0;
   /** Last knowledge map per mode, rebuilt only when the brain changed. */
   private mapCache = new Map<string, { key: string; value: KnowledgeMapResult }>();
 
@@ -132,6 +136,8 @@ export class UserMemoryStore {
     this.beliefs = new BeliefStore(this.db.connection, userKey);
     this.beliefs.init();
     this.beliefs.setOwnerNames(this.ownerNames);
+    this.vectors = new BeliefVectorStore(this.db.connection);
+    this.vectors.init();
     try {
       // The one-time move into beliefs (ADR-026) happens on the first boot
       // after an upgrade. A copy of the database goes next to it first, so an
@@ -446,6 +452,40 @@ export class UserMemoryStore {
    * path injects beliefs itself; this serves the bots and anything else that
    * wants one call.
    */
+  /**
+   * Turn on meaning-based recall with this embedder (null turns it off), and
+   * start embedding the beliefs that have no vector yet.
+   */
+  setEmbedder(embedder: Embedder | null): void {
+    if (this.semantic?.model === embedder?.id) return;
+    this.semantic = embedder ? new SemanticRecall(embedder, this.vectors, this.userKey) : null;
+    if (this.semantic) {
+      logger.info({ embedder: embedder!.id }, 'Memory: meaning-based recall on');
+      void this.semantic.index();
+    }
+  }
+
+  /** Embed beliefs learned or edited since the last run (no-op without an embedder). */
+  indexVectors(): Promise<number> {
+    return this.semantic ? this.semantic.index() : Promise.resolve(0);
+  }
+
+  /**
+   * Beliefs relevant to a message: keyword matches merged with the nearest by
+   * meaning when an embedder is set, keyword-only otherwise or when the
+   * question could not be embedded in time.
+   */
+  async relevantBeliefs(query: string, limit = 5): Promise<Array<Belief & { confidence: number }>> {
+    const semantic = this.semantic;
+    if (!semantic) return this.beliefs.searchRelevant(query, limit);
+    const vec = await semantic.embedQuery(query);
+    // New and edited beliefs get their vectors in the background, at most once a minute.
+    if (Date.now() - this.lastIndexAt > 60_000) { this.lastIndexAt = Date.now(); void semantic.index(); }
+    if (!vec) return this.beliefs.searchRelevant(query, limit);
+    const near = this.vectors.nearest(vec, semantic.model, limit * 4, MIN_MEANING_SCORE);
+    return this.beliefs.searchHybrid(query, near, limit);
+  }
+
   retrieveRelevant(
     query: string,
     options?: { maxRecords?: number; maxChars?: number },

@@ -242,6 +242,17 @@ export interface MercuryConfig {
        *  true when the agent is paired with Mercury Cloud. */
       poolSearch?: boolean;
     };
+    /**
+     * Meaning-based recall (ADR-055). Unset: the default chat provider's
+     * embeddings when it has them (OpenAI, OpenRouter, Gemini, local Ollama),
+     * keyword recall otherwise. `provider` names an entry in `providers`;
+     * `model` its embedding model; `enabled: false` turns it off.
+     */
+    embeddings?: {
+      enabled?: boolean;
+      provider?: string;
+      model?: string;
+    };
     /** The Owner Model's learning calls (ADR-026): per-turn extraction and the reflection pass. */
     learning?: {
       /**

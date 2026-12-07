@@ -16,6 +16,7 @@ import type { SqliteDatabase } from '../utils/sqlite-driver.js';
 import { logger } from '../utils/logger.js';
 import { looksLikeIdentity } from '../learning/text.js';
 import { claimSignature, sameClaim, sameWording, type ClaimSignature } from './claim-match.js';
+import { fuseRanks } from './belief-vectors.js';
 
 export type BeliefKind = 'fact' | 'preference' | 'trait' | 'situation' | 'relationship' | 'goal' | 'project' | 'episode';
 export type BeliefStatus = 'candidate' | 'held' | 'confirmed' | 'contested' | 'retired' | 'forgotten';
@@ -397,25 +398,58 @@ export class BeliefStore {
   searchRelevant(query: string, limit = 5, now = Date.now()): Array<Belief & { confidence: number }> {
     const match = ftsMatch(query);
     if (!match) return [];
-    const run = (statuses: BeliefStatus[], n: number): Array<Belief & { confidence: number }> => {
-      try {
-        const rows = this.db.prepare(`
-          SELECT b.* FROM beliefs_fts f JOIN beliefs b ON b.rowid = f.rowid
-          WHERE beliefs_fts MATCH ? AND b.owner_key = ? AND b.status IN (${statuses.map(() => '?').join(',')})
-          ORDER BY bm25(beliefs_fts) LIMIT ?`).all(match, this.ownerKey, ...statuses, n) as BeliefRow[];
-        return rows.map(toBelief)
-          .map((b) => ({ ...b, confidence: this.confidence(b, now) }))
-          .filter((b) => b.confidence >= RETIRE_BELOW);
-      } catch (err) {
-        logger.debug({ err: (err as Error).message }, 'belief FTS query failed');
-        return [];
-      }
-    };
-    const sure = run(['held', 'confirmed'], limit * 3).slice(0, limit);
+    const sure = this.keywordRanked(match, ['held', 'confirmed'], limit * 3, now).slice(0, limit);
     if (sure.length >= limit) return sure;
     const seen = new Set(sure.map((b) => b.id));
-    const maybe = run(['candidate'], limit * 3).filter((b) => !seen.has(b.id)).slice(0, limit - sure.length);
+    const maybe = this.keywordRanked(match, ['candidate'], limit * 3, now).filter((b) => !seen.has(b.id)).slice(0, limit - sure.length);
     return [...sure, ...maybe];
+  }
+
+  /**
+   * Keyword matches merged with the beliefs nearest in meaning (ADR-055),
+   * sure beliefs first, then candidates. `near` comes from the vector store,
+   * best first; without it this is searchRelevant.
+   */
+  searchHybrid(query: string, near: Array<{ id: string; score: number }>, limit = 5, now = Date.now()): Array<Belief & { confidence: number }> {
+    if (near.length === 0) return this.searchRelevant(query, limit, now);
+    const match = ftsMatch(query);
+    const pick = (statuses: BeliefStatus[], n: number): Array<Belief & { confidence: number }> => {
+      const keyword = match ? this.keywordRanked(match, statuses, n * 3, now) : [];
+      const byId = new Map<string, Belief & { confidence: number }>(keyword.map((b) => [b.id, b]));
+      const meaning: string[] = [];
+      for (const { id } of near) {
+        let b = byId.get(id);
+        if (!b) {
+          const found = this.get(id);
+          if (!found || !statuses.includes(found.status)) continue;
+          b = { ...found, confidence: this.confidence(found, now) };
+          if (b.confidence < RETIRE_BELOW) continue;
+          byId.set(id, b);
+        }
+        meaning.push(id);
+      }
+      return fuseRanks([keyword.map((b) => b.id), meaning]).slice(0, n).map((id) => byId.get(id)!);
+    };
+    const sure = pick(['held', 'confirmed'], limit);
+    if (sure.length >= limit) return sure;
+    const seen = new Set(sure.map((b) => b.id));
+    const maybe = pick(['candidate'], limit).filter((b) => !seen.has(b.id)).slice(0, limit - sure.length);
+    return [...sure, ...maybe];
+  }
+
+  private keywordRanked(match: string, statuses: BeliefStatus[], n: number, now: number): Array<Belief & { confidence: number }> {
+    try {
+      const rows = this.db.prepare(`
+        SELECT b.* FROM beliefs_fts f JOIN beliefs b ON b.rowid = f.rowid
+        WHERE beliefs_fts MATCH ? AND b.owner_key = ? AND b.status IN (${statuses.map(() => '?').join(',')})
+        ORDER BY bm25(beliefs_fts) LIMIT ?`).all(match, this.ownerKey, ...statuses, n) as BeliefRow[];
+      return rows.map(toBelief)
+        .map((b) => ({ ...b, confidence: this.confidence(b, now) }))
+        .filter((b) => b.confidence >= RETIRE_BELOW);
+    } catch (err) {
+      logger.debug({ err: (err as Error).message }, 'belief FTS query failed');
+      return [];
+    }
   }
 
   /** The strongest beliefs overall, for "what do you know about me?": sure ones first, then candidates. */
