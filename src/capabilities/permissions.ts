@@ -28,6 +28,15 @@ import {
   type TurnOverlay,
 } from './permission-context.js';
 
+/**
+ * `path` is `base` or inside it. A base that already ends in a separator
+ * (the root, `/` or `C:\\`) is used as is: adding another one made the
+ * root scope match nothing.
+ */
+export function isInsidePath(path: string, base: string): boolean {
+  return path === base || path.startsWith(base.endsWith(sep) ? base : base + sep);
+}
+
 /** `ctx` with an internal turn's allow-all grant applied (origin `turn` unless the owner already allowed all). */
 function applyTurnGrant(ctx: PermissionContext, grant: { scopes: ContextScope[] } | null): PermissionContext {
   if (!grant) return ctx;
@@ -748,7 +757,21 @@ export class PermissionManager {
 
   /** Session-level Allow All (user choice). Inside a sub-agent it only changes that sub-agent. */
   setAutoApproveAll(value: boolean): void {
-    this.updateContext(() => ({ autoApprove: value, autoApproveOrigin: value ? 'session' : null }));
+    // Turning Allow All off also takes back the whole-disk scope it granted:
+    // leaving it meant files were still read and written without asking.
+    this.updateContext((base) => value
+      ? { autoApprove: true, autoApproveOrigin: 'session' }
+      : { autoApprove: false, autoApproveOrigin: null, scopes: base.scopes.filter((s) => !s.allowAll) });
+  }
+
+  /** The owner's Allow All: approve everything and read/write anywhere, until it is turned off. */
+  setAllowAll(on: boolean): void {
+    this.setAutoApproveAll(on);
+    if (!on) return;
+    const root = resolve('/');
+    this.updateContext((base) => base.scopes.some((s) => s.allowAll)
+      ? {}
+      : { scopes: [...base.scopes, { path: root, read: true, write: true, allowAll: true }] });
   }
 
   isAutoApproveAll(): boolean {
@@ -1461,7 +1484,7 @@ export class PermissionManager {
     let bestLen = -1;
     for (const scope of scopes) {
       const scopeResolved = resolve(scope.path.replace(/^~/, homedir()));
-      if (resolvedPath === scopeResolved || resolvedPath.startsWith(scopeResolved + sep)) {
+      if (isInsidePath(resolvedPath, scopeResolved)) {
         if (scopeResolved.length > bestLen) {
           best = scope;
           bestLen = scopeResolved.length;
@@ -1505,7 +1528,7 @@ export class PermissionManager {
   private findTempScope(resolvedPath: string): ContextScope | undefined {
     for (const scope of this.ctx().scopes) {
       const scopeResolved = resolve(scope.path.replace(/^~/, homedir()));
-      if (resolvedPath === scopeResolved || resolvedPath.startsWith(scopeResolved + sep)) {
+      if (isInsidePath(resolvedPath, scopeResolved)) {
         return scope;
       }
     }
@@ -1538,7 +1561,7 @@ export class PermissionManager {
     );
     for (const scope of granting) {
       const base = this.canonicalizePath(resolve(scope.path.replace(/^~/, homedir())));
-      if (canonicalPath === base || canonicalPath.startsWith(base + sep)) {
+      if (isInsidePath(canonicalPath, base)) {
         return true;
       }
     }

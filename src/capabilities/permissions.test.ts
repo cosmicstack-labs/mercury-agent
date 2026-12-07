@@ -904,3 +904,56 @@ describe("other programs' sign-in files", () => {
     await expect(permissions.checkShellCommand('gws drive files list')).resolves.toMatchObject({ allowed: true });
   });
 });
+
+describe('Allow All can be turned off', () => {
+  it('grants the whole disk (also through a symlinked folder) and takes it back on Ask Me', async () => {
+    // tmpdir() on macOS is under /var, a symlink to /private/var: the root
+    // scope has to cover the canonical path too.
+    const dir = mkdtempSync(join(tmpdir(), 'mercury-allowall-'));
+    try {
+      const target = join(dir, 'note.txt');
+      writeFileSync(target, 'x');
+      const permissions = new PermissionManager();
+      permissions.setCurrentContext('telegram', 'owner-chat');
+      expect((await permissions.checkFsAccess(target, 'read')).allowed).toBe(false);
+
+      permissions.setAllowAll(true);
+      permissions.setAllowAll(true); // twice must not stack a second grant
+      await expect(permissions.checkFsAccess(target, 'read')).resolves.toMatchObject({ allowed: true });
+      await expect(permissions.checkFsAccess(target, 'write')).resolves.toMatchObject({ allowed: true });
+
+      permissions.setAllowAll(false);
+      expect(permissions.isAutoApproveAll()).toBe(false);
+      expect((await permissions.checkFsAccess(target, 'read')).allowed).toBe(false);
+      expect((await permissions.checkFsAccess(target, 'write')).allowed).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('turning Allow All off keeps scopes the owner approved separately', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mercury-allowall-'));
+    try {
+      const target = join(dir, 'kept.txt');
+      writeFileSync(target, 'x');
+      const permissions = new PermissionManager();
+      permissions.setCurrentContext('telegram', 'owner-chat');
+      permissions.addTempScope(dir, true, false);
+      permissions.setAllowAll(true);
+      permissions.setAllowAll(false);
+      await expect(permissions.checkFsAccess(target, 'read')).resolves.toMatchObject({ allowed: true });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('isInsidePath', () => {
+  it('treats the root as containing every path', async () => {
+    const { isInsidePath } = await import('./permissions.js');
+    expect(isInsidePath('/etc/hosts', '/')).toBe(true);
+    expect(isInsidePath('/tmp/a', '/tmp')).toBe(true);
+    expect(isInsidePath('/tmpfoo', '/tmp')).toBe(false);
+    expect(isInsidePath('/tmp', '/tmp')).toBe(true);
+  });
+});
