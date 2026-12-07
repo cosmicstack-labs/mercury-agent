@@ -519,6 +519,17 @@ const MAX_SELF_CHECKS = 3; // max AI self-checks per request before hard-abortin
  * benefit from full research mode? Conservative — false negatives just fall
  * through to a normal answer, so we prefer specificity over recall.
  */
+/**
+ * How many beliefs about the owner go into a turn, from how much of today's
+ * token budget is used: more context while there is room, less as it runs
+ * out. With no daily budget set, usage reads 0%: the generous end.
+ */
+export function beliefsForBudget(usedPercent: number): number {
+  if (!Number.isFinite(usedPercent) || usedPercent < 50) return 8;
+  if (usedPercent < 85) return 5;
+  return 2;
+}
+
 function looksResearchy(text: string): boolean {
   const t = text.toLowerCase();
   if (t.length < 24) return false; // too short to be a research question
@@ -3684,15 +3695,15 @@ export class Agent {
     const blocks: string[] = [];
     this.lastInjectedBeliefIds = [];
     if (this.userMemory) {
-      // Beliefs relevant to this message (ADR-026): up to 5 held/confirmed
-      // ones, with confidence, so the model can lean on them and the next
+      // Beliefs relevant to this message (ADR-026): up to 8 held/confirmed
+      // ones (fewer as the day's budget runs out), with confidence, so the model can lean on them and the next
       // turn can credit them as "acted on without objection".
       try {
         const words = ownerWords(msg.content);
         const selfAsk = asksAboutSelf(words);
         const relevant = selfAsk
           ? this.userMemory.beliefs.strongest(12)
-          : this.userMemory.beliefs.searchRelevant(words, 5);
+          : this.userMemory.beliefs.searchRelevant(words, beliefsForBudget(this.tokenBudget.getUsagePercentage()));
         if (relevant.length > 0) {
           // Only sure beliefs earn "acted on without objection" credit;
           // a candidate the model happened to see proves nothing yet.

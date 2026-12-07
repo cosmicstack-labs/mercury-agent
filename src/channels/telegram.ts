@@ -28,6 +28,7 @@ import { formatToolStep, formatToolResult } from '../utils/tool-label.js';
 import { RegistryClient, isValidSkillId, searchFeed, type RegistrySkillSummary } from '../skills/registry.js';
 import { SkillStore } from '../skills/store.js';
 import { SkillLoader } from '../skills/loader.js';
+import { logFailure } from './log-failure.js';
 
 const MAX_MESSAGE_LENGTH = 4096;
 const ACCESS_ACTION_PREFIX = 'tg_access';
@@ -782,14 +783,14 @@ export class TelegramChannel extends BaseChannel {
     const userId: number | undefined = ctx.from?.id;
     const chatId: number | undefined = ctx.callbackQuery?.message?.chat?.id ?? ctx.chat?.id;
     if (!command || !chatId) {
-      await ctx.answerCallbackQuery({ text: 'Expired — send /bots again' }).catch(() => {});
+      await ctx.answerCallbackQuery({ text: 'Expired — send /bots again' }).catch(logFailure('telegram', 'answering a button tap'));
       return;
     }
     if (!userId || !findTelegramApprovedUser(this.config, userId)) {
-      await ctx.answerCallbackQuery({ text: 'Not allowed' }).catch(() => {});
+      await ctx.answerCallbackQuery({ text: 'Not allowed' }).catch(logFailure('telegram', 'answering a button tap'));
       return;
     }
-    await ctx.answerCallbackQuery({ text: command.slice(0, 60) }).catch(() => {});
+    await ctx.answerCallbackQuery({ text: command.slice(0, 60) }).catch(logFailure('telegram', 'answering a button tap'));
     this.emit({
       id: `tap-${Date.now().toString(36)}-${token}`,
       channelId: `telegram:${chatId}`,
@@ -1625,7 +1626,7 @@ export class TelegramChannel extends BaseChannel {
     const key = targetId || 'notification';
     const previous = this.statusUpdateQueues.get(key) || Promise.resolve();
     const next = previous
-      .catch(() => {})
+      .catch(logFailure('telegram', 'an earlier status update'))
       .then(() => this.updateStatusMessageNow(text, targetId));
     this.statusUpdateQueues.set(key, next);
     try {
@@ -1657,7 +1658,7 @@ export class TelegramChannel extends BaseChannel {
             return;
           }
           await this.unpinStatusMessage(targetId);
-          await this.bot.api.deleteMessage(chatId, existingMsgId).catch(() => {});
+          await this.bot.api.deleteMessage(chatId, existingMsgId).catch(logFailure('telegram', 'deleting a message'));
           this.statusMessageIds.delete(key);
         }
       }
@@ -1680,7 +1681,7 @@ export class TelegramChannel extends BaseChannel {
     const key = targetId || 'notification';
     const pendingUpdate = this.statusUpdateQueues.get(key);
     if (pendingUpdate) {
-      await pendingUpdate.catch(() => {});
+      await pendingUpdate.catch(logFailure('telegram', 'an earlier status update'));
     }
     const msgId = this.statusMessageIds.get(key);
     if (msgId && this.bot) {
@@ -1688,7 +1689,7 @@ export class TelegramChannel extends BaseChannel {
       await this.unpinStatusMessage(targetId);
       const chatIds = this.resolveTargetChatIds(targetId);
       for (const chatId of chatIds) {
-        await this.bot.api.deleteMessage(chatId, msgId).catch(() => {});
+        await this.bot.api.deleteMessage(chatId, msgId).catch(logFailure('telegram', 'deleting a message'));
       }
       this.statusMessageIds.delete(key);
       this.statusText.delete(key);
@@ -1708,7 +1709,7 @@ export class TelegramChannel extends BaseChannel {
       // Failsafe: unpin any existing pinned message first
       const existingPin = this.pinnedMessageIds.get(key);
       if (existingPin && existingPin !== msgId) {
-        await this.bot.api.unpinChatMessage(chatId, existingPin).catch(() => {});
+        await this.bot.api.unpinChatMessage(chatId, existingPin).catch(logFailure('telegram', 'unpinning a message'));
         this.pinnedMessageIds.delete(key);
       }
 
@@ -1734,7 +1735,7 @@ export class TelegramChannel extends BaseChannel {
 
     const chatIds = this.resolveTargetChatIds(targetId);
     for (const chatId of chatIds) {
-      await this.bot.api.unpinChatMessage(chatId, msgId).catch(() => {});
+      await this.bot.api.unpinChatMessage(chatId, msgId).catch(logFailure('telegram', 'unpinning a message'));
     }
     this.pinnedMessageIds.delete(key);
   }
@@ -1752,7 +1753,7 @@ export class TelegramChannel extends BaseChannel {
     if (!this.bot) return;
     const chatIds = this.resolveTargetChatIds(targetId);
     for (const chatId of chatIds) {
-      await this.bot.api.deleteMessage(chatId, messageId).catch(() => {});
+      await this.bot.api.deleteMessage(chatId, messageId).catch(logFailure('telegram', 'deleting a message'));
     }
     // Remove from tracking
     const key = targetId || 'notification';
@@ -1771,7 +1772,7 @@ export class TelegramChannel extends BaseChannel {
     const chatIds = this.resolveTargetChatIds(targetId);
     for (const chatId of chatIds) {
       for (const msgId of ids) {
-        await this.bot.api.deleteMessage(chatId, msgId).catch(() => {});
+        await this.bot.api.deleteMessage(chatId, msgId).catch(logFailure('telegram', 'deleting a message'));
       }
     }
     this.ephemeralMessageIds.delete(key);

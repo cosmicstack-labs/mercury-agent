@@ -21,6 +21,7 @@ import {
 import { logger } from '../utils/logger.js';
 import { mdToSlack } from '../utils/markdown.js';
 import { formatToolStep, formatToolResult } from '../utils/tool-label.js';
+import { logFailure } from './log-failure.js';
 
 const SLACK_DM_PREFIX = 'slack:dm';
 const SLACK_CHANNEL_PREFIX = 'slack';
@@ -166,7 +167,7 @@ export class SlackChannel extends BaseChannel {
       this.lastMessageMetadata = { isDM: false, isAdmin };
 
       if (!this.permissionModes.has(channelId)) {
-      this.askPermissionMode(channelId).catch(() => {});
+      this.askPermissionMode(channelId).catch(logFailure('slack', 'asking for the permission mode', 'warn'));
         this.permissionModes.set(channelId, 'ask-me');
       }
 
@@ -628,7 +629,7 @@ export class SlackChannel extends BaseChannel {
           ] },
         ];
 
-        this.app!.client.chat.postMessage({ channel, blocks, text: mdToSlack(prompt) }).catch(() => {});
+        this.app!.client.chat.postMessage({ channel, blocks, text: mdToSlack(prompt) }).catch(logFailure('slack', 'posting a question', 'warn'));
 
         setTimeout(() => {
           for (const suffix of [':yes', ':always', ':no']) {
@@ -660,7 +661,7 @@ export class SlackChannel extends BaseChannel {
         ] },
       ];
 
-      this.app!.client.chat.postMessage({ channel, blocks, text: mdToSlack(question) }).catch(() => {});
+      this.app!.client.chat.postMessage({ channel, blocks, text: mdToSlack(question) }).catch(logFailure('slack', 'posting a question', 'warn'));
 
       setTimeout(() => {
         this.pendingApprovals.delete(`${id}:yes`);
@@ -694,7 +695,7 @@ export class SlackChannel extends BaseChannel {
         ] },
       ];
 
-      this.app!.client.chat.postMessage({ channel, blocks, text: 'Permission Mode' }).catch(() => {});
+      this.app!.client.chat.postMessage({ channel, blocks, text: 'Permission Mode' }).catch(logFailure('slack', 'posting a question', 'warn'));
 
       setTimeout(() => {
         this.pendingApprovals.delete(`${id}:ask-me`);

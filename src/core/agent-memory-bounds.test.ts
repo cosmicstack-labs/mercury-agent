@@ -69,3 +69,12 @@ describe('agent memory bounds', () => {
     expect(channel).not.toContain('queueMicrotask(() => {');
   });
 });
+describe('beliefsForBudget', () => {
+  it('gives more owner context while the budget has room and less as it runs out', async () => {
+    const { beliefsForBudget } = await import('./agent.js');
+    expect(beliefsForBudget(0)).toBe(8);
+    expect(beliefsForBudget(60)).toBe(5);
+    expect(beliefsForBudget(95)).toBe(2);
+    expect(beliefsForBudget(Number.NaN)).toBe(8);
+  });
+});

@@ -3904,12 +3904,11 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
   if (tgChannel) {
     tgChannel.setOnPermissionMode((mode, chatId) => {
       if (mode === 'allow-all') {
-        capabilities.permissions.setAutoApproveAll(true);
-        capabilities.permissions.addTempScope('/', true, true);
+        capabilities.permissions.setAllowAll(true);
         logger.info({ chatId }, 'Telegram: Allow All mode set for session');
       } else {
         // Switching back used to be ignored: Allow All stayed on until restart.
-        capabilities.permissions.setAutoApproveAll(false);
+        capabilities.permissions.setAllowAll(false);
         logger.info({ chatId }, 'Telegram: Ask Me mode set for session');
       }
     });
@@ -3918,12 +3917,11 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
   if (sigChannel) {
     sigChannel.setOnPermissionMode((mode) => {
       if (mode === 'allow-all') {
-        capabilities.permissions.setAutoApproveAll(true);
-        capabilities.permissions.addTempScope('/', true, true);
+        capabilities.permissions.setAllowAll(true);
         logger.info('Signal: Allow All mode set for session');
       } else {
         // Switching back used to be ignored: Allow All stayed on until restart.
-        capabilities.permissions.setAutoApproveAll(false);
+        capabilities.permissions.setAllowAll(false);
         logger.info('Signal: Ask Me mode set for session');
       }
     });
@@ -4004,8 +4002,7 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
     if ((mode === 'auto' || mode === 'allow-all' || mode === 'ask-me') && process.stdout.isTTY) savePermissionMode(mode);
     cliChannel?.setPermissionModeStatus(mode);
     if (mode === 'allow-all') {
-      capabilities.permissions.setAutoApproveAll(true);
-      capabilities.permissions.addTempScope('/', true, true);
+      capabilities.permissions.setAllowAll(true);
     }
   } else {
     // Listener first: a second terminal attaches the moment the daemon is

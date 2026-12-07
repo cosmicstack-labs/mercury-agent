@@ -22,6 +22,7 @@ import { redactPhone } from '../utils/redact.js';
 import { JsonRpcClient } from '../signal/jsonrpc.js';
 import type { JsonRpcEnvelope } from '../signal/process.js';
 import { ensureSignalCli, getSignalCliCommand } from '../signal/binary.js';
+import { logFailure } from './log-failure.js';
 
 const MAX_MESSAGE_LENGTH = 4000;
 const INTER_MESSAGE_DELAY_MS = 350;
@@ -378,7 +379,7 @@ export class SignalChannel extends BaseChannel {
       this.askPermissionMode(`signal:${source}`).then((mode) => {
         this.permissionModes.set(source, mode);
         if (this.onPermissionMode) this.onPermissionMode(mode, `signal:${source}`);
-      }).catch(() => {});
+      }).catch(logFailure('signal', 'asking for the permission mode', 'warn'));
       return;
     }
 
