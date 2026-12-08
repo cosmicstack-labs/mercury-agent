@@ -17,6 +17,32 @@ import kotlinx.serialization.json.put
 // Everything the runtime may leave out is optional, and the pieces riding on a stored message
 // decode tolerantly: an odd value never stops a whole conversation from loading.
 
+/** A collection of saved chats. "saved" (Saved) is the default and always exists. */
+@Serializable
+data class SaveCollection(
+  val id: String,
+  val name: String,
+  @kotlinx.serialization.SerialName("default") val isDefault: Boolean = id == DEFAULT_ID,
+  val count: Int = 0,
+) {
+  companion object {
+    const val DEFAULT_ID = "saved"
+    /** Longest name Mercury accepts. */
+    const val NAME_MAX = 40
+    val Saved = SaveCollection(DEFAULT_ID, "Saved", isDefault = true)
+
+    /** The collection a saved chat is in: its own when still listed, otherwise Saved. */
+    fun of(id: String?, list: List<SaveCollection>): SaveCollection =
+      list.firstOrNull { it.id == id } ?: list.firstOrNull { it.isDefault } ?: Saved
+
+    fun clean(name: String): String = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+    fun invalid(name: String): Boolean = clean(name).let { it.isEmpty() || it.length > NAME_MAX }
+  }
+}
+
+/** What saving answered: when it was saved (null once unsaved) and where. */
+data class ThreadSaveResult(val savedAt: Instant?, val collectionId: String?)
+
 /** A conversation (GET /api/chat/threads lists them without messages). */
 @Serializable
 data class ChatThread(
@@ -26,6 +52,8 @@ data class ChatThread(
   @Serializable(with = InstantIso::class) val createdAt: Instant,
   @Serializable(with = InstantIso::class) val updatedAt: Instant? = null,
   @Serializable(with = InstantIso::class) val savedAt: Instant? = null,
+  /** The collection it's saved in ("saved", Saved, is the default); null when not saved or on older runtimes. */
+  val collectionId: String? = null,
   val voiceCall: Boolean? = null,
   /** The list's one line of the last user or assistant message (runtimes from 1.6 on). */
   val preview: String? = null,

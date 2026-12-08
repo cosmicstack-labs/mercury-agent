@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import sh.mercuryagent.core.ChatThread
+import sh.mercuryagent.core.SaveCollection
 import sh.mercuryagent.core.Connection
 import sh.mercuryagent.ui.components.MercuryLogo
 import sh.mercuryagent.ui.connect.MercurySwitcherSheet
@@ -173,6 +174,14 @@ fun ChatDrawer(
             )
           }
         }
+        if (ui.savedOnly && ui.collectionsSupported) item(key = "collections", contentType = "collections") {
+          CollectionChips(
+            ui.collections, ui.collection, allCount = ui.threads.count { it.savedAt != null },
+            onSelect = vm::setCollection,
+            onCreate = { name -> vm.createCollection(name) { id -> vm.setCollection(id) } },
+            onRename = vm::renameCollection, onDelete = vm::deleteCollection,
+          )
+        }
         // A list that couldn't load says so, with Retry: never a silent empty drawer.
         when {
           !ui.loaded && ui.threads.isEmpty() -> item(key = "loading", contentType = "loading") {
@@ -188,14 +197,14 @@ fun ChatDrawer(
               items(section.threads, key = { it.id }, contentType = { "row" }) { t ->
                 HistoryRow(
                   t, RowLook.of(ui.status[t.id], ui.isUnread(t)), history.query, selected = t.id == currentChat,
-                  onOpen = { focus.clearFocus(); onOpen(t) }, onSave = { vm.toggleSaved(t) }, onRename = { renaming = t },
+                  onOpen = { focus.clearFocus(); onOpen(t) }, onSave = { vm.toggleSaved(t) }, onUnsave = { vm.unsave(t) }, onRename = { renaming = t },
                   onDelete = { vm.delete(t) }, modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                 )
               }
             }
             if (ui.loaded && history.isEmpty) item(key = "none", contentType = "empty") {
               Text(
-                when { history.query.isNotEmpty() -> "No chats match “${history.query}”."; ui.savedOnly -> "No saved chats yet. Long-press a chat to save it."; else -> "No chats yet. Ask Mercury anything." },
+                when { history.query.isNotEmpty() -> "No chats match “${history.query}”."; ui.savedOnly -> if (ui.collection != null) "Nothing in ${SaveCollection.of(ui.collection, ui.collections).name} yet. Long-press a saved chat to move it here." else "No saved chats yet. Long-press a chat to save it."; else -> "No chats yet. Ask Mercury anything." },
                 color = Mercury.colors.ink3, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
               )
@@ -226,6 +235,16 @@ fun ChatDrawer(
     connections, connection.id, onSwitch = onSwitchMercury, onEdit = onEditMercury, onAdd = onAddMercury, onDismiss = { switching = false },
     onRemove = onRemoveMercury,
   )
+  ui.choosingCollectionFor?.let { t ->
+    val live = ui.threads.firstOrNull { it.id == t.id } ?: t
+    SaveToCollectionSheet(
+      ui.collections, live.collectionId,
+      onMove = { id -> vm.save(live, id) },
+      onCreate = { name -> vm.createCollection(name) { id -> vm.save(live, id) } },
+      onUnsave = { vm.unsave(live) },
+      onDismiss = vm::closeCollections,
+    )
+  }
   renaming?.let { t ->
     RenameDialog(t.displayTitle.takeIf { it != "New chat" }.orEmpty(), onDismiss = { renaming = null }) { vm.rename(t, it); renaming = null }
   }
@@ -322,7 +341,7 @@ private fun NavRow(icon: ImageVector, label: String, selected: Boolean = false, 
 @Composable
 private fun HistoryRow(
   t: ChatThread, look: RowLook, query: String, selected: Boolean,
-  onOpen: () -> Unit, onSave: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, modifier: Modifier,
+  onOpen: () -> Unit, onSave: () -> Unit, onUnsave: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, modifier: Modifier,
 ) {
   var menu by remember { mutableStateOf(false) }
   val haptics = LocalHapticFeedback.current
@@ -353,9 +372,14 @@ private fun HistoryRow(
       DropdownMenu(menu, { menu = false }) {
         DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Outlined.Edit, null) }, onClick = { menu = false; onRename() })
         DropdownMenuItem(
-          text = { Text(if (saved) "Unsave" else "Save") },
-          leadingIcon = { Icon(if (saved) Icons.Outlined.BookmarkRemove else Icons.Outlined.BookmarkBorder, null) },
+          text = { Text(if (saved) "Move to collection…" else "Save") },
+          leadingIcon = { Icon(if (saved) Icons.Outlined.FolderOpen else Icons.Outlined.BookmarkBorder, null) },
           onClick = { menu = false; onSave() },
+        )
+        if (saved) DropdownMenuItem(
+          text = { Text("Unsave") },
+          leadingIcon = { Icon(Icons.Outlined.BookmarkRemove, null) },
+          onClick = { menu = false; onUnsave() },
         )
         HorizontalDivider()
         DropdownMenuItem(

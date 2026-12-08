@@ -75,4 +75,16 @@ class DecodingTest {
     assertEquals(Instant.ofEpochSecond(1_700_000_000), MercuryJson.parseToJsonElement("1700000000").asInstant())
     assertEquals(Instant.parse("2026-01-01T00:00:00Z"), parseInstant("2026-01-01T01:00:00+01:00"))
   }
+
+  @Test fun collectionsDecodeWithTheDefaultFlagAndThreadsCarryTheirCollection() {
+    val list = MercuryJson.decodeFromString(CollectionList.serializer(), """
+      {"collections":[{"id":"saved","name":"Saved","default":true,"count":3},
+       {"id":"c_1","name":"Trip","default":false,"count":0,"createdAt":"2026-12-08T00:00:00.000Z"}]}
+    """).collections
+    assertEquals(listOf(true, false), list.map { it.isDefault })
+    val t = MercuryJson.decodeFromString(ChatThread.serializer(), """
+      {"id":"s1","title":"Trip","createdAt":"2026-11-10T07:00:00Z","savedAt":"2026-11-10T08:00:00Z","collectionId":"c_1"}
+    """)
+    assertEquals("c_1", t.collectionId)
+  }
 }

@@ -162,8 +162,34 @@ class MercuryClient(
     json(request("PUT", "/api/chat/threads/${q(id)}/title", buildJsonObject { put("title", title) })).str("title") ?: title
 
   /** POST /api/chat/threads/:id/save: a bookmark Mercury keeps (Desktop shares it). When it was saved, null once unsaved. */
-  suspend fun setThreadSaved(id: String, saved: Boolean): Instant? =
-    json(request("POST", "/api/chat/threads/${q(id)}/save", buildJsonObject { put("saved", saved) }))["savedAt"].asInstant()
+  suspend fun setThreadSaved(id: String, saved: Boolean): Instant? = saveThread(id, saved).savedAt
+
+  /**
+   * Save (or unsave) a chat, into a collection when one is named; without one it goes to Saved, or
+   * stays where it is when it was saved already.
+   */
+  suspend fun saveThread(id: String, saved: Boolean, collectionId: String? = null): ThreadSaveResult {
+    val r = json(request("POST", "/api/chat/threads/${q(id)}/save", buildJsonObject {
+      put("saved", saved)
+      collectionId?.let { put("collectionId", it) }
+    }))
+    return ThreadSaveResult(r["savedAt"].asInstant(), r.str("collectionId"))
+  }
+
+  /** Collections of saved chats, Saved (the default) first. Throws on a runtime from before collections. */
+  suspend fun collections(): List<SaveCollection> =
+    decode(CollectionList.serializer(), request("GET", "/api/chat/collections")).collections
+
+  /** Create a collection, or get the one that already has this name. */
+  suspend fun createCollection(name: String): SaveCollection =
+    decode(CreatedCollection.serializer(), request("POST", "/api/chat/collections", buildJsonObject { put("name", name) })).collection
+
+  suspend fun renameCollection(id: String, name: String): List<SaveCollection> =
+    decode(CollectionList.serializer(), request("PUT", "/api/chat/collections/${q(id)}", buildJsonObject { put("name", name) })).collections
+
+  /** Delete a collection; its chats stay saved, in Saved. */
+  suspend fun deleteCollection(id: String): List<SaveCollection> =
+    decode(CollectionList.serializer(), request("DELETE", "/api/chat/collections/${q(id)}")).collections
 
   suspend fun deleteThread(id: String) {
     json(request("POST", "/api/chat/threads/${q(id)}/delete", buildJsonObject { put("confirmSessionId", id) }))
@@ -447,3 +473,9 @@ private fun closeQuietly(r: Response) { closer.execute { runCatching { r.close()
 
 /** The folder a Code turn works in (GET /api/workspace/info). */
 data class WorkspaceInfo(val cwd: String, val name: String)
+
+@kotlinx.serialization.Serializable
+internal data class CollectionList(val collections: List<SaveCollection> = emptyList())
+
+@kotlinx.serialization.Serializable
+internal data class CreatedCollection(val collection: SaveCollection)

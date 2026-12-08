@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import sh.mercuryagent.core.ChatThread
+import sh.mercuryagent.core.SaveCollection
 
 /** What a chat is doing right now (ADR-037): several can run at once, so each row has its own. */
 sealed interface ChatStatus {
@@ -137,9 +138,14 @@ data class ChatHistory(
     fun build(
       threads: List<ChatThread>, query: String, savedOnly: Boolean,
       now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault(),
+      /** In Saved: one collection's chats (null: all saved chats). */
+      collection: String? = null,
+      collections: List<SaveCollection> = listOf(SaveCollection.Saved),
     ): ChatHistory {
       val q = query.trim()
-      val base = if (savedOnly) threads.filter { it.savedAt != null }.sortedByDescending { it.savedAt }
+      val base = if (savedOnly) threads
+        .filter { it.savedAt != null && (collection == null || SaveCollection.of(it.collectionId, collections).id == collection) }
+        .sortedByDescending { it.savedAt }
       else threads.sortedByDescending { it.lastActivity }
       val shown = if (q.isEmpty()) base else base.filter { ChatSearch.matches(it, q) }
       val sections = if (savedOnly) (if (shown.isEmpty()) emptyList() else listOf(ChatSections.Section(null, shown)))

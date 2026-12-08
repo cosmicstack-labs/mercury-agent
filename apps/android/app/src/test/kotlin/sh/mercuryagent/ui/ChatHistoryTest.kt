@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import sh.mercuryagent.core.ChatThread
 import sh.mercuryagent.core.ModelCatalog
+import sh.mercuryagent.core.SaveCollection
 import sh.mercuryagent.core.ModelChoice
 import sh.mercuryagent.core.ModelMenu
 import sh.mercuryagent.ui.chats.ChatHistory
@@ -93,5 +94,27 @@ class ChatHistoryTest {
     assertEquals("openrouter" to "openai/gpt-5", ModelMenu.target(auto, models[2]))
     // A Mercury that doesn't say its default: the current model is named.
     assertEquals("Claude Sonnet 4.5", ModelCatalog(models, models[0]).pill)
+  }
+
+  @Test fun savedFiltersByCollectionAndUnknownOnesCountAsSaved() {
+    val cols = listOf(SaveCollection.Saved, SaveCollection("c_trip", "Trip", isDefault = false, count = 1))
+    val saved = listOf(
+      t("a", "2026-11-10T09:00", saved = "2026-11-10T00:00"),
+      t("b", "2026-11-11T09:00", saved = "2026-11-11T00:00").copy(collectionId = "c_trip"),
+      t("c", "2026-11-12T09:00", saved = "2026-11-12T00:00").copy(collectionId = "c_gone"),
+      t("x", "2026-11-13T09:00"),
+    )
+    assertEquals(listOf("c", "b", "a"), ChatHistory.build(saved, "", true, collection = null, collections = cols).threads.map { it.id })
+    assertEquals(listOf("b"), ChatHistory.build(saved, "", true, collection = "c_trip", collections = cols).threads.map { it.id })
+    // Saved holds chats saved before collections existed and chats whose collection is gone.
+    assertEquals(listOf("c", "a"), ChatHistory.build(saved, "", true, collection = "saved", collections = cols).threads.map { it.id })
+  }
+
+  @Test fun collectionNamesAreCleanedAndBounded() {
+    assertEquals("Trip ideas", SaveCollection.clean("  Trip   ideas "))
+    assertTrue(SaveCollection.invalid("   "))
+    assertTrue(SaveCollection.invalid("x".repeat(41)))
+    assertEquals("Trip", SaveCollection.of("c_trip", listOf(SaveCollection.Saved, SaveCollection("c_trip", "Trip"))).name)
+    assertEquals("saved", SaveCollection.of(null, listOf(SaveCollection.Saved)).id)
   }
 }

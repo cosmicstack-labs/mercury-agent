@@ -23,6 +23,8 @@ import sh.mercuryagent.core.ChatThread
 import sh.mercuryagent.core.MercuryClient
 import sh.mercuryagent.core.MercuryJson
 import sh.mercuryagent.core.TurnsInfo
+import sh.mercuryagent.core.MercuryException
+import sh.mercuryagent.core.SaveCollection
 import sh.mercuryagent.data.ReadMarksStore
 
 data class ChatsUi(
@@ -34,6 +36,14 @@ data class ChatsUi(
   val query: String = "",
   /** Only saved chats (the drawer's Saved row). */
   val savedOnly: Boolean = false,
+  /** In Saved: one collection's chats (null: all saved chats). */
+  val collection: String? = null,
+  /** Collections of saved chats, Saved first. */
+  val collections: List<SaveCollection> = listOf(SaveCollection.Saved),
+  /** False on a runtime from before collections: saving stays a plain bookmark. */
+  val collectionsSupported: Boolean = true,
+  /** The chat whose save sheet is up. */
+  val choosingCollectionFor: ChatThread? = null,
   /** Chats deleted a moment ago that Undo can still bring back (newest last). */
   val deleted: List<ChatThread> = emptyList(),
   /** The chat on screen now: never unread, whatever arrives in it. */
@@ -79,21 +89,28 @@ class ChatsViewModel(
   }
 
   fun setQuery(q: String) = _ui.update { it.copy(query = q) }
-  fun setSavedOnly(on: Boolean) = _ui.update { it.copy(savedOnly = on) }
+  fun setSavedOnly(on: Boolean) {
+    _ui.update { it.copy(savedOnly = on, collection = if (on) it.collection else null) }
+    if (on) loadCollections()
+  }
+  fun setCollection(id: String?) = _ui.update { it.copy(collection = id) }
 
   /**
    * The history as the drawer shows it, grouped and filtered on a background thread and only when
    * the chats, the search or the Saved filter change (590 chats never sort during a frame).
    */
   val history: StateFlow<ChatHistory> = _ui
-    .map { HistoryKey(it.threads, it.query, it.savedOnly, java.time.LocalDate.now()) }
+    .map { HistoryKey(it.threads, it.query, it.savedOnly, java.time.LocalDate.now(), it.collection, it.collections) }
     .distinctUntilChanged()
-    .map { ChatHistory.build(it.threads, it.query, it.savedOnly) }
+    .map { ChatHistory.build(it.threads, it.query, it.savedOnly, collection = it.collection, collections = it.collections) }
     .flowOn(Dispatchers.Default)
     .stateIn(viewModelScope, SharingStarted.Eagerly, ChatHistory())
 
   /** The day too, so the labels move on after midnight. */
-  private data class HistoryKey(val threads: List<ChatThread>, val query: String, val savedOnly: Boolean, val day: java.time.LocalDate)
+  private data class HistoryKey(
+    val threads: List<ChatThread>, val query: String, val savedOnly: Boolean, val day: java.time.LocalDate,
+    val collection: String?, val collections: List<SaveCollection>,
+  )
 
   fun refresh() {
     _ui.update { it.copy(refreshing = true) }
@@ -171,25 +188,108 @@ class ChatsViewModel(
     viewModelScope.launch { marksStore.save(scope, new) }
   }
 
-  /** Save a chat to come back to, or unsave it. Shown at once; put back if Mercury says no. */
+  /**
+   * Save a chat (into Saved, then offer the collections), or, when it's saved, open the collections
+   * to move or unsave it. Shown at once; put back if Mercury says no.
+   */
   fun toggleSaved(t: ChatThread) {
-    val was = _ui.value.threads.firstOrNull { it.id == t.id }?.savedAt
-    val saving = was == null
-    setSaved(t.id, if (saving) Instant.now() else null)
+    val now = _ui.value.threads.firstOrNull { it.id == t.id } ?: return
+    if (now.savedAt != null) { openCollections(now); return }
+    save(t, null, offerCollections = true)
+  }
+
+  fun openCollections(t: ChatThread) {
+    _ui.update { it.copy(choosingCollectionFor = t) }
+    loadCollections()
+  }
+  fun closeCollections() = _ui.update { it.copy(choosingCollectionFor = null) }
+
+  /** Save into a collection (null: Saved, or where it already is). */
+  fun save(t: ChatThread, collectionId: String?, offerCollections: Boolean = false) {
+    val was = _ui.value.threads.firstOrNull { it.id == t.id } ?: return
+    setSaved(t.id, was.savedAt ?: Instant.now(), collectionId ?: was.collectionId)
     viewModelScope.launch {
       try {
-        val at = client.setThreadSaved(t.id, saving)
-        if (saving && at != null) setSaved(t.id, at)
+        val r = client.saveThread(t.id, true, collectionId)
+        setSaved(t.id, r.savedAt ?: Instant.now(), r.collectionId)
+        // A runtime from before collections answers without one: a plain bookmark, nothing to choose.
+        if (offerCollections && r.collectionId != null) {
+          _ui.value.threads.firstOrNull { it.id == t.id }?.let { openCollections(it) }
+        } else loadCollections()
       } catch (e: Exception) {
-        setSaved(t.id, was)
+        setSaved(t.id, was.savedAt, was.collectionId)
         _messages.tryEmit(Message(e.message ?: "Couldn't save that chat."))
       }
     }
   }
 
-  private fun setSaved(id: String, at: Instant?) = _ui.update { s ->
-    val threads = s.threads.map { if (it.id == id) it.copy(savedAt = at) else it }
-    s.copy(threads = threads)
+  fun unsave(t: ChatThread) {
+    val was = _ui.value.threads.firstOrNull { it.id == t.id } ?: return
+    setSaved(t.id, null, null)
+    viewModelScope.launch {
+      try {
+        client.saveThread(t.id, false)
+        loadCollections()
+      } catch (e: Exception) {
+        setSaved(t.id, was.savedAt, was.collectionId)
+        _messages.tryEmit(Message(e.message ?: "Couldn't unsave that chat."))
+      }
+    }
+  }
+
+  private fun setSaved(id: String, at: Instant?, collectionId: String?) = _ui.update { s ->
+    s.copy(threads = s.threads.map { if (it.id == id) it.copy(savedAt = at, collectionId = collectionId) else it })
+  }
+
+  fun loadCollections() {
+    viewModelScope.launch {
+      try {
+        val list = client.collections()
+        _ui.update { s ->
+          val l = list.ifEmpty { listOf(SaveCollection.Saved) }
+          s.copy(collections = l, collectionsSupported = true, collection = s.collection?.takeIf { id -> l.any { it.id == id } })
+        }
+      } catch (e: MercuryException.Server) {
+        if (e.code == 404) _ui.update { it.copy(collectionsSupported = false) }
+      } catch (_: Exception) { /* offline: keep what we have */ }
+    }
+  }
+
+  /** Create a collection (or find the one with that name); [then] gets its id. */
+  fun createCollection(name: String, then: (String) -> Unit = {}) {
+    viewModelScope.launch {
+      try {
+        val c = client.createCollection(SaveCollection.clean(name))
+        loadCollections()
+        then(c.id)
+      } catch (e: Exception) { _messages.tryEmit(Message(e.message ?: "Couldn't create that collection.")) }
+    }
+  }
+
+  fun renameCollection(id: String, name: String) {
+    viewModelScope.launch {
+      try {
+        val list = client.renameCollection(id, SaveCollection.clean(name))
+        _ui.update { it.copy(collections = list) }
+      }
+      catch (e: Exception) { _messages.tryEmit(Message(e.message ?: "Couldn't rename that collection.")) }
+    }
+  }
+
+  /** Delete a collection; its chats stay saved and move to Saved. */
+  fun deleteCollection(id: String) {
+    viewModelScope.launch {
+      try {
+        val list = client.deleteCollection(id)
+        _ui.update { s ->
+          s.copy(
+            collections = list,
+            collection = if (s.collection == id) null else s.collection,
+            threads = s.threads.map { if (it.collectionId == id) it.copy(collectionId = SaveCollection.DEFAULT_ID) else it },
+          )
+        }
+      } catch (e: Exception) { _messages.tryEmit(Message(e.message ?: "Couldn't delete that collection.")) }
+    }
   }
 
   /** The owner's name for a chat: Mercury keeps it, whatever it would have named it. */
