@@ -2,7 +2,7 @@
 slug: hermes-agent-took-155-seconds-to-boot
 title: "8 agents on a 4 GiB server: Mercury vs Hermes Agent"
 description: "Eight Mercury and eight Hermes Agent instances, started at once on 2 CPUs and 4 GiB, same model and task, every answer verified: completion time, memory, tokens."
-authors: [salman]
+authors: [mercuryagent]
 tags: [engineering, ai-agent-comparison, ai-agents]
 image: ./cover.jpg
 keywords: [mercury agent vs hermes agent, ai agent benchmark, multi-agent fleet, agent memory footprint, agent startup time, self-hosted ai agents, hermes agent]
