@@ -4,7 +4,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 import { http, ApiError } from "./client";
-import type { ChatEffort, ImageIntent, MediaModelsResponse, TurnsInfo, VoiceReplies } from "./types";
+import type { ChatEffort, ImageIntent, MediaModelsResponse, SaveCollection, TurnsInfo, VoiceReplies } from "./types";
 import type { CommandEntry } from "~/views/chat/picker";
 import type { SkillDraft,
   BotActivityEvent, BotApproval, BotInboxEntry, BotManifest, BotPlan, CrewSpec, BotRunRecord, BotStatus, BotTier, BotTierId, ChatMessage, ChatSettings, ChatThread, CodeStatus, HealthInfo,
@@ -100,7 +100,12 @@ export const chat = {
   stop: (threadId?: string | null, opts?: { keepQueued?: boolean }) =>
     http.post<{ ok: boolean; note?: string }>("/api/chat/stop", threadId ? { threadId, ...(opts?.keepQueued ? { keepQueued: true } : {}) } : {}),
   /** Take back your last message and the reply (stop the turn first); returns your text. */
-  save: (threadId: string, saved: boolean) => http.post<{ id: string; saved: boolean; savedAt: string | null }>(`/api/chat/threads/${encodeURIComponent(threadId)}/save`, { saved }),
+  save: (threadId: string, saved: boolean, collectionId?: string) => http.post<{ id: string; saved: boolean; savedAt: string | null; collectionId?: string | null }>(`/api/chat/threads/${encodeURIComponent(threadId)}/save`, collectionId ? { saved, collectionId } : { saved }),
+  /** Collections of saved chats, "Saved" (the default) first. Needs a runtime with collections. */
+  collections: () => http.get<{ collections: SaveCollection[] }>("/api/chat/collections"),
+  createCollection: (name: string) => http.post<{ collection: SaveCollection; collections: SaveCollection[] }>("/api/chat/collections", { name }),
+  renameCollection: (id: string, name: string) => http.put<{ collections: SaveCollection[] }>(`/api/chat/collections/${encodeURIComponent(id)}`, { name }),
+  deleteCollection: (id: string) => http.delete<{ moved: number; collections: SaveCollection[] }>(`/api/chat/collections/${encodeURIComponent(id)}`),
   undo: (threadId: string, content: string) => http.post<{ ok: boolean; content: string; removed: number }>(`/api/chat/threads/${encodeURIComponent(threadId)}/undo`, { content }),
   answer: (promptId: string, action: string, targetId?: string) => http.post<{ resolved: boolean }>(`/api/chat/permission/${encodeURIComponent(promptId)}`, { action, targetId }),
   /** Which chats are working now, which wait for a slot, and how many may run at once. */

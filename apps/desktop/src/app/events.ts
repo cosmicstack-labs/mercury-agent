@@ -14,6 +14,7 @@ import { useBots, useChat, useRuntimeState, type AgentState } from "./store";
 import { conversations, useCodeSessions, type ConversationState, type ConversationStore, type Surface } from "./conversation";
 import type { ArtifactRef } from "~/api/artifacts";
 import { useNotify } from "./notify/store";
+import { refreshCollections } from "./collections";
 import { addNote, addReasoning, addText, endReasoning, finishTool, finishTrace, hasProcess, liveFromSnapshot, markStopped, newTrace, normalizeMessages, setPhase, startTool } from "./trace";
 
 export function useRuntimeEvents(enabled: boolean): void {
@@ -389,22 +390,25 @@ export async function renameThread(threadId: string, title: string): Promise<voi
 }
 
 /**
- * Save a thread to come back to, or unsave it. Shows at once; puts it back
- * if the runtime says no.
+ * Save a thread to come back to, or unsave it. Saving without a collection
+ * puts it in Saved (or keeps it where it is); naming one moves it there.
+ * Shows at once; puts it back if the runtime says no.
  */
-export async function setThreadSaved(threadId: string, saved: boolean): Promise<void> {
-  const mark = (savedAt: string | undefined) => {
+export async function setThreadSaved(threadId: string, saved: boolean, collectionId?: string): Promise<void> {
+  const mark = (savedAt: string | undefined, collection: string | undefined) => {
     const { threads, setThreads } = useChat.getState();
-    setThreads(threads.map((t) => (t.id === threadId ? { ...t, savedAt } : t)));
+    setThreads(threads.map((t) => (t.id === threadId ? { ...t, savedAt, collectionId: collection } : t)));
   };
-  const before = useChat.getState().threads.find((t) => t.id === threadId)?.savedAt;
-  mark(saved ? new Date().toISOString() : undefined);
+  const before = useChat.getState().threads.find((t) => t.id === threadId);
+  mark(saved ? (before?.savedAt ?? new Date().toISOString()) : undefined, saved ? (collectionId ?? before?.collectionId ?? "saved") : undefined);
   try {
-    const res = await api.chat.save(threadId, saved);
-    mark(res.savedAt ?? undefined);
+    const res = await api.chat.save(threadId, saved, collectionId);
+    mark(res.savedAt ?? undefined, res.collectionId ?? (res.savedAt ? "saved" : undefined));
   } catch (err) {
-    mark(before);
+    mark(before?.savedAt, before?.collectionId);
     throw err;
+  } finally {
+    void refreshCollections();
   }
 }
 

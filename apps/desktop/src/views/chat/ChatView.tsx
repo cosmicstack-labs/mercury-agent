@@ -1,8 +1,9 @@
-import { Bookmark, BookmarkCheck, PanelLeft } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useChat, useUi } from "~/app/store";
 import { conversations, ConversationContext, useCodeSessions, listOf } from "~/app/conversation";
-import { refreshThreads, openThread, setThreadSaved } from "~/app/events";
+import { refreshThreads, openThread } from "~/app/events";
+import { SaveToCollection } from "./SaveToCollection";
 import { Button } from "~/components/ui/Button";
 import { Tooltip } from "~/components/ui/Tooltip";
 import { SafeWelcome } from "./Welcome";
@@ -53,8 +54,10 @@ export function ChatView() {
   const [savedOnly, setSavedOnly] = useState(false);
   /** A picked suggestion, put in the box. */
   const [draft, setDraft] = useState<string | null>(null);
-  const saved = !!threads.find((t) => t.id === activeId)?.savedAt;
-  const toggleSaved = () => { if (activeId) void setThreadSaved(activeId, !saved).catch(() => {}); };
+  const activeThread = threads.find((t) => t.id === activeId);
+  // ⌘S does what clicking the bookmark does: save to Saved and offer the collections.
+  const [saveSignal, setSaveSignal] = useState(0);
+  const toggleSaved = () => { if (activeId) setSaveSignal((n) => n + 1); };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -72,7 +75,7 @@ export function ChatView() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleSidebar, view, savedOnly, activeId, saved]);
+  }, [toggleSidebar, view, savedOnly, activeId]);
 
   return (
     <ConversationContext.Provider value={conversations.chat}>
@@ -115,11 +118,7 @@ export function ChatView() {
               </Tooltip>
               <span className="truncate text-base font-medium text-ink">{title}</span>
               {activeId && (
-                <Tooltip label={saved ? "Saved. Click to unsave" : "Save for later"} shortcut="⌘S" side="bottom">
-                  <Button variant="ghost" size="sm" icon onClick={toggleSaved} aria-label={saved ? "Unsave this chat" : "Save this chat"} aria-pressed={saved}>
-                    {saved ? <BookmarkCheck size={16} className="text-accent" /> : <Bookmark size={16} />}
-                  </Button>
-                </Tooltip>
+                <SaveToCollection threadId={activeId} savedAt={activeThread?.savedAt} collectionId={activeThread?.collectionId} openSignal={saveSignal} />
               )}
             </>
           }

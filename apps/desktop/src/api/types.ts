@@ -87,6 +87,16 @@ export interface ChatThread {
   createdAt: string;
   /** Saved to come back to later (unset = not saved). */
   savedAt?: string;
+  /** The collection it is saved in ("saved" is the default). Runtimes before collections leave it out. */
+  collectionId?: string;
+}
+
+/** A collection of saved chats. "saved" (Saved) is the default and always exists. */
+export interface SaveCollection {
+  id: string;
+  name: string;
+  default: boolean;
+  count: number;
 }
 
 export interface ToolStep {
