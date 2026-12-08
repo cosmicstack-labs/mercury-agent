@@ -6,7 +6,7 @@ authors: [salman]
 tags: [engineering, security]
 image: ./cover.jpg
 keywords: [mercury agent review, ai agent memory, semantic memory retrieval, agent memory design, mercury agent second brain, open source ai agent]
-draft: false
+draft: true
 ---
 
 On 1 May an engineer on Zhihu published [a long teardown of Mercury](https://zhuanlan.zhihu.com/p/2033478469225551479). The title promises to strip it "bare", and it does. The author read the source from top to bottom and concluded that the gap between our marketing and our code was "big enough to park an aircraft carrier in".
