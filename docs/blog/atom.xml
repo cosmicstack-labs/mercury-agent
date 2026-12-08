@@ -23,6 +23,20 @@
         <category label="Product" term="Product"/>
     </entry>
     <entry>
+        <title type="html"><![CDATA[8 agents on a 4 GiB server: Mercury vs Hermes Agent]]></title>
+        <id>https://mercuryagent.sh/blog/hermes-agent-took-155-seconds-to-boot</id>
+        <link href="https://mercuryagent.sh/blog/hermes-agent-took-155-seconds-to-boot"/>
+        <updated>2026-12-08T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Eight Mercury and eight Hermes Agent instances, started at once on 2 CPUs and 4 GiB, same model and task, every answer verified: completion time, memory, tokens.]]></summary>
+        <author>
+            <name>Mercury Agent</name>
+            <uri>https://github.com/mercuryagent</uri>
+        </author>
+        <category label="Engineering" term="Engineering"/>
+        <category label="AI Agent Comparison" term="AI Agent Comparison"/>
+        <category label="AI Agents" term="AI Agents"/>
+    </entry>
+    <entry>
         <title type="html"><![CDATA[Mercury Weekly #3: The Agent Stack Gets Real]]></title>
         <id>https://mercuryagent.sh/blog/mercury-weekly-3</id>
         <link href="https://mercuryagent.sh/blog/mercury-weekly-3"/>

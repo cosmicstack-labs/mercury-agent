@@ -20,6 +20,16 @@
             <category>Product</category>
         </item>
         <item>
+            <title><![CDATA[8 agents on a 4 GiB server: Mercury vs Hermes Agent]]></title>
+            <link>https://mercuryagent.sh/blog/hermes-agent-took-155-seconds-to-boot</link>
+            <guid>https://mercuryagent.sh/blog/hermes-agent-took-155-seconds-to-boot</guid>
+            <pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Eight Mercury and eight Hermes Agent instances, started at once on 2 CPUs and 4 GiB, same model and task, every answer verified: completion time, memory, tokens.]]></description>
+            <category>Engineering</category>
+            <category>AI Agent Comparison</category>
+            <category>AI Agents</category>
+        </item>
+        <item>
             <title><![CDATA[Mercury Weekly #3: The Agent Stack Gets Real]]></title>
             <link>https://mercuryagent.sh/blog/mercury-weekly-3</link>
             <guid>https://mercuryagent.sh/blog/mercury-weekly-3</guid>

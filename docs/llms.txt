@@ -21,6 +21,7 @@ Install: `curl -fsSL https://mercuryagent.sh/install.sh | sh` (macOS/Linux), `ir
 
 ## Blog
 
+- [8 agents on a 4 GiB server: Mercury vs Hermes Agent](https://mercuryagent.sh/blog/hermes-agent-took-155-seconds-to-boot.md) (2026-12-08): Eight Mercury and eight Hermes Agent instances, started at once on 2 CPUs and 4 GiB, same model and task, every answer verified: completion time, memory, tokens.
 - [Mercury can now take it back: Undo for every task](https://mercuryagent.sh/blog/undo-every-task.md) (2026-12-08): How Mercury journals every file, folder and commit a task touches before it changes them, rewinds the whole task in one step, and what our benchmarks found.
 - [Mercury Weekly #3: The Agent Stack Gets Real](https://mercuryagent.sh/blog/mercury-weekly-3.md) (2026-12-07): The week of 30 November to 6 December 2026: AWS's agent operating layer, OpenAI's always-on dots, Gemini API changes to agent rules and tools mid-conversation, Microsoft's durable agent execution, a post-quantum warning from OpenAI and Anthropic, and NVIDIA's agent security runtime.
 - [Mercury Weekly #2: Agents Get More Authority](https://mercuryagent.sh/blog/mercury-weekly-2.md) (2026-11-30): The week of 23 to 29 November 2026: Anthropic's shares below the IPO price, Claude approving pull requests, Google's MCP front door for Workspace, a sandbox escape test, and a Microsoft agent-framework supply-chain compromise.

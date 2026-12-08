@@ -22,6 +22,23 @@
             ]
         },
         {
+            "id": "https://mercuryagent.sh/blog/hermes-agent-took-155-seconds-to-boot",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/hermes-agent-took-155-seconds-to-boot",
+            "title": "8 agents on a 4 GiB server: Mercury vs Hermes Agent",
+            "summary": "Eight Mercury and eight Hermes Agent instances, started at once on 2 CPUs and 4 GiB, same model and task, every answer verified: completion time, memory, tokens.",
+            "date_modified": "2026-12-08T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Agent",
+                "url": "https://github.com/mercuryagent"
+            },
+            "tags": [
+                "Engineering",
+                "AI Agent Comparison",
+                "AI Agents"
+            ]
+        },
+        {
             "id": "https://mercuryagent.sh/blog/mercury-weekly-3",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/mercury-weekly-3",
