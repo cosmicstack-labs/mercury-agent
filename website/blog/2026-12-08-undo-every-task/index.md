@@ -229,9 +229,9 @@ before: "npm test >out.log 2>&1"  ->  ["npm test >out.log 2>", "1"]
 after:  "npm test >out.log 2>&1"  ->  ["npm test >out.log 2>&1"]
 ```
 
-All three fixes are on one branch, with tests:
+All three fixes, with tests:
 
-https://github.com/cosmicstack-labs/mercury-agent/compare/main...fix/undo-real-clones
+https://github.com/cosmicstack-labs/mercury-agent/commit/9cf742b7
 
 ## A cost that grows with the task
 
