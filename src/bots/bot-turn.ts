@@ -194,6 +194,8 @@ export interface BotTurnInput {
   capabilities: CapabilityRegistry;
   tools: Record<string, Tool>;
   userMemory: UserMemoryStore | null;
+  /** Memory recalled for this run before the prompt is built (keywords and meaning, ADR-055). */
+  memoryContext?: string;
   provider: BaseProvider;
   tokenBudget: TokenBudget;
   abortSignal: AbortSignal;
@@ -362,6 +364,15 @@ async function runBotTurnInScope(input: BotTurnInput): Promise<BotTurnOutput> {
   // Anthropic's cache it costs a tenth from the second step on; the per-run
   // parts (memory, recent runs, state, budget) follow the marker so they
   // never invalidate it. Providers that don't know the option ignore it.
+  // Recall by meaning needs an embedding call, so it happens here, before the
+  // (synchronous) prompt build; any failure falls back to keyword recall there.
+  if (input.userMemory && input.memoryContext === undefined) {
+    try {
+      input = { ...input, memoryContext: (await input.userMemory.retrieveRelevantByMeaning(botMemoryQuery(input), { maxRecords: 5, maxChars: 900 })).context };
+    } catch (err) {
+      logger.debug({ botId: manifest.id, err: (err as Error)?.message }, 'Bot memory recall by meaning failed — keyword recall');
+    }
+  }
   const prompt = buildBotSystemPrompt(input);
   const messages: ModelMessage[] = [
     { role: 'system', content: prompt.stable, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } } as ModelMessage,
@@ -1191,6 +1202,11 @@ export function runReportTools(onReport: (r: BotRunReport) => void): Record<stri
  * provider can cache it; `volatile` changes per run (memory retrieved for this
  * prompt, recent runs, state note, crew states, budget) and follows it.
  */
+/** What a bot's memory is searched with: the mail it was handed, or its prompt. */
+function botMemoryQuery(input: Pick<BotTurnInput, 'mail' | 'prompt'>): string {
+  return input.mail.map(m => m.content).join(' ') || input.prompt || '';
+}
+
 export function buildBotSystemPrompt(input: BotTurnInput): { stable: string; volatile: string } {
   const { manifest } = input;
   let prompt = `You are "${manifest.name}", a Mercury bot (id: ${manifest.id}).\n`;
@@ -1256,10 +1272,10 @@ Fleet protocol:
   // into the bot's own namespace (scope own/shared-read; scope none = null).
   if (input.userMemory) {
     try {
-      const query = input.mail.map(m => m.content).join(' ') || input.prompt;
-      const relevant = input.userMemory.retrieveRelevant(query, { maxRecords: 5, maxChars: 900 });
-      if (relevant?.context) {
-        volatile += `\n\n[Bot memory — auto-retrieved context]\n${relevant.context}`;
+      const context = input.memoryContext
+        ?? input.userMemory.retrieveRelevant(botMemoryQuery(input), { maxRecords: 5, maxChars: 900 })?.context;
+      if (context) {
+        volatile += `\n\n[Bot memory — auto-retrieved context]\n${context}`;
       }
     } catch (err: any) {
       logger.warn({ botId: manifest.id, err: err?.message }, 'Bot memory retrieval failed — continuing without');

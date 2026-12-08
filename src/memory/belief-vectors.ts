@@ -53,14 +53,23 @@ export function defaultEmbeddingModel(provider: string, baseUrl: string): string
 export function resolveEmbedder(config: MercuryConfig, defaultProvider: string | undefined, fetchImpl: typeof fetch = fetch): Embedder | null {
   const settings = config.memory.embeddings;
   if (settings?.enabled === false) return null;
-  const name = settings?.provider?.trim() || defaultProvider;
-  if (!name) return null;
   const providers = config.providers as unknown as Record<string, { name?: string; apiKey?: string; baseUrl?: string; enabled?: boolean } | undefined>;
-  const pc = providers[name] ?? Object.values(providers).find((p) => p?.name === name);
-  if (!pc?.baseUrl) return null;
-  const model = settings?.model?.trim() || defaultEmbeddingModel(name, pc.baseUrl);
-  if (!model) return null;
-  return openAiCompatEmbedder({ provider: name, baseUrl: pc.baseUrl, apiKey: pc.apiKey ?? '', model }, fetchImpl);
+  const find = (n: string) => providers[n] ?? Object.values(providers).find((p) => p?.name === n);
+  const explicit = settings?.provider?.trim();
+  const name = explicit || defaultProvider;
+  if (name) {
+    const pc = find(name);
+    const model = pc?.baseUrl ? (settings?.model?.trim() || defaultEmbeddingModel(name, pc.baseUrl)) : undefined;
+    if (pc?.baseUrl && model) return openAiCompatEmbedder({ provider: name, baseUrl: pc.baseUrl, apiKey: pc.apiKey ?? '', model }, fetchImpl);
+    if (explicit) return null;
+  }
+  // The chat provider has no embeddings (Anthropic, DeepSeek…): a local Ollama
+  // the owner turned on embeds on this machine, so nothing goes anywhere new.
+  const local = find('ollamaLocal');
+  if (local?.enabled && local.baseUrl) {
+    return openAiCompatEmbedder({ provider: 'ollamaLocal', baseUrl: local.baseUrl, apiKey: '', model: settings?.model?.trim() || 'nomic-embed-text' }, fetchImpl);
+  }
+  return null;
 }
 
 export function openAiCompatEmbedder(

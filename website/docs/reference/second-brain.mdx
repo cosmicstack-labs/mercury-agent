@@ -52,7 +52,7 @@ A belief that faded and was contradicted, or went stale for two half-lives, is *
 
 Keyword search alone only finds a belief that shares words with your question: "what was my deployment preference?" would miss "Prefers Docker over Kubernetes". So each belief also gets an embedding, a list of numbers that places sentences with similar meaning close together, and recall merges the keyword matches with the beliefs nearest in meaning. A belief on both lists ranks first.
 
-The embeddings come from **the provider you already chat with**, when it offers them: OpenAI, OpenRouter, Gemini, or a local Ollama (`ollama pull nomic-embed-text`). Your beliefs already go to that provider in every prompt, so this sends nothing to anyone new, and Mercury never uses some other provider just because its key is set. With a provider that has no embeddings (Anthropic, DeepSeek and others), recall stays keyword-only unless you choose one:
+The embeddings come from **the provider you already chat with**, when it offers them: OpenAI, OpenRouter, Gemini, or a local Ollama (`ollama pull nomic-embed-text`). Your beliefs already go to that provider in every prompt, so this sends nothing to anyone new, and Mercury never uses some other cloud provider just because its key is set. With a provider that has no embeddings (Anthropic, DeepSeek and others), Mercury uses your local Ollama when you have turned it on (`providers.ollamaLocal.enabled`), since that never leaves your machine; otherwise recall stays keyword-only unless you choose a provider:
 
 ```yaml
 memory:
@@ -61,6 +61,8 @@ memory:
     model: text-embedding-3-small    # optional; the usual model is picked per provider
     # enabled: false                 # keyword recall only
 ```
+
+Bots recall the same way, from their own memory, with the embeddings of the provider each bot runs on.
 
 Vectors are stored in the same `second-brain.db`, next to the beliefs. New and edited beliefs are embedded in the background. If the provider is slow, that turn uses keywords; if it fails (a missing model, a bad key), Mercury says so once in the log and uses keywords for half an hour before trying again.
 

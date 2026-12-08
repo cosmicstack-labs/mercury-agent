@@ -490,9 +490,18 @@ export class UserMemoryStore {
     query: string,
     options?: { maxRecords?: number; maxChars?: number },
   ): RetrievedUserMemory {
-    const maxRecords = options?.maxRecords ?? 5;
-    const maxChars = options?.maxChars ?? 900;
-    const relevant = this.beliefs.searchRelevant(query, maxRecords);
+    return this.formatRelevant(this.beliefs.searchRelevant(query, options?.maxRecords ?? 5), options?.maxChars ?? 900);
+  }
+
+  /** retrieveRelevant by keywords and meaning (ADR-055); keyword-only without an embedder. */
+  async retrieveRelevantByMeaning(
+    query: string,
+    options?: { maxRecords?: number; maxChars?: number },
+  ): Promise<RetrievedUserMemory> {
+    return this.formatRelevant(await this.relevantBeliefs(query, options?.maxRecords ?? 5), options?.maxChars ?? 900);
+  }
+
+  private formatRelevant(relevant: Array<Belief & { confidence: number }>, maxChars: number): RetrievedUserMemory {
     if (relevant.length === 0) return { records: [], context: '' };
 
     const selected: typeof relevant = [];

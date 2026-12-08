@@ -107,7 +107,7 @@ describe.skipIf(!sqliteAvailable)('meaning-based recall', () => {
     beliefs.edit(id, { statement: 'Works best early in the morning, before 9' });
     expect(await recall.index()).toBe(1);
 
-    const fresh = new BeliefVectorStore((vectors as any).db);
+    const fresh = new BeliefVectorStore((vectors as unknown as { db: ConstructorParameters<typeof BeliefVectorStore>[0] }).db);
     const stored = fresh.all('fake:concepts').get(id)!;
     expect(stored).toBeInstanceOf(Float32Array);
     expect(cosine(stored, stored)).toBeCloseTo(1, 5);
@@ -153,6 +153,22 @@ describe('embedding provider choice', () => {
     expect(resolveEmbedder(c, 'deepseek')).toBeNull();
   });
 
+  it('falls back to a local Ollama the owner turned on, never to another cloud provider', () => {
+    const c = config({
+      anthropic: { name: 'anthropic', apiKey: 'k', baseUrl: 'https://api.anthropic.com' },
+      openai: { name: 'openai', apiKey: 'k', baseUrl: 'https://api.openai.com/v1' },
+      ollamaLocal: { name: 'ollamaLocal', baseUrl: 'http://127.0.0.1:11434/v1', enabled: true },
+    });
+    expect(resolveEmbedder(c, 'anthropic')?.id).toBe('ollamaLocal:nomic-embed-text');
+    const off = config({
+      anthropic: { name: 'anthropic', apiKey: 'k', baseUrl: 'https://api.anthropic.com' },
+      ollamaLocal: { name: 'ollamaLocal', baseUrl: 'http://127.0.0.1:11434/v1', enabled: false },
+    });
+    expect(resolveEmbedder(off, 'anthropic')).toBeNull();
+    // An explicit provider without embeddings stays off rather than switching.
+    expect(resolveEmbedder(config({ deepseek: { name: 'deepseek', apiKey: 'k', baseUrl: 'https://api.deepseek.com' }, ollamaLocal: { name: 'ollamaLocal', baseUrl: 'http://127.0.0.1:11434/v1', enabled: true } }, { provider: 'deepseek' }), 'deepseek')).toBeNull();
+  });
+
   it('follows memory.embeddings, and enabled: false turns it off', () => {
     const providers = {
       openai: { name: 'openai', apiKey: 'k', baseUrl: 'https://api.openai.com/v1' },
@@ -185,5 +201,25 @@ describe('embedding provider choice', () => {
 describe('fuseRanks', () => {
   it('puts an item on both lists above items on one', () => {
     expect(fuseRanks([['a', 'b'], ['c', 'b']])[0]).toBe('b');
+  });
+});
+
+describe.skipIf(!sqliteAvailable)('a bot memory store recalls by meaning', () => {
+  it('retrieveRelevantByMeaning finds what keyword recall misses, in the same format', async () => {
+    const { UserMemoryStore } = await import('./user-memory.js');
+    const { getDefaultConfig } = await import('../utils/config.js');
+    const dir = mkdtempSync(join(tmpdir(), 'mercury-botmem-'));
+    dirs.push(dir);
+    const mem = new UserMemoryStore(getDefaultConfig(), 'bot:news', join(dir, 'sb.db'));
+    try {
+      mem.remember([{ type: 'preference', summary: 'Prefers Docker over Kubernetes for side projects', evidenceKind: 'direct' } as never], 'conversation');
+      const q = 'what was my deployment preference again';
+      expect(mem.retrieveRelevant(q).context).toBe('');
+      mem.setEmbedder(fakeEmbedder());
+      await mem.indexVectors();
+      const r = await mem.retrieveRelevantByMeaning(q);
+      expect(r.context).toContain('Relevant user memory:');
+      expect(r.context).toContain('Docker over Kubernetes');
+    } finally { mem.close(); }
   });
 });
