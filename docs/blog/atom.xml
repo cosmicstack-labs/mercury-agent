@@ -2,12 +2,27 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://mercuryagent.sh/blog</id>
     <title>Mercury Blog</title>
-    <updated>2026-11-30T00:00:00.000Z</updated>
+    <updated>2026-12-07T00:00:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://mercuryagent.sh/blog"/>
     <subtitle>News, engineering notes and field reports from the team building Mercury.</subtitle>
     <icon>https://mercuryagent.sh/img/logo-light.png</icon>
     <rights>© 2026 Cosmic Stack</rights>
+    <entry>
+        <title type="html"><![CDATA[Mercury Weekly #3: The Agent Stack Gets Real]]></title>
+        <id>https://mercuryagent.sh/blog/mercury-weekly-3</id>
+        <link href="https://mercuryagent.sh/blog/mercury-weekly-3"/>
+        <updated>2026-12-07T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[The week of 30 November to 6 December 2026: AWS's agent operating layer, OpenAI's always-on dots, Gemini API changes to agent rules and tools mid-conversation, Microsoft's durable agent execution, a post-quantum warning from OpenAI and Anthropic, and NVIDIA's agent security runtime.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Mercury Weekly" term="Mercury Weekly"/>
+        <category label="News" term="News"/>
+        <category label="AI Agents" term="AI Agents"/>
+        <category label="Security" term="Security"/>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Mercury Weekly #2: Agents Get More Authority]]></title>
         <id>https://mercuryagent.sh/blog/mercury-weekly-2</id>
@@ -71,19 +86,6 @@
         <category label="AI Agent Memory" term="AI Agent Memory"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[A tour of Mercury Desktop: one app, every Mercury you run]]></title>
-        <id>https://mercuryagent.sh/blog/mercury-desktop-tour</id>
-        <link href="https://mercuryagent.sh/blog/mercury-desktop-tour"/>
-        <updated>2026-11-03T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[What's inside Mercury Desktop 1.5.0: chat, research, code, bots, memory and voice, plus connecting to several Mercury servers and keeping them all updated.]]></summary>
-        <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
-        </author>
-        <category label="Product" term="Product"/>
-        <category label="Releases" term="Releases"/>
-    </entry>
-    <entry>
         <title type="html"><![CDATA[Mercury 1.5: Mercury Desktop]]></title>
         <id>https://mercuryagent.sh/blog/mercury-1-5</id>
         <link href="https://mercuryagent.sh/blog/mercury-1-5"/>
@@ -94,6 +96,19 @@
             <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
         </author>
         <category label="News" term="News"/>
+        <category label="Releases" term="Releases"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[A tour of Mercury Desktop: one app, every Mercury you run]]></title>
+        <id>https://mercuryagent.sh/blog/mercury-desktop-tour</id>
+        <link href="https://mercuryagent.sh/blog/mercury-desktop-tour"/>
+        <updated>2026-11-03T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[What's inside Mercury Desktop 1.5.0: chat, research, code, bots, memory and voice, plus connecting to several Mercury servers and keeping them all updated.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Product" term="Product"/>
         <category label="Releases" term="Releases"/>
     </entry>
     <entry>
