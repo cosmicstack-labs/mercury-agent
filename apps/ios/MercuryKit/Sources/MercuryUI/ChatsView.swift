@@ -55,6 +55,11 @@ struct ChatDrawer: View {
           .presentationDetents([.medium, .large])
       }
     }
+    .sheet(item: $model.choosingCollectionFor) { t in
+      SaveToCollectionSheet(collections: model.collections, current: t.collectionId,
+                            move: { id in Task { await model.save(t, to: id) } },
+                            unsave: { Task { await model.unsave(t) } })
+    }
     .alert("Rename chat", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
       TextField("Chat name", text: $newTitle)
       Button("Save") { if let t = renaming { Task { await model.rename(t, to: newTitle) } } }
@@ -82,6 +87,11 @@ struct ChatDrawer: View {
       }
     }
     .padding(.leading, 24).padding(.trailing, 20).padding(.top, 18).padding(.bottom, 4)
+    if model.savedOnly && model.collections.supported {
+      CollectionChips(collections: model.collections, selected: $model.collection,
+                      allCount: model.threads.filter { $0.savedAt != nil }.count)
+        .padding(.vertical, 6)
+    }
   }
 
   // MARK: The header
@@ -206,14 +216,17 @@ struct ChatDrawer: View {
     }
     .swipeActions(edge: .leading) {
       Button { Task { await model.toggleSaved(t) } } label: {
-        Label(saved ? "Unsave" : "Save", systemImage: saved ? "bookmark.slash" : "bookmark")
+        Label(saved ? "Saved…" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark")
       }
       .tint(Theme.ink3)
     }
     .contextMenu {
       Button { rename(t) } label: { Label("Rename", systemImage: "pencil") }
       Button { Task { await model.toggleSaved(t) } } label: {
-        Label(saved ? "Unsave" : "Save", systemImage: saved ? "bookmark.slash" : "bookmark")
+        Label(saved ? "Move to collection…" : "Save", systemImage: saved ? "folder" : "bookmark")
+      }
+      if saved {
+        Button { Task { await model.unsave(t) } } label: { Label("Unsave", systemImage: "bookmark.slash") }
       }
       Button(role: .destructive) { withAnimation(.snappy) { model.delete(t) } } label: { Label("Delete", systemImage: "trash") }
     }

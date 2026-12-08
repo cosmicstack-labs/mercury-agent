@@ -173,6 +173,11 @@ struct ConversationView: View {
         }
       }
     }
+    .sheet(isPresented: $model.choosingCollection) {
+      SaveToCollectionSheet(collections: model.collections, current: model.collectionId,
+                            move: { id in Task { await model.save(to: id) } },
+                            unsave: { Task { await model.unsave() } })
+    }
     .confirmationDialog("Delete this chat?", isPresented: $deleting, titleVisibility: .visible) {
       Button("Delete", role: .destructive) {
         Task {
@@ -386,7 +391,7 @@ struct ConversationTitle: View {
       if canEdit {
         Menu {
           Button(action: rename) { Label("Rename", systemImage: "pencil") }
-          Button(action: toggleSaved) { Label(saved ? "Unsave" : "Save", systemImage: saved ? "bookmark.slash" : "bookmark") }
+          Button(action: toggleSaved) { Label(saved ? "Saved… (move or unsave)" : "Save", systemImage: saved ? "bookmark.fill" : "bookmark") }
           if let delete {
             Divider()
             Button(role: .destructive, action: delete) { Label("Delete", systemImage: "trash") }

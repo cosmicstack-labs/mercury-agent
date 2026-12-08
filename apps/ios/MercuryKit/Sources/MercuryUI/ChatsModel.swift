@@ -14,7 +14,12 @@ final class ChatsModel {
   var error: String?
   var query = ""
   /// Only saved chats (the side panel's Saved row).
-  var savedOnly = false
+  var savedOnly = false { didSet { if !savedOnly { collection = nil } } }
+  /// In Saved: one collection's chats (nil: all saved chats).
+  var collection: String?
+  /// The chat whose save sheet is up.
+  var choosingCollectionFor: ChatThread?
+  @ObservationIgnored lazy var collections = CollectionsModel(client: client)
   /// Chats deleted a moment ago that Undo can still bring back (newest last).
   var deleted: [ChatThread] = []
   @ObservationIgnored var pendingDeletes: [String: Task<Void, Never>] = [:]
@@ -38,9 +43,9 @@ final class ChatsModel {
     // Read every input, so SwiftUI redraws when one changes, even when the memo answers.
     let all = threads
     // The day too, so the labels move on after midnight.
-    let key = "\(revision)|\(savedOnly)|\(query)|\(Calendar.current.startOfDay(for: .now).timeIntervalSince1970)"
+    let key = "\(revision)|\(savedOnly)|\(collection ?? "")|\(query)|\(Calendar.current.startOfDay(for: .now).timeIntervalSince1970)"
     if let memo, memo.key == key { return memo.history }
-    let h = ChatHistory.build(all, query: query, savedOnly: savedOnly)
+    let h = ChatHistory.build(all, query: query, savedOnly: savedOnly, collection: collection, collections: collections.list)
     memo = (key, h)
     return h
   }
@@ -60,18 +65,48 @@ final class ChatsModel {
     if isOpen == true { open = id } else if isOpen == false, open == id { open = nil }
   }
 
-  /// Save a chat to come back to, or unsave it. Shown at once; put back if Mercury says no.
+  /// Save a chat (into Saved, then offer the collections), or, when it's saved, open the
+  /// collections to move or unsave it. Shown at once; put back if Mercury says no.
   func toggleSaved(_ t: ChatThread) async {
     guard let i = threads.firstIndex(where: { $0.id == t.id }) else { return }
-    let was = threads[i].savedAt
-    let saving = was == nil
-    threads[i].savedAt = saving ? .now : nil
+    if threads[i].savedAt != nil { choosingCollectionFor = threads[i]; return }
+    if await save(t, to: nil), let j = threads.firstIndex(where: { $0.id == t.id }) { choosingCollectionFor = threads[j] }
+  }
+
+  /// Save into a collection (nil: Saved, or where it already is). True when a runtime with
+  /// collections answered.
+  @discardableResult
+  func save(_ t: ChatThread, to collection: String?) async -> Bool {
+    guard let i = threads.firstIndex(where: { $0.id == t.id }) else { return false }
+    let was = (threads[i].savedAt, threads[i].collectionId)
+    threads[i].savedAt = threads[i].savedAt ?? .now
+    if let collection { threads[i].collectionId = collection }
     do {
-      let at = try await client.setThreadSaved(t.id, saved: saving)
-      if let j = threads.firstIndex(where: { $0.id == t.id }) { threads[j].savedAt = saving ? (at ?? threads[j].savedAt) : nil }
+      let r = try await client.saveThread(t.id, saved: true, collectionId: collection)
+      if let j = threads.firstIndex(where: { $0.id == t.id }) {
+        threads[j].savedAt = r.savedAt ?? threads[j].savedAt
+        threads[j].collectionId = r.collectionId
+      }
       error = nil
+      Task { await collections.load() }
+      return r.collectionId != nil
     } catch {
-      if let j = threads.firstIndex(where: { $0.id == t.id }) { threads[j].savedAt = was }
+      if let j = threads.firstIndex(where: { $0.id == t.id }) { (threads[j].savedAt, threads[j].collectionId) = was }
+      self.error = error.localizedDescription
+      return false
+    }
+  }
+
+  func unsave(_ t: ChatThread) async {
+    guard let i = threads.firstIndex(where: { $0.id == t.id }) else { return }
+    let was = (threads[i].savedAt, threads[i].collectionId)
+    threads[i].savedAt = nil; threads[i].collectionId = nil
+    do {
+      _ = try await client.saveThread(t.id, saved: false)
+      error = nil
+      Task { await collections.load() }
+    } catch {
+      if let j = threads.firstIndex(where: { $0.id == t.id }) { (threads[j].savedAt, threads[j].collectionId) = was }
       self.error = error.localizedDescription
     }
   }

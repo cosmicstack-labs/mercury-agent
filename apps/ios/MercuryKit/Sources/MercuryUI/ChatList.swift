@@ -144,10 +144,13 @@ struct ChatHistory: Equatable {
   /// "Conversations", "Saved" or "Results".
   var label: String { !query.isEmpty ? "Results" : savedOnly ? "Saved" : "Conversations" }
 
-  static func build(_ threads: [ChatThread], query: String, savedOnly: Bool, now: Date = .now, calendar: Calendar = .current) -> ChatHistory {
+  static func build(_ threads: [ChatThread], query: String, savedOnly: Bool, collection: String? = nil, collections: [SaveCollection] = [.saved],
+                    now: Date = .now, calendar: Calendar = .current) -> ChatHistory {
     let q = query.trimmingCharacters(in: .whitespaces)
     let base = savedOnly
-      ? threads.filter { $0.savedAt != nil }.sorted { $0.savedAt! > $1.savedAt! }
+      ? threads
+        .filter { $0.savedAt != nil && (collection == nil || SaveCollection.of($0.collectionId, in: collections).id == collection) }
+        .sorted { $0.savedAt! > $1.savedAt! }
       : threads.sorted { $0.lastActivity > $1.lastActivity }
     let shown = q.isEmpty ? base : base.filter { ChatSearch.matches($0, q) }
     let sections = savedOnly ? (shown.isEmpty ? [] : [ChatSections.Section(title: nil, threads: shown)])

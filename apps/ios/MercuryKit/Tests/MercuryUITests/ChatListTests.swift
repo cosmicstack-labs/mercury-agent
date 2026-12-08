@@ -294,4 +294,29 @@ struct ChatListTests {
     #expect(DaySeparators.label(lastYear, now: now, calendar: cal).contains("2025"))
     #expect(!DaySeparators.label(ago(days: 5), now: now, calendar: cal).contains("2026"))
   }
+
+  // MARK: Collections
+
+  @Test func savedFiltersByCollectionAndUnknownOnesCountAsSaved() {
+    var a = thread("a", ago(days: 2), saved: ago(days: 2))
+    var b = thread("b", ago(days: 1), saved: ago(days: 1)); b.collectionId = "c_trip"
+    var c = thread("c", ago(), saved: ago()); c.collectionId = "c_gone"
+    a.collectionId = nil
+    let cols = [SaveCollection.saved, SaveCollection(id: "c_trip", name: "Trip", isDefault: false, count: 1)]
+    let list = [a, b, c, thread("x", ago())]
+    #expect(ChatHistory.build(list, query: "", savedOnly: true, collection: nil, collections: cols).threads.map(\.id) == ["c", "b", "a"])
+    #expect(ChatHistory.build(list, query: "", savedOnly: true, collection: "c_trip", collections: cols).threads.map(\.id) == ["b"])
+    // Saved holds chats saved before collections existed and chats whose collection is gone.
+    #expect(ChatHistory.build(list, query: "", savedOnly: true, collection: "saved", collections: cols).threads.map(\.id) == ["c", "a"])
+  }
+
+  @Test func collectionsDecodeWithTheDefaultFlag() throws {
+    let json = #"{"collections":[{"id":"saved","name":"Saved","default":true,"count":3},{"id":"c_1","name":"Trip","default":false,"count":0,"createdAt":"2026-12-08T00:00:00.000Z"}]}"#
+    struct R: Decodable { var collections: [SaveCollection] }
+    let r = try JSONDecoder.mercury.decode(R.self, from: Data(json.utf8))
+    #expect(r.collections.map(\.isDefault) == [true, false])
+    #expect(SaveCollection.of("c_1", in: r.collections).name == "Trip")
+    #expect(SaveCollection.of(nil, in: r.collections).id == "saved")
+    #expect(CollectionName.invalid("   ") && CollectionName.invalid(String(repeating: "x", count: 41)) && !CollectionName.invalid(" Trip  ideas "))
+  }
 }

@@ -1,5 +1,43 @@
 import Foundation
 
+/// A collection of saved chats. "saved" (Saved) is the default and always exists.
+public struct SaveCollection: Decodable, Identifiable, Hashable, Sendable {
+  public var id: String
+  public var name: String
+  public var isDefault: Bool
+  public var count: Int
+
+  public static let defaultId = "saved"
+  public static let saved = SaveCollection(id: defaultId, name: "Saved", isDefault: true, count: 0)
+  /// Longest name Mercury accepts.
+  public static let nameMax = 40
+
+  enum CodingKeys: String, CodingKey { case id, name, isDefault = "default", count }
+
+  public init(id: String, name: String, isDefault: Bool, count: Int) {
+    self.id = id; self.name = name; self.isDefault = isDefault; self.count = count
+  }
+
+  public init(from d: Decoder) throws {
+    let c = try d.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    name = try c.decode(String.self, forKey: .name)
+    isDefault = try c.decodeIfPresent(Bool.self, forKey: .isDefault) ?? (id == Self.defaultId)
+    count = try c.decodeIfPresent(Int.self, forKey: .count) ?? 0
+  }
+
+  /// The collection a saved chat is in: its own when still listed, otherwise Saved.
+  public static func of(_ id: String?, in list: [SaveCollection]) -> SaveCollection {
+    list.first { $0.id == id } ?? list.first { $0.isDefault } ?? .saved
+  }
+}
+
+/// What saving answered: when it was saved (nil once unsaved) and where.
+public struct ThreadSaveResult: Decodable, Sendable {
+  public var savedAt: Date?
+  public var collectionId: String?
+}
+
 /// A conversation (GET /api/chat/threads lists them without messages).
 public struct ChatThread: Decodable, Identifiable, Hashable, Sendable {
   public var id: String
@@ -8,6 +46,8 @@ public struct ChatThread: Decodable, Identifiable, Hashable, Sendable {
   public var createdAt: Date
   public var updatedAt: Date?
   public var savedAt: Date?
+  /// The collection it's saved in ("saved", Saved, is the default); nil when not saved or on older runtimes.
+  public var collectionId: String?
   public var voiceCall: Bool?
   /// The list's one line of the last user or assistant message (runtimes from 1.6 on; nil before).
   public var preview: String?
@@ -15,7 +55,7 @@ public struct ChatThread: Decodable, Identifiable, Hashable, Sendable {
   public var lastRole: String?
   public var messages: [ChatMessage]
 
-  enum CodingKeys: String, CodingKey { case id, title, alias, createdAt, updatedAt, savedAt, voiceCall, preview, lastRole, messages }
+  enum CodingKeys: String, CodingKey { case id, title, alias, createdAt, updatedAt, savedAt, collectionId, voiceCall, preview, lastRole, messages }
 
   public init(id: String, title: String?, createdAt: Date, updatedAt: Date? = nil, savedAt: Date? = nil, voiceCall: Bool? = nil,
               preview: String? = nil, lastRole: String? = nil, messages: [ChatMessage] = []) {
@@ -31,6 +71,7 @@ public struct ChatThread: Decodable, Identifiable, Hashable, Sendable {
     createdAt = try c.decode(Date.self, forKey: .createdAt)
     updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt)
     savedAt = try c.decodeIfPresent(Date.self, forKey: .savedAt)
+    collectionId = try c.decodeIfPresent(String.self, forKey: .collectionId)
     voiceCall = try c.decodeIfPresent(Bool.self, forKey: .voiceCall)
     preview = try c.decodeIfPresent(String.self, forKey: .preview)
     lastRole = try c.decodeIfPresent(String.self, forKey: .lastRole)
@@ -172,8 +213,38 @@ extension MercuryClient {
   /// POST /api/chat/threads/:id/save: a bookmark to come back to, kept by Mercury (Desktop shares it).
   /// Returns when it was saved, nil once unsaved.
   public func setThreadSaved(_ id: String, saved: Bool) async throws -> Date? {
-    struct R: Decodable { var savedAt: Date? }
-    return try await decode(R.self, request("POST", "/api/chat/threads/\(Self.q(id))/save", body: ["saved": saved])).savedAt
+    try await saveThread(id, saved: saved).savedAt
+  }
+
+  /// Save (or unsave) a chat, into a collection when one is named; without one it goes to Saved, or
+  /// stays where it is when it was saved already.
+  public func saveThread(_ id: String, saved: Bool, collectionId: String? = nil) async throws -> ThreadSaveResult {
+    var body: [String: Any] = ["saved": saved]
+    if let collectionId { body["collectionId"] = collectionId }
+    return try await decode(ThreadSaveResult.self, request("POST", "/api/chat/threads/\(Self.q(id))/save", body: body))
+  }
+
+  /// Collections of saved chats, Saved (the default) first. Throws on a runtime from before collections.
+  public func collections() async throws -> [SaveCollection] {
+    struct R: Decodable { var collections: [SaveCollection] }
+    return try await decode(R.self, request("GET", "/api/chat/collections")).collections
+  }
+
+  /// Create a collection, or get the one that already has this name.
+  public func createCollection(_ name: String) async throws -> SaveCollection {
+    struct R: Decodable { var collection: SaveCollection }
+    return try await decode(R.self, request("POST", "/api/chat/collections", body: ["name": name])).collection
+  }
+
+  public func renameCollection(_ id: String, to name: String) async throws -> [SaveCollection] {
+    struct R: Decodable { var collections: [SaveCollection] }
+    return try await decode(R.self, request("PUT", "/api/chat/collections/\(Self.q(id))", body: ["name": name])).collections
+  }
+
+  /// Delete a collection; its chats stay saved, in Saved.
+  public func deleteCollection(_ id: String) async throws -> [SaveCollection] {
+    struct R: Decodable { var collections: [SaveCollection] }
+    return try await decode(R.self, request("DELETE", "/api/chat/collections/\(Self.q(id))")).collections
   }
 
   public func deleteThread(_ id: String) async throws {

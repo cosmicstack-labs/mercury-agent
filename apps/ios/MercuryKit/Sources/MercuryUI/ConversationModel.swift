@@ -21,6 +21,11 @@ final class ConversationModel {
   var title: String
   /// When the owner saved this chat to come back to (nil: not saved).
   var savedAt: Date?
+  /// The collection it's saved in (nil: Saved, or not saved).
+  var collectionId: String?
+  /// The save sheet is up (after saving, or to change the collection).
+  var choosingCollection = false
+  @ObservationIgnored lazy var collections = CollectionsModel(client: client)
   var messages: [ChatMessage] = []
   /// Finished replies' thought processes, by message id.
   var traces: [String: TurnTrace] = [:]
@@ -104,6 +109,7 @@ final class ConversationModel {
     threadId = thread?.id
     title = thread?.displayTitle ?? "New chat"
     savedAt = thread?.savedAt
+    collectionId = thread?.collectionId
     gate = OwnerGate(client: client)
     permissions = PermissionModel(client: client, gate: gate)
     dictation.conversation = self
@@ -126,6 +132,7 @@ final class ConversationModel {
       setMessages(t.messages)
       title = t.displayTitle
       savedAt = t.savedAt
+      collectionId = t.collectionId
     } catch {
       self.error = error.localizedDescription
     }
@@ -217,6 +224,7 @@ final class ConversationModel {
     setMessages(t.messages)
     title = t.displayTitle
     savedAt = t.savedAt
+    collectionId = t.collectionId
     queued = nil
     await catchUp(id)
   }
@@ -380,18 +388,43 @@ final class ConversationModel {
     catch { self.error = error.localizedDescription }
   }
 
-  /// Save this chat to come back to, or unsave it (the same bookmark as the list's and Desktop's).
+  /// Save this chat to come back to (into Saved, then offer the collections), or, when it's saved,
+  /// open the collections to move or unsave it. The same bookmark as the list's and Desktop's.
   func toggleSaved() async {
-    guard let id = threadId else { return }
-    let was = savedAt
-    let saving = was == nil
-    savedAt = saving ? .now : nil
+    if savedAt != nil { choosingCollection = true; return }
+    if await save(to: nil) { choosingCollection = true }
+  }
+
+  /// Save into a collection (nil: Saved, or where it already is). True when a runtime with
+  /// collections answered, so the sheet has something to offer.
+  @discardableResult
+  func save(to collection: String?) async -> Bool {
+    guard let id = threadId else { return false }
+    let was = (savedAt, collectionId)
+    savedAt = savedAt ?? .now
+    if let collection { collectionId = collection }
     do {
-      let at = try await client.setThreadSaved(id, saved: saving)
-      savedAt = saving ? (at ?? savedAt) : nil
+      let r = try await client.saveThread(id, saved: true, collectionId: collection)
+      savedAt = r.savedAt ?? savedAt
+      collectionId = r.collectionId
+      onChange()
+      return r.collectionId != nil
+    } catch {
+      (savedAt, collectionId) = was
+      self.error = error.localizedDescription
+      return false
+    }
+  }
+
+  func unsave() async {
+    guard let id = threadId else { return }
+    let was = (savedAt, collectionId)
+    savedAt = nil; collectionId = nil
+    do {
+      _ = try await client.saveThread(id, saved: false)
       onChange()
     } catch {
-      savedAt = was
+      (savedAt, collectionId) = was
       self.error = error.localizedDescription
     }
   }
