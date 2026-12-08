@@ -1,7 +1,7 @@
 ---
 slug: hermes-agent-took-155-seconds-to-boot
-title: "8 agents on a 4 GB server: Mercury vs Hermes Agent"
-description: "Eight Mercury and eight Hermes Agent instances, started at once on 2 CPUs and 4 GB, same model and task, every answer verified: completion time, memory, tokens."
+title: "8 agents on a 4 GiB server: Mercury vs Hermes Agent"
+description: "Eight Mercury and eight Hermes Agent instances, started at once on 2 CPUs and 4 GiB, same model and task, every answer verified: completion time, memory, tokens."
 authors: [salman]
 tags: [engineering, ai-agent-comparison, ai-agents]
 image: ./cover.jpg
@@ -9,7 +9,7 @@ keywords: [mercury agent vs hermes agent, ai agent benchmark, multi-agent fleet,
 draft: true
 ---
 
-We started eight instances of Mercury and eight of Hermes Agent at the same moment, on a server limited to 2 CPUs and 4 GB of RAM, against the same model and the same task, with every answer checked by an independent validator. Both agents answered all 16 tasks correctly. Mercury's fleet finished in **78 s** with a peak of **1.2 GB**. Hermes Agent's fleet finished in **171 s** with a peak of **3.9 GB**, and each Hermes instance spent a median of **about 155 s** before it sent its first model request.
+We started eight instances of Mercury and eight of Hermes Agent at the same moment, on a server limited to 2 CPUs and 4 GiB of RAM, against the same model and the same task, with every answer checked by an independent validator. Both agents answered all 16 tasks correctly. Mercury's fleet finished in **78 s** with a peak of **1.19 GiB**. Hermes Agent's fleet finished in **171 s** with a peak of **3.77 GiB**, 94% of the limit, and each Hermes instance spent a median of **about 155 s** before it sent its first model request.
 
 The result is narrow, and we want it read that way: the agents are close one at a time, and the gap opens under contention. This post sets out the method, the numbers, the cases where Hermes is better, and the limits of what two rounds can show.
 
@@ -19,20 +19,20 @@ https://youtu.be/CCw7qWHzvIA
 
 ## Results
 
-| 8 agents at once, 2 CPU / 4 GB, no swap | Mercury 1.5.5 | Hermes Agent |
+| 8 agents at once, 2 CPU / 4 GiB, no swap | Mercury 1.5.5 | Hermes Agent |
 |---|---|---|
 | Correct answers (2 rounds) | **16/16** | **16/16** |
 | Fleet completion, round 1 / round 2 | **77.8 s / 83.3 s** | 170.6 s / 179.8 s |
 | Median completion per instance | **72.0 s / 73.0 s** | 167.5 s / 172.9 s |
 | Median start-up (launch to first model request) | **59.0 s / 59.7 s** | 154.2 s / 156.1 s |
 | Median working time (first request to last response) | **12.7 s / 13.6 s** | 13.6 s / 16.7 s |
-| Peak memory, whole fleet | **1,218 MB / 1,224 MB** | 3,864 MB / 3,870 MB |
+| Peak memory, whole fleet | **1,218 MiB / 1,224 MiB** | 3,864 MiB / 3,870 MiB |
 | Out-of-memory kills | 0 | 0 |
 | Model calls, whole fleet | 53 / 53 | **30 / 36** |
 | Input tokens, whole fleet | 588K / 591K | **338K / 415K** |
 | Output tokens, whole fleet | 14.2K / 14.8K | **7.7K / 11.3K** |
 
-Averaged over both rounds, Mercury completed the fleet **2.2× faster** (80.6 s against 175.2 s) and peaked at **3.2× less memory** (1,221 MB against 3,867 MB). Hermes Agent used **1.6× fewer tokens** (772K against 1,208K, input and output together).
+Averaged over both rounds, Mercury completed the fleet **2.2× faster** (80.6 s against 175.2 s) and peaked at **3.2× less memory** (1,221 MiB against 3,867 MiB). Hermes Agent used **1.6× fewer tokens** (772K against 1,208K, input and output together).
 
 ```mermaid
 ---
@@ -58,7 +58,7 @@ What an agent controls is everything around the model: the size of its process, 
 
 ### Environment
 
-Each fleet runs in a fresh Docker container started with `--cpus 2 --memory 4g --memory-swap 4g`. Equal memory and memory-swap limits mean no swap: the 4 GB is the whole budget, and going over it gets processes killed by the kernel. We counted every kill.
+Each fleet runs in a fresh Docker container started with `--cpus 2 --memory 4g --memory-swap 4g`. Equal memory and memory-swap limits mean no swap: the 4 GiB is the whole budget, and going over it gets processes killed by the kernel. We counted every kill.
 
 ### Workload
 
@@ -85,13 +85,14 @@ A validator runs after each instance and trusts nothing the agent says about its
 
 | | Mercury | Hermes Agent |
 |---|---|---|
-| Version | 1.5.5 release, the single 111 MB Linux executable | Built from source at [`2e0157dd93`](https://github.com/NousResearch/hermes-agent/commit/2e0157dd930767521e3f9ed1a7f61a7b59a0576d) (8 December 2026) |
+| Version | 1.5.5 release, the single 111 MiB Linux executable | Built from source at [`2e0157dd93`](https://github.com/NousResearch/hermes-agent/commit/2e0157dd930767521e3f9ed1a7f61a7b59a0576d) (8 December 2026) |
 | Image | Mounted read-only into `mcr.microsoft.com/playwright:v1.49.0-noble` | Its own image, built from that commit |
-| Invocation | `mercury start --foreground`, with a driver typing the prompt into the terminal UI | `hermes -z "<prompt>" --yolo`, one-shot, approving its own tool calls |
+| Invocation | `mercury start --foreground`, with a driver typing the prompt into the terminal UI | `hermes -z "<prompt>" --yolo`, one-shot |
+| Tool approvals | Off: the driver picks **Allow All** at Mercury's start-up prompt, and all 16 runs show Allow All in the status bar | Off: `--yolo` approves every tool call |
 | Per-instance state | Own home directory and empty working folder | Own `HERMES_HOME`, gateway lock directory and empty working folder |
 | Shared state | The executable, mounted once | Code, tools, cache, installs and skills symlinked from one copy, not duplicated 8 times |
 
-Mercury's config turned off everything the task doesn't use: chat channels, Second Brain, sub-agents, bots, tool discovery and the web server. Sharing Hermes's heavy folders through symlinks was a deliberate concession to Hermes, so the comparison measures each agent's processes and not eight copies of its install.
+Neither agent ever waited for an approval. Mercury's config turned off everything the task doesn't use: chat channels, Second Brain, sub-agents, bots, tool discovery and the web server. Sharing Hermes's heavy folders through symlinks was a deliberate concession to Hermes, so the comparison measures each agent's processes and not eight copies of its install.
 
 ### Timing
 
@@ -106,7 +107,9 @@ All timestamps come from the proxy. Start-up counts for both agents, because in 
 
 ### Memory
 
-A sampler inside the container reads the cgroup's `memory.current` every 250 ms, and peak memory is the highest reading for the fleet. It includes the container's page cache, because that is what the kernel charges against the 4 GB limit.
+A sampler inside the container reads the cgroup's `memory.current` every 250 ms, and peak memory is the highest reading for the fleet. It includes the container's page cache, because that is what the kernel charges against the limit.
+
+All memory figures are in binary units: 1 GiB is 1,024 MiB, and Docker's `4g` limit is 4 GiB, or 4,096 MiB.
 
 ### Controls
 
@@ -144,11 +147,11 @@ At 2 agents Hermes starts faster. From 2 to 8, Mercury's start-up grows by about
 
 ### A memory model for the fleet
 
-Alone on the box, one Hermes process peaked at about **514 MB** resident and one Mercury process at about **216 MB**. Two observations follow.
+Alone on the box, one Hermes process peaked at about **514 MiB** resident and one Mercury process at about **216 MiB**. Those single-agent figures are per-process resident memory, while the fleet figures are the cgroup's total, page cache included. They are measured differently, so the comparisons below are a rough guide, not an accounting. Two observations follow.
 
-**Hermes's fleet is close to the sum of its processes.** 8 × 514 MB is about 4.1 GB, slightly above the 4 GB limit. The fleet peaked at 3.87 GB with no out-of-memory kills, which means the kernel held it just under the limit, reclaiming page cache while eight processes competed for two CPUs to load.
+**Hermes's fleet is close to the sum of its processes.** 8 × 514 MiB is about 4,100 MiB, only just over the 4,096 MiB limit. The fleet peaked at 3,864 MiB with no out-of-memory kills, which means the kernel held it just under the limit, reclaiming page cache while eight processes competed for two CPUs to load.
 
-**Mercury's fleet is well below the sum of its processes.** 8 × 216 MB is about 1.7 GB, yet the fleet peaked at 1.2 GB. The likely reason is sharing: resident size counts the pages of a memory-mapped executable in every process, but the cgroup charges a shared, read-only file page once. One 111 MB executable mapped by eight processes costs roughly one copy. Hermes's state is mostly built at start-up inside each process (imports and their heap), and that memory can't be shared between processes the same way.
+**Mercury's fleet is well below the sum of its processes.** 8 × 216 MiB is about 1,730 MiB, yet the fleet peaked at 1,218 MiB. The likely reason is sharing: resident size counts the pages of a memory-mapped executable in every process, but the cgroup charges a shared, read-only file page once. One 111 MiB executable mapped by eight processes costs roughly one copy. Hermes's state is mostly built at start-up inside each process (imports and their heap), and that memory can't be shared between processes the same way.
 
 The second observation also explains the first. A process whose footprint is mostly shared and read-only adds little per extra instance. A process whose footprint is mostly private adds its full size, so a fleet of them reaches the limit, and once there each new start-up competes with reclaim.
 
@@ -166,7 +169,7 @@ Before the fleet runs we ran one of each, three rounds, same box, model, task an
 | Median input tokens | 54,498 | **44,762** |
 | Median output tokens | 1,206 | **971** |
 | Median output speed | **349 tok/s** | 335 tok/s |
-| Median peak memory | **217 MB** | 514 MB |
+| Median peak memory | **217 MiB** | 514 MiB |
 
 One on one, Hermes is 1.5 s faster and uses fewer tokens, and Mercury uses less than half the memory. The memory difference doesn't matter for one agent and decides the outcome for eight.
 
@@ -182,7 +185,7 @@ The claim we make is therefore bounded: **with many agents on a small machine, M
 
 - **Sample size.** Two fleet rounds and three single-agent rounds. The two fleet rounds agree closely (fleet completion within about 7%, peak memory within 0.5%, for each agent), but they don't establish variance.
 - **One task, one model, one machine shape.** A long task shifts weight from start-up to working time, where the agents are close. A different model changes call counts and tokens. More CPUs or memory delay the contention point for both agents.
-- **Asymmetric invocation.** Hermes ran one-shot from its command line; Mercury ran its full terminal UI with a driver typing the prompt. That probably adds to Mercury's start-up, not to Hermes's.
+- **Asymmetric invocation.** Hermes ran one-shot from its command line; Mercury ran its full terminal UI with a driver typing the prompt. The typing adds about 3 to 4 s to Mercury's start-up, so it works against Mercury, not for it.
 - **Completion detection.** Mercury's finish is inferred from 15 s without a model request, which is not counted. A late request inside that window would have extended the measurement, not hidden it.
 - **Memory accounting.** Peak memory includes page cache, as the kernel's limit does. It is not the same quantity as summed resident memory, which is why the two are reported separately above.
 
