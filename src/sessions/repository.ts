@@ -1,4 +1,5 @@
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { CollectionError, CollectionStore, DEFAULT_COLLECTION_ID } from './collections.js';
 import { basename, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { getMercuryHome, getMemoryDir } from '../utils/config.js';
@@ -320,11 +321,25 @@ export class SessionRepository {
    * Save a session to come back to, or unsave it. Saving is a bookmark, not
    * activity: the session keeps its place in the list (updatedAt stays).
    */
-  setSaved(ref: string, saved: boolean): Session {
+  setSaved(ref: string, saved: boolean, collectionId?: string): Session {
     const session = this.get(ref);
-    if (!!session.savedAt === saved) return session;
-    if (saved) session.savedAt = Date.now();
-    else delete session.savedAt;
+    // The default collection is stored as no collection, so every thread
+    // saved before collections existed is in it.
+    const collection = saved && collectionId && collectionId !== DEFAULT_COLLECTION_ID ? collectionId : undefined;
+    if (saved && collectionId !== undefined && !this.collections.has(collectionId)) throw new CollectionError('Collection not found.', 404);
+    // Saving an already saved thread without naming a collection keeps it where it is.
+    const sameCollection = collectionId === undefined || session.collectionId === collection;
+    if (!!session.savedAt === saved && (!saved || sameCollection)) return session;
+    if (saved) {
+      session.savedAt ??= Date.now();
+      if (collectionId !== undefined) {
+        if (collection) session.collectionId = collection;
+        else delete session.collectionId;
+      }
+    } else {
+      delete session.savedAt;
+      delete session.collectionId;
+    }
     session.revision++;
     this.writeSession(session);
     const index = this.index.sessions.findIndex((entry) => entry.id === session.id);
@@ -332,6 +347,39 @@ export class SessionRepository {
     this.writeIndex();
     this.notifyMutation();
     return this.get(session.id);
+  }
+
+  /** Collections for saved threads (collections.json next to the sessions). */
+  get collections(): CollectionStore {
+    this.collectionStore ??= new CollectionStore(this.rootDir);
+    return this.collectionStore;
+  }
+  private collectionStore?: CollectionStore;
+
+  /** Saved threads per collection, the default included; threads in an unknown collection count as the default. */
+  savedCounts(): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const session of this.list()) {
+      if (!session.savedAt) continue;
+      const id = this.collections.resolve(session.collectionId);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  /** Delete a collection; its threads stay saved and move to the default. */
+  deleteCollection(id: string): number {
+    this.collections.delete(id);
+    let moved = 0;
+    for (const session of this.list({ includeArchived: true, includeDeleted: true })) {
+      if (session.collectionId !== id) continue;
+      delete session.collectionId;
+      session.revision++;
+      this.writeSession(session);
+      moved++;
+    }
+    if (moved > 0) this.notifyMutation();
+    return moved;
   }
 
   archive(ref: string): Session {

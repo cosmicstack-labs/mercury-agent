@@ -1,4 +1,5 @@
 import { trackStream } from '../../security/live-streams.js';
+import { CollectionError, DEFAULT_COLLECTION_ID, DEFAULT_COLLECTION_NAME } from '../../sessions/collections.js';
 import { openLiveLink } from '../../reach/presence.js';
 import { isThisComputer, originOf, principalKey, principalLabel, principalOf } from '../middleware.js';
 import { requireOwner } from '../owner-gate.js';
@@ -109,7 +110,7 @@ function toThread(session: ReturnType<SessionRepository['get']>, includeMessages
     title: session.title,
     // A desktop voice call saved as a thread (voice-calls.ts).
     voiceCall: typeof session.messages[0]?.metadata?.voiceCall === 'string',
-    ...(session.savedAt ? { savedAt: new Date(session.savedAt).toISOString() } : {}),
+    ...(session.savedAt ? { savedAt: new Date(session.savedAt).toISOString(), collectionId: sessions?.collections.resolve(session.collectionId) ?? DEFAULT_COLLECTION_ID } : {}),
     createdAt: new Date(session.createdAt).toISOString(),
     updatedAt: new Date(session.updatedAt).toISOString(),
     // The list leaves messages out: a row gets one line of the last one instead (Mercury iOS).
@@ -1112,13 +1113,76 @@ chat.post('/api/chat/research/plan/:id', async (c) => {
 chat.post('/api/chat/threads/:id/save', async (c) => {
   const id = c.req.param('id');
   if (!sessions) return c.json({ error: 'Session repository not initialized' }, 503);
-  const body: { saved?: unknown } = await c.req.json<{ saved?: unknown }>().catch(() => ({}));
+  const body: { saved?: unknown; collectionId?: unknown } = await c.req.json<{ saved?: unknown; collectionId?: unknown }>().catch(() => ({}));
   if (typeof body.saved !== 'boolean') return c.json({ error: 'Send { saved: true } or { saved: false }.' }, 400);
+  if (body.collectionId !== undefined && typeof body.collectionId !== 'string') return c.json({ error: 'collectionId must be a string.' }, 400);
   try {
-    const session = sessions.setSaved(id, body.saved);
-    return c.json({ id: session.id, saved: !!session.savedAt, savedAt: session.savedAt ? new Date(session.savedAt).toISOString() : null });
-  } catch {
+    const session = sessions.setSaved(id, body.saved, body.collectionId);
+    return c.json({
+      id: session.id,
+      saved: !!session.savedAt,
+      savedAt: session.savedAt ? new Date(session.savedAt).toISOString() : null,
+      collectionId: session.savedAt ? sessions.collections.resolve(session.collectionId) : null,
+    });
+  } catch (err) {
+    if (err instanceof CollectionError) return c.json({ error: err.message }, err.status);
     return c.json({ error: 'Thread not found' }, 404);
+  }
+});
+
+/**
+ * Collections for saved threads. "Saved" (id `saved`) is the default: it
+ * always exists, comes first, and holds every thread saved without a
+ * collection.
+ */
+function collectionsBody(repo: SessionRepository) {
+  const counts = repo.savedCounts();
+  return {
+    collections: [
+      { id: DEFAULT_COLLECTION_ID, name: DEFAULT_COLLECTION_NAME, default: true, count: counts.get(DEFAULT_COLLECTION_ID) ?? 0 },
+      ...repo.collections.list().map((col) => ({ id: col.id, name: col.name, default: false, count: counts.get(col.id) ?? 0, createdAt: new Date(col.createdAt).toISOString() })),
+    ],
+  };
+}
+
+chat.get('/api/chat/collections', (c) => {
+  if (!sessions) return c.json({ error: 'Session repository not initialized' }, 503);
+  return c.json(collectionsBody(sessions));
+});
+
+chat.post('/api/chat/collections', async (c) => {
+  if (!sessions) return c.json({ error: 'Session repository not initialized' }, 503);
+  const body: { name?: unknown } = await c.req.json<{ name?: unknown }>().catch(() => ({}));
+  try {
+    const created = sessions.collections.create(body.name);
+    return c.json({ collection: { id: created.id, name: created.name, default: created.id === DEFAULT_COLLECTION_ID }, ...collectionsBody(sessions) }, 201);
+  } catch (err) {
+    if (err instanceof CollectionError) return c.json({ error: err.message }, err.status);
+    throw err;
+  }
+});
+
+chat.put('/api/chat/collections/:id', async (c) => {
+  if (!sessions) return c.json({ error: 'Session repository not initialized' }, 503);
+  const body: { name?: unknown } = await c.req.json<{ name?: unknown }>().catch(() => ({}));
+  try {
+    sessions.collections.rename(c.req.param('id'), body.name);
+    return c.json(collectionsBody(sessions));
+  } catch (err) {
+    if (err instanceof CollectionError) return c.json({ error: err.message }, err.status);
+    throw err;
+  }
+});
+
+/** Deleting a collection never unsaves anything: its threads move to "Saved". */
+chat.delete('/api/chat/collections/:id', (c) => {
+  if (!sessions) return c.json({ error: 'Session repository not initialized' }, 503);
+  try {
+    const moved = sessions.deleteCollection(c.req.param('id'));
+    return c.json({ moved, ...collectionsBody(sessions) });
+  } catch (err) {
+    if (err instanceof CollectionError) return c.json({ error: err.message }, err.status);
+    throw err;
   }
 });
 

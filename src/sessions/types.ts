@@ -40,6 +40,8 @@ export interface Session {
   messages: SessionMessage[];
   /** When the owner saved it to come back to later (unset = not saved). */
   savedAt?: number;
+  /** The collection it is saved in; unset (or unknown) = the default, "Saved". */
+  collectionId?: string;
 }
 
 export interface CreateSessionInput {
