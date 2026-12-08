@@ -282,6 +282,8 @@ jobs:
       - name: Install PSScriptAnalyzer
         shell: pwsh
         run: |
+          # Newer runner images ship without the PSGallery registration.
+          if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) { Register-PSRepository -Default }
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
           Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force -ErrorAction Stop
           Import-Module PSScriptAnalyzer
