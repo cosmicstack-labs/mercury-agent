@@ -5,6 +5,23 @@
     "description": "News, engineering notes and field reports from the team building Mercury.",
     "items": [
         {
+            "id": "https://mercuryagent.sh/blog/undo-every-task",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/undo-every-task",
+            "title": "Mercury can now take it back: Undo for every task",
+            "summary": "How Mercury journals every file, folder and commit a task touches before it changes them, rewinds the whole task in one step, and what our benchmarks found.",
+            "date_modified": "2026-12-08T00:00:00.000Z",
+            "author": {
+                "name": "Salman Qureshi",
+                "url": "https://github.com/hotheadhacker"
+            },
+            "tags": [
+                "Engineering",
+                "Security",
+                "Product"
+            ]
+        },
+        {
             "id": "https://mercuryagent.sh/blog/mercury-weekly-3",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/mercury-weekly-3",
@@ -97,22 +114,6 @@
             ]
         },
         {
-            "id": "https://mercuryagent.sh/blog/mercury-1-5",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/mercury-1-5",
-            "title": "Mercury 1.5: Mercury Desktop",
-            "summary": "Mercury 1.5.0 ships Mercury Desktop for macOS, Windows and Linux, remote access the owner approves, and updates that roll back on their own.",
-            "date_modified": "2026-11-03T00:00:00.000Z",
-            "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
-            },
-            "tags": [
-                "News",
-                "Releases"
-            ]
-        },
-        {
             "id": "https://mercuryagent.sh/blog/mercury-desktop-tour",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/mercury-desktop-tour",
@@ -125,6 +126,22 @@
             },
             "tags": [
                 "Product",
+                "Releases"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/mercury-1-5",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/mercury-1-5",
+            "title": "Mercury 1.5: Mercury Desktop",
+            "summary": "Mercury 1.5.0 ships Mercury Desktop for macOS, Windows and Linux, remote access the owner approves, and updates that roll back on their own.",
+            "date_modified": "2026-11-03T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "News",
                 "Releases"
             ]
         },

@@ -4,11 +4,21 @@
         <title>Mercury Blog</title>
         <link>https://mercuryagent.sh/blog</link>
         <description>News, engineering notes and field reports from the team building Mercury.</description>
-        <lastBuildDate>Mon, 07 Dec 2026 00:00:00 GMT</lastBuildDate>
+        <lastBuildDate>Tue, 08 Dec 2026 00:00:00 GMT</lastBuildDate>
         <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
         <generator>https://github.com/jpmonette/feed</generator>
         <language>en</language>
         <copyright>© 2026 Cosmic Stack</copyright>
+        <item>
+            <title><![CDATA[Mercury can now take it back: Undo for every task]]></title>
+            <link>https://mercuryagent.sh/blog/undo-every-task</link>
+            <guid>https://mercuryagent.sh/blog/undo-every-task</guid>
+            <pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[How Mercury journals every file, folder and commit a task touches before it changes them, rewinds the whole task in one step, and what our benchmarks found.]]></description>
+            <category>Engineering</category>
+            <category>Security</category>
+            <category>Product</category>
+        </item>
         <item>
             <title><![CDATA[Mercury Weekly #3: The Agent Stack Gets Real]]></title>
             <link>https://mercuryagent.sh/blog/mercury-weekly-3</link>
@@ -67,21 +77,21 @@
             <category>AI Agent Memory</category>
         </item>
         <item>
-            <title><![CDATA[Mercury 1.5: Mercury Desktop]]></title>
-            <link>https://mercuryagent.sh/blog/mercury-1-5</link>
-            <guid>https://mercuryagent.sh/blog/mercury-1-5</guid>
-            <pubDate>Tue, 03 Nov 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Mercury 1.5.0 ships Mercury Desktop for macOS, Windows and Linux, remote access the owner approves, and updates that roll back on their own.]]></description>
-            <category>News</category>
-            <category>Releases</category>
-        </item>
-        <item>
             <title><![CDATA[A tour of Mercury Desktop: one app, every Mercury you run]]></title>
             <link>https://mercuryagent.sh/blog/mercury-desktop-tour</link>
             <guid>https://mercuryagent.sh/blog/mercury-desktop-tour</guid>
             <pubDate>Tue, 03 Nov 2026 00:00:00 GMT</pubDate>
             <description><![CDATA[What's inside Mercury Desktop 1.5.0: chat, research, code, bots, memory and voice, plus connecting to several Mercury servers and keeping them all updated.]]></description>
             <category>Product</category>
+            <category>Releases</category>
+        </item>
+        <item>
+            <title><![CDATA[Mercury 1.5: Mercury Desktop]]></title>
+            <link>https://mercuryagent.sh/blog/mercury-1-5</link>
+            <guid>https://mercuryagent.sh/blog/mercury-1-5</guid>
+            <pubDate>Tue, 03 Nov 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Mercury 1.5.0 ships Mercury Desktop for macOS, Windows and Linux, remote access the owner approves, and updates that roll back on their own.]]></description>
+            <category>News</category>
             <category>Releases</category>
         </item>
         <item>

@@ -2,12 +2,26 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://mercuryagent.sh/blog</id>
     <title>Mercury Blog</title>
-    <updated>2026-12-07T00:00:00.000Z</updated>
+    <updated>2026-12-08T00:00:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://mercuryagent.sh/blog"/>
     <subtitle>News, engineering notes and field reports from the team building Mercury.</subtitle>
     <icon>https://mercuryagent.sh/img/logo-light.png</icon>
     <rights>© 2026 Cosmic Stack</rights>
+    <entry>
+        <title type="html"><![CDATA[Mercury can now take it back: Undo for every task]]></title>
+        <id>https://mercuryagent.sh/blog/undo-every-task</id>
+        <link href="https://mercuryagent.sh/blog/undo-every-task"/>
+        <updated>2026-12-08T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[How Mercury journals every file, folder and commit a task touches before it changes them, rewinds the whole task in one step, and what our benchmarks found.]]></summary>
+        <author>
+            <name>Salman Qureshi</name>
+            <uri>https://github.com/hotheadhacker</uri>
+        </author>
+        <category label="Engineering" term="Engineering"/>
+        <category label="Security" term="Security"/>
+        <category label="Product" term="Product"/>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Mercury Weekly #3: The Agent Stack Gets Real]]></title>
         <id>https://mercuryagent.sh/blog/mercury-weekly-3</id>
@@ -86,19 +100,6 @@
         <category label="AI Agent Memory" term="AI Agent Memory"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Mercury 1.5: Mercury Desktop]]></title>
-        <id>https://mercuryagent.sh/blog/mercury-1-5</id>
-        <link href="https://mercuryagent.sh/blog/mercury-1-5"/>
-        <updated>2026-11-03T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Mercury 1.5.0 ships Mercury Desktop for macOS, Windows and Linux, remote access the owner approves, and updates that roll back on their own.]]></summary>
-        <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
-        </author>
-        <category label="News" term="News"/>
-        <category label="Releases" term="Releases"/>
-    </entry>
-    <entry>
         <title type="html"><![CDATA[A tour of Mercury Desktop: one app, every Mercury you run]]></title>
         <id>https://mercuryagent.sh/blog/mercury-desktop-tour</id>
         <link href="https://mercuryagent.sh/blog/mercury-desktop-tour"/>
@@ -109,6 +110,19 @@
             <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
         </author>
         <category label="Product" term="Product"/>
+        <category label="Releases" term="Releases"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Mercury 1.5: Mercury Desktop]]></title>
+        <id>https://mercuryagent.sh/blog/mercury-1-5</id>
+        <link href="https://mercuryagent.sh/blog/mercury-1-5"/>
+        <updated>2026-11-03T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Mercury 1.5.0 ships Mercury Desktop for macOS, Windows and Linux, remote access the owner approves, and updates that roll back on their own.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="News" term="News"/>
         <category label="Releases" term="Releases"/>
     </entry>
     <entry>
