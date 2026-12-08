@@ -198,6 +198,26 @@ describe('embedding provider choice', () => {
   });
 });
 
+describe.skipIf(!sqliteAvailable)('the meaning cut-off adapts to the model', () => {
+  it('with many beliefs, only those that stand out pass, even when all clear the floor', () => {
+    const { vectors } = make();
+    // Twelve beliefs all at cosine 0.35–0.45 with the question (a model whose unrelated scores sit high), one at 0.8.
+    const q = Float32Array.from([1, 0]);
+    const at = (c: number) => Float32Array.from([c, Math.sqrt(1 - c * c)]);
+    const rows = Array.from({ length: 12 }, (_, i) => ({ id: `b${i}`, hash: 'h', vec: at(0.35 + (i % 6) * 0.02) }));
+    rows.push({ id: 'right', hash: 'h', vec: at(0.8) });
+    vectors.put(rows, 'm');
+    expect(vectors.nearest(q, 'm', 10, MIN_MEANING_SCORE).map((n) => n.id)).toEqual(['right']);
+  });
+
+  it('with few beliefs, the floor alone decides', () => {
+    const { vectors } = make();
+    const at = (c: number) => Float32Array.from([c, Math.sqrt(1 - c * c)]);
+    vectors.put([{ id: 'a', hash: 'h', vec: at(0.36) }, { id: 'b', hash: 'h', vec: at(0.2) }], 'm');
+    expect(vectors.nearest(Float32Array.from([1, 0]), 'm', 10, MIN_MEANING_SCORE).map((n) => n.id)).toEqual(['a']);
+  });
+});
+
 describe('fuseRanks', () => {
   it('puts an item on both lists above items on one', () => {
     expect(fuseRanks([['a', 'b'], ['c', 'b']])[0]).toBe('b');

@@ -30,6 +30,19 @@ import { logger } from '../utils/logger.js';
  */
 export const MIN_MEANING_SCORE = 0.3;
 
+/**
+ * Models differ in where unrelated sentences land: nomic-embed-text puts
+ * them at 0.3–0.45, so a fixed floor let every belief through. With enough
+ * beliefs to measure the spread, a belief must also stand out from the rest
+ * for this question: at least the mean plus SPREAD_K standard deviations.
+ * Measured on nomic-embed-text with 12 beliefs and 10 reworded questions:
+ * the right belief passed 10/10, 2 wrong ones came along in all, and 5
+ * unrelated questions let through 4 beliefs in all (a fixed 0.3: every one).
+ */
+export const SPREAD_K = 1.5;
+/** Fewer beliefs than this and the spread means little: the floor alone decides. */
+export const SPREAD_MIN_BELIEFS = 8;
+
 export interface Embedder {
   /** `provider:model`: vectors from different models are never compared. */
   readonly id: string;
@@ -183,14 +196,21 @@ export class BeliefVectorStore {
     return vectors;
   }
 
-  /** Belief ids nearest to `query`, best first, at or above `minScore`. */
+  /**
+   * Belief ids nearest to `query`, best first: at or above `minScore`, and,
+   * with SPREAD_MIN_BELIEFS or more, standing out from the rest by SPREAD_K
+   * standard deviations.
+   */
   nearest(query: Float32Array, model: string, limit: number, minScore: number): Array<{ id: string; score: number }> {
-    const scored: Array<{ id: string; score: number }> = [];
-    for (const [id, v] of this.all(model)) {
-      const score = cosine(query, v);
-      if (score >= minScore) scored.push({ id, score });
+    const all: Array<{ id: string; score: number }> = [];
+    for (const [id, v] of this.all(model)) all.push({ id, score: cosine(query, v) });
+    let cut = minScore;
+    if (all.length >= SPREAD_MIN_BELIEFS) {
+      const mean = all.reduce((n, s) => n + s.score, 0) / all.length;
+      const sd = Math.sqrt(all.reduce((n, s) => n + (s.score - mean) ** 2, 0) / all.length);
+      cut = Math.max(minScore, mean + SPREAD_K * sd);
     }
-    return scored.sort((a, b) => b.score - a.score).slice(0, limit);
+    return all.filter((s) => s.score >= cut).sort((a, b) => b.score - a.score).slice(0, limit);
   }
 }
 
