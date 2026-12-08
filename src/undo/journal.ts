@@ -215,8 +215,33 @@ function measure(dir: string, maxBytes: number): { files: number; bytes: number;
   return { files, bytes, over: false };
 }
 
-/** Copy a file as a clone where the file system can (no extra space until either side changes). */
-export function cloneFile(src: string, dest: string): void {
+/**
+ * From this size up, a macOS copy goes through `cp -c` (clonefile(2)): starting
+ * the process costs about 1.5 ms, which a byte copy of a smaller file beats.
+ */
+export const CLONE_MIN_BYTES = 1024 * 1024;
+
+/**
+ * Copy a file as a clone where the file system can (no extra space until either
+ * side changes, and constant time whatever the size).
+ *
+ * Node's COPYFILE_FICLONE clones on Linux (btrfs, XFS) but not on macOS: libuv
+ * has no clonefile path there, COPYFILE_FICLONE_FORCE fails with ENOSYS, and
+ * the plain flag quietly copies every byte. On APFS that made a 32 MB snapshot
+ * a 195 ms full copy instead of a 3 ms clone. So on macOS, files from
+ * CLONE_MIN_BYTES up are cloned with /bin/cp -c, falling back to a copy.
+ */
+export function cloneFile(src: string, dest: string, size?: number): void {
+  if (process.platform === 'darwin') {
+    let bytes = size;
+    if (bytes === undefined) { try { bytes = statSync(src).size; } catch { bytes = 0; } }
+    if (bytes >= CLONE_MIN_BYTES) {
+      try {
+        execFileSync('/bin/cp', ['-c', src, dest], { stdio: 'ignore', timeout: 30_000 });
+        return;
+      } catch { /* another volume, or no clone support: copy below */ }
+    }
+  }
   copyFileSync(src, dest, constants.COPYFILE_FICLONE);
 }
 
@@ -229,7 +254,7 @@ export function cloneTree(src: string, dest: string): void {
     const st = lstatSync(from);
     if (st.isSymbolicLink()) symlinkSync(readlinkSync(from), to);
     else if (st.isDirectory()) cloneTree(from, to);
-    else if (st.isFile()) { cloneFile(from, to); chmodSync(to, st.mode & 0o7777); }
+    else if (st.isFile()) { cloneFile(from, to, st.size); chmodSync(to, st.mode & 0o7777); }
   }
 }
 
@@ -268,7 +293,7 @@ export function recordBeforeChange(path: string): void {
         const snapshot = join('files', String(j.counter++));
         privateDir(undoRoot());
         privateDir(join(j.dir, 'files'));
-        cloneFile(p, join(j.dir, snapshot));
+        cloneFile(p, join(j.dir, snapshot), st.size);
         j.copied += st.size;
         j.manifest.paths.push({ path: p, kind: 'file', snapshot, mode: st.mode & 0o7777 });
       }
