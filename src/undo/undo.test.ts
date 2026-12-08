@@ -293,7 +293,9 @@ describe('robustness', () => {
     expect(existsSync(stray)).toBe(false);
   });
 
-  it('keeps copies private to the owner', async () => {
+  // Windows has no POSIX permission bits (Node reports 0o666 for every file);
+  // there the copies live in the user's profile, private by its access list.
+  it.skipIf(process.platform === 'win32')('keeps copies private to the owner', async () => {
     const d = workdir();
     writeFileSync(join(d, '.env'), 'SECRET=1');
     const m = await task(() => { recordBeforeChange(join(d, '.env')); writeFileSync(join(d, '.env'), 'SECRET=2'); });

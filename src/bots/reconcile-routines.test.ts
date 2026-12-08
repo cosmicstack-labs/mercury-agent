@@ -2,14 +2,17 @@ import { describe, it, expect } from 'vitest';
 import { BotManager } from './bot-manager.js';
 
 /** A Map-backed scheduler with the same replace-by-id contract as the real one. */
+type Task = { id: string; cron?: string; prompt?: string; botId?: string; lastRun?: unknown; [k: string]: unknown };
+type Bot = { id: string; enabled: boolean; schedules?: Array<{ name: string; cron: string; prompt: string }> };
+
 function makeScheduler() {
-  const tasks = new Map<string, any>();
+  const tasks = new Map<string, Task>();
   let persisted = 0;
   return {
     tasks,
     get persisted() { return persisted; },
-    addPersistedTask(m: any) { tasks.set(m.id, { ...tasks.get(m.id), ...m }); },
-    addDelayedTask(m: any) { tasks.set(m.id, m); },
+    addPersistedTask(m: Task) { tasks.set(m.id, { ...tasks.get(m.id), ...m }); },
+    addDelayedTask(m: Task) { tasks.set(m.id, m); },
     removeTask(id: string) { tasks.delete(id); },
     persistSchedules() { persisted++; },
     getManifests() { return [...tasks.values()]; },
@@ -17,8 +20,9 @@ function makeScheduler() {
 }
 
 /** reconcileRoutines only reads the scheduler and the store, so run it on a minimal host. */
-function reconcile(scheduler: ReturnType<typeof makeScheduler>, bots: any[]): number {
-  return BotManager.prototype.reconcileRoutines.call({ scheduler, store: { list: () => bots } } as any);
+function reconcile(scheduler: ReturnType<typeof makeScheduler>, bots: Bot[]): number {
+  const host = { scheduler, store: { list: () => bots } } as unknown as BotManager;
+  return BotManager.prototype.reconcileRoutines.call(host);
 }
 
 const daily = { name: 'daily', cron: '0 9 * * *', prompt: 'post the morning summary' };
@@ -42,7 +46,7 @@ describe('BotManager.reconcileRoutines (no restart needed)', () => {
   it('updates a changed cron or prompt and keeps the run state', () => {
     const s = makeScheduler();
     reconcile(s, [{ id: 'news', enabled: true, schedules: [daily] }]);
-    s.tasks.get('bot:news:daily').lastRun = { status: 'completed' };
+    s.tasks.get('bot:news:daily')!.lastRun = { status: 'completed' };
     reconcile(s, [{ id: 'news', enabled: true, schedules: [{ ...daily, cron: '30 8 * * *' }] }]);
     expect(s.tasks.get('bot:news:daily')).toMatchObject({ cron: '30 8 * * *', lastRun: { status: 'completed' } });
   });
