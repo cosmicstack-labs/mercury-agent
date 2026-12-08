@@ -5,6 +5,41 @@
     "description": "News, engineering notes and field reports from the team building Mercury.",
     "items": [
         {
+            "id": "https://mercuryagent.sh/blog/undo-every-task",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/undo-every-task",
+            "title": "Mercury can now take it back: Undo for every task",
+            "summary": "How Mercury journals every file, folder and commit a task touches before it changes them, rewinds the whole task in one step, and what our benchmarks found.",
+            "date_modified": "2026-12-08T00:00:00.000Z",
+            "author": {
+                "name": "Salman Qureshi",
+                "url": "https://github.com/hotheadhacker"
+            },
+            "tags": [
+                "Engineering",
+                "Security",
+                "Product"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/mercury-weekly-3",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/mercury-weekly-3",
+            "title": "Mercury Weekly #3: The Agent Stack Gets Real",
+            "summary": "The week of 30 November to 6 December 2026: AWS's agent operating layer, OpenAI's always-on dots, Gemini API changes to agent rules and tools mid-conversation, Microsoft's durable agent execution, a post-quantum warning from OpenAI and Anthropic, and NVIDIA's agent security runtime.",
+            "date_modified": "2026-12-07T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Mercury Weekly",
+                "News",
+                "AI Agents",
+                "Security"
+            ]
+        },
+        {
             "id": "https://mercuryagent.sh/blog/mercury-weekly-2",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/mercury-weekly-2",

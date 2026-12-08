@@ -4,11 +4,32 @@
         <title>Mercury Blog</title>
         <link>https://mercuryagent.sh/blog</link>
         <description>News, engineering notes and field reports from the team building Mercury.</description>
-        <lastBuildDate>Mon, 30 Nov 2026 00:00:00 GMT</lastBuildDate>
+        <lastBuildDate>Tue, 08 Dec 2026 00:00:00 GMT</lastBuildDate>
         <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
         <generator>https://github.com/jpmonette/feed</generator>
         <language>en</language>
         <copyright>© 2026 Cosmic Stack</copyright>
+        <item>
+            <title><![CDATA[Mercury can now take it back: Undo for every task]]></title>
+            <link>https://mercuryagent.sh/blog/undo-every-task</link>
+            <guid>https://mercuryagent.sh/blog/undo-every-task</guid>
+            <pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[How Mercury journals every file, folder and commit a task touches before it changes them, rewinds the whole task in one step, and what our benchmarks found.]]></description>
+            <category>Engineering</category>
+            <category>Security</category>
+            <category>Product</category>
+        </item>
+        <item>
+            <title><![CDATA[Mercury Weekly #3: The Agent Stack Gets Real]]></title>
+            <link>https://mercuryagent.sh/blog/mercury-weekly-3</link>
+            <guid>https://mercuryagent.sh/blog/mercury-weekly-3</guid>
+            <pubDate>Mon, 07 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[The week of 30 November to 6 December 2026: AWS's agent operating layer, OpenAI's always-on dots, Gemini API changes to agent rules and tools mid-conversation, Microsoft's durable agent execution, a post-quantum warning from OpenAI and Anthropic, and NVIDIA's agent security runtime.]]></description>
+            <category>Mercury Weekly</category>
+            <category>News</category>
+            <category>AI Agents</category>
+            <category>Security</category>
+        </item>
         <item>
             <title><![CDATA[Mercury Weekly #2: Agents Get More Authority]]></title>
             <link>https://mercuryagent.sh/blog/mercury-weekly-2</link>

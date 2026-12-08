@@ -418,6 +418,11 @@ export function splitShellSegments(command: string): string[] {
     if (ch === '|' && next === '|') { flush(); i += 2; continue; }
     if (ch === '&' && next === '&') { flush(); i += 2; continue; }
     if (ch === '|') { flush(); i++; continue; }
+    // An `&` inside a redirection belongs to it, as the shell reads it: `2>&1`,
+    // `>&2`, `<&3`, `&>log`, `&>>log`. Splitting there made a phantom command
+    // ("1", ">log") out of the most common redirection there is. What follows
+    // `>&` or `&>` is a file or a descriptor to the shell, never a command.
+    if (ch === '&' && (/[<>]$/.test(buf) || next === '>')) { buf += ch; i++; continue; }
     if (ch === '&') { flush(); i++; continue; }
 
     buf += ch;

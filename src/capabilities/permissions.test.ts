@@ -44,6 +44,15 @@ describe('splitShellSegments', () => {
     expect(segs).toContain('reboot now');
   });
 
+  it('keeps an & that is part of a redirection inside its command', () => {
+    expect(splitShellSegments('echo done > status.txt 2>&1')).toEqual(['echo done > status.txt 2>&1']);
+    expect(splitShellSegments('ls 2>&1 | head')).toEqual(['ls 2>&1', 'head']);
+    expect(splitShellSegments('cmd &>log && next >&2')).toEqual(['cmd &>log', 'next >&2']);
+    expect(splitShellSegments('read x <&3; a & b')).toEqual(['read x <&3', 'a', 'b']);
+    // Still split where & runs something in the background.
+    expect(splitShellSegments('sleep 1 & rm -rf /tmp/x')).toEqual(['sleep 1', 'rm -rf /tmp/x']);
+  });
+
   it('decomposes subshell () and brace {} blocks', () => {
     expect(splitShellSegments('( reboot now )')).toEqual(['reboot now']);
     expect(splitShellSegments('{ reboot now; }')).toEqual(['reboot now']);
