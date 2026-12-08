@@ -769,7 +769,11 @@ export class PermissionManager {
       : { autoApprove: false, autoApproveOrigin: null, scopes: base.scopes.filter((s) => !s.allowAll) });
   }
 
-  /** The owner's Allow All: approve everything and read/write anywhere, until it is turned off. */
+  /**
+   * The owner's Allow All: approve everything and read/write anywhere, until
+   * it is turned off. Its scope is marked `allowAll` and matches every path on
+   * every drive (on Windows, `/` resolves to the current drive's root only).
+   */
   setAllowAll(on: boolean): void {
     this.setAutoApproveAll(on);
     if (!on) return;
@@ -1532,6 +1536,8 @@ export class PermissionManager {
 
   private findTempScope(resolvedPath: string): ContextScope | undefined {
     for (const scope of this.ctx().scopes) {
+      // Allow All's grant is every path: on Windows `/` is only the current drive.
+      if (scope.allowAll) return scope;
       const scopeResolved = resolve(scope.path.replace(/^~/, homedir()));
       if (isInsidePath(resolvedPath, scopeResolved)) {
         return scope;
@@ -1565,6 +1571,7 @@ export class PermissionManager {
       (scope) => (mode === 'write' ? scope.write : scope.read),
     );
     for (const scope of granting) {
+      if ('allowAll' in scope && scope.allowAll) return true;
       const base = this.canonicalizePath(resolve(scope.path.replace(/^~/, homedir())));
       if (isInsidePath(canonicalPath, base)) {
         return true;

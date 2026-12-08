@@ -960,9 +960,12 @@ describe('Allow All can be turned off', () => {
 describe('isInsidePath', () => {
   it('treats the root as containing every path', async () => {
     const { isInsidePath } = await import('./permissions.js');
-    expect(isInsidePath('/etc/hosts', '/')).toBe(true);
-    expect(isInsidePath('/tmp/a', '/tmp')).toBe(true);
-    expect(isInsidePath('/tmpfoo', '/tmp')).toBe(false);
-    expect(isInsidePath('/tmp', '/tmp')).toBe(true);
+    const { resolve, join } = await import('node:path');
+    const root = resolve('/');
+    expect(isInsidePath(join(root, 'etc', 'hosts'), root)).toBe(true);
+    const tmp = join(root, 'tmp');
+    expect(isInsidePath(join(tmp, 'a'), tmp)).toBe(true);
+    expect(isInsidePath(join(root, 'tmpfoo'), tmp)).toBe(false);
+    expect(isInsidePath(tmp, tmp)).toBe(true);
   });
 });
