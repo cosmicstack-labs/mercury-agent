@@ -6,7 +6,7 @@ authors: [mercuryagent]
 tags: [engineering, ai-agent-comparison, ai-agents]
 image: ./cover.jpg
 keywords: [mercury agent vs hermes agent, ai agent benchmark, multi-agent fleet, agent memory footprint, agent startup time, self-hosted ai agents, hermes agent]
-draft: true
+draft: false
 ---
 
 We started eight instances of Mercury and eight of Hermes Agent at the same moment, on a server limited to 2 CPUs and 4 GiB of RAM, against the same model and the same task, with every answer checked by an independent validator. Both agents answered all 16 tasks correctly. Mercury's fleet finished in **78 s** with a peak of **1.19 GiB**. Hermes Agent's fleet finished in **171 s** with a peak of **3.77 GiB**, 94% of the limit, and each Hermes instance spent a median of **about 155 s** before it sent its first model request.
