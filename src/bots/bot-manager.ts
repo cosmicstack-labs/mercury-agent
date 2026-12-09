@@ -1039,6 +1039,10 @@ export class BotManager {
       });
       turn.cleanup();
       this.jobTaint.delete(job.id);
+      const ran = turn.input.provider;
+      if (output.status === 'failed' && output.reasonCode === 'unknown_error' && ran && manifest.model?.model === ran.getModel()) {
+        output.output = `Bot ${botId} failed on model ${ran.getModel()} (${ran.name}). If the model name is wrong, change it with \`/bots edit ${botId} model.model <name>\`.`;
+      }
       if (output.taint) {
         this.runTaint.set(job.id, output.taint);
         if (this.runTaint.size > 500) this.runTaint.delete(this.runTaint.keys().next().value as string);
@@ -1620,10 +1624,12 @@ export class BotManager {
     if (!base || base.model === model || botModelProviders.get(base)?.has(model)) return;
     const pc = Object.values(this.config.providers).find((p): p is ProviderConfig => typeof p === 'object' && p.name === want.provider);
     if (!pc) return;
-    return createProvider({ ...pc, model }, pc.name === 'mercuryCloud' ? getCloudTokenStore() : undefined).then(
-      (built) => { botModelProviders.set(base, (botModelProviders.get(base) ?? new Map()).set(model, built)); },
-      (err) => { logger.warn({ botId, provider: pc.name, model, err }, "Bot model could not be set up — using the provider's own model"); },
-    );
+    return createProvider({ ...pc, model }, pc.name === 'mercuryCloud' ? getCloudTokenStore() : undefined)
+      .catch((err) => {
+        logger.warn({ botId, provider: pc.name, model, err }, "Bot model could not be set up — using the provider's own model");
+        return base;
+      })
+      .then((built) => { botModelProviders.set(base, (botModelProviders.get(base) ?? new Map()).set(model, built)); });
   }
 
   /**
@@ -1659,6 +1665,7 @@ export class BotManager {
         if (manifest.fleetRole !== 'lead') this.promoteLead(botId);
         const persona = this.store.readPersona(botId);
         const leadDescription = manifest.description ?? '';
+        await this.prepareProvider(botId);
         const proposals = await proposeCrew(manifest.name, leadDescription, persona, resolveProvider(this.providers, manifest, this.config), this.maxCrew());
         if (proposals.length === 0) {
           hooks.onError?.("Crew proposal unavailable (provider) — the lead has an empty crew. Add specialists yourself, or give the lead a task and tell it to hire its own crew (bot_spawn).");
@@ -1765,8 +1772,8 @@ export class BotManager {
   schedulePersonaRefinement(botId: string, name: string, rawPersona: string): void {
     const manifest = this.store.get(botId);
     if (!manifest) return;
-    const provider = resolveProvider(this.providers, manifest, this.config);
-    void refinePersona(rawPersona, name, provider)
+    void Promise.resolve(this.prepareProvider(botId))
+      .then(() => refinePersona(rawPersona, name, resolveProvider(this.providers, manifest, this.config)))
       .then((refined) => {
         if (!refined) return;
         try {
