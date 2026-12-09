@@ -218,6 +218,7 @@ const PROVIDER_OPTIONS: Array<{ key: ProviderName; label: string }> = [
   { key: 'grok', label: 'Grok (xAI)' },
   { key: 'atlascloud', label: 'Atlas Cloud' },
   { key: 'runcrate', label: 'Runcrate' },
+  { key: 'minimax', label: 'MiniMax' },
   { key: 'cloudgpu', label: 'CloudGPU' },
   { key: 'ollamaCloud', label: 'Ollama Cloud' },
   { key: 'ollamaLocal', label: 'Ollama Local' },
@@ -1527,19 +1528,20 @@ async function configure(existingConfig?: MercuryConfig): Promise<void> {
         continue;
       }
 
-      if (provider === 'cloudgpu') {
-        const mask = isReconfig && config.providers.cloudgpu.apiKey ? ` [${maskKey(config.providers.cloudgpu.apiKey)}]` : '';
+      if (provider === 'cloudgpu' || provider === 'minimax') {
+        const label = provider === 'minimax' ? 'MiniMax' : 'CloudGPU';
+        const mask = isReconfig && config.providers[provider].apiKey ? ` [${maskKey(config.providers[provider].apiKey)}]` : '';
         const result = await promptApiKeyWithModelSelection(
           config,
-          'cloudgpu',
-          'CloudGPU',
-          chalk.white(`  CloudGPU API key${mask}${isReconfig ? '' : ' (Enter to skip)'}: `),
+          provider,
+          label,
+          chalk.white(`  ${label} API key${mask}${isReconfig ? '' : ' (Enter to skip)'}: `),
           isReconfig,
         );
         if (!result.skipped && result.apiKey && result.model) {
-          config.providers.cloudgpu.apiKey = result.apiKey;
-          config.providers.cloudgpu.model = result.model;
-          config.providers.cloudgpu.enabled = true;
+          config.providers[provider].apiKey = result.apiKey;
+          config.providers[provider].model = result.model;
+          config.providers[provider].enabled = true;
         }
         continue;
       }

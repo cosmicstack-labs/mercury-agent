@@ -7,18 +7,19 @@ import type { LLMResponse, LLMStreamChunk } from './base.js';
 import { anthropicApiRoot } from './anthropic-url.js';
 
 export class AnthropicProvider extends BaseProvider {
-  readonly name = 'anthropic';
+  readonly name: string;
   readonly model: string;
   private client: ReturnType<typeof createAnthropic>;
   private modelInstance: ReturnType<typeof withAnthropicThinking>;
 
   constructor(config: ProviderConfig) {
     super(config);
+    this.name = config.name;
     this.model = config.model;
 
     this.client = createAnthropic({
       apiKey: config.apiKey,
-      baseURL: anthropicApiRoot(config.baseUrl),
+      baseURL: anthropicApiRoot(config.baseUrl, config.name),
       // Do not forward the API key to an endpoint selected by a redirect.
       fetch: (input, init) => fetch(input, { ...init, redirect: 'error' }),
     });
