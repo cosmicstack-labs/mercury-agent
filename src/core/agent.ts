@@ -170,12 +170,33 @@ import { TurnUsage, billingEntries, type SourceUsageTotals, type StepUsageLike, 
 export function stepAwareTextStream(
   fullStream: AsyncIterable<any>,
   onReasoning?: (preview: string | null, delta?: string) => void,
+  onToolInput?: (progress: ToolInputProgress) => void,
 ): AsyncIterable<string> {
   return (async function* () {
     let firstStep = true;
     let sawTextInStep = false;
     let reasoningBuf = '';
+    // A tool call's arguments stream in before the call runs: a long
+    // write_file is minutes of output with no text and no tool event. Report
+    // it, or the turn looks dead (and the stall check aborts working output).
+    const toolInputs = new Map<string, ToolInputProgress>();
     for await (const part of fullStream) {
+      if (part.type === 'tool-input-start' || part.type === 'tool-input-delta') {
+        const id = String(part.id ?? part.toolCallId ?? '');
+        let p = toolInputs.get(id);
+        if (!p) {
+          p = { id, toolName: String(part.toolName ?? ''), chars: 0, head: '' };
+          toolInputs.set(id, p);
+        }
+        if (part.type === 'tool-input-start' && part.toolName) p.toolName = String(part.toolName);
+        const delta = typeof part.delta === 'string' ? part.delta : typeof part.inputTextDelta === 'string' ? part.inputTextDelta : '';
+        p.chars += delta.length;
+        if (p.head.length < TOOL_INPUT_HEAD) p.head = (p.head + delta).slice(0, TOOL_INPUT_HEAD);
+        onToolInput?.(p);
+        // Fall through: a start part also closes the thinking block below.
+      } else if (part.type === 'tool-input-end' || part.type === 'tool-call') {
+        toolInputs.delete(String(part.id ?? part.toolCallId ?? ''));
+      }
       // Step boundary: AI SDK 6 emits 'start-step' (the v4/v5 name was
       // 'step-start'). Matching only the old name meant the separator never
       // fired — every step's narration ran into the next as word salad
@@ -217,6 +238,32 @@ export function stepAwareTextStream(
 }
 
 
+
+/** A tool call whose arguments are still streaming from the model. */
+export interface ToolInputProgress {
+  id: string;
+  toolName: string;
+  /** Characters of arguments received so far. */
+  chars: number;
+  /** The first characters of the arguments, enough to find a file path. */
+  head: string;
+}
+
+const TOOL_INPUT_HEAD = 400;
+
+/**
+ * The live line for a tool call still being written by the model:
+ * "Writing scene.py · 14 KB" for the file tools, "Preparing run_command ·
+ * 2 KB" for the rest. The size is what has arrived so far.
+ */
+export function describeToolInput(p: ToolInputProgress): string {
+  const size = p.chars >= 1024 ? `${Math.round(p.chars / 1024)} KB` : `${p.chars} B`;
+  const path = /"(?:path|file_path|filePath|file)"\s*:\s*"([^"]+)"/.exec(p.head)?.[1];
+  const name = path ? path.split(/[\\/]/).pop() : undefined;
+  const writes = /^(write_file|create_file|edit_file)$/.test(p.toolName);
+  if (writes) return `Writing ${name ?? 'a file'} · ${size}`;
+  return `Preparing ${p.toolName || 'a tool call'}${name ? ` for ${name}` : ''} · ${size}`;
+}
 
 /**
  * Tools allowed on a GUARD-FORCED step: MUTATING tools only. The forced
@@ -511,6 +558,11 @@ const HEARTBEAT_MAX_MS = 60000;
 const TYPING_REFRESH_MS = 4000;
 const LONG_TASK_HANDOFF_SUGGEST_MS = 45000;
 const MAX_STALL_MS = 4 * 60 * 1000;
+/** Tests shorten the stall window and the heartbeat (like MERCURY_FIRST_RESPONSE_TIMEOUT_MS). */
+function envMs(name: string, fallback: number): number {
+  const raw = Number(process.env[name]);
+  return Number.isFinite(raw) && raw > 0 ? raw : fallback;
+}
 /** No chunk at all from a provider within this window → next provider (ADR-039). */
 const FIRST_RESPONSE_TIMEOUT_MS = 150_000;
 const MAX_SELF_CHECKS = 3; // max AI self-checks per request before hard-aborting
@@ -2697,11 +2749,33 @@ export class Agent {
    * desktop's live thought process, and the turn's trace (kept with the
    * reply). `null` ends the current thinking block.
    */
+  /**
+   * Progress for a tool call the model is still writing (a long write_file):
+   * it marks progress, so the stall check never aborts output that is
+   * arriving, and shows "Writing scene.py · 14 KB" live, at most once a
+   * second, in the terminal and the apps.
+   */
+  private toolInputSink(): (p: ToolInputProgress) => void {
+    let shownAt = 0;
+    let shown = '';
+    return (p) => {
+      const line = describeToolInput(p);
+      this.markProgress(line);
+      const now = Date.now();
+      if (line === shown || now - shownAt < 1000) return;
+      shownAt = now;
+      shown = line;
+      this.pushLiveActivity(line);
+    };
+  }
+
   private reasoningSink(channel: unknown, channelId: string): (preview: string | null, delta?: string) => void {
     const cli = channel instanceof CLIChannel ? channel : null;
     const web = channel instanceof WebChannel ? channel : null;
     const trace = this.turn()?.trace;
     return (preview, delta) => {
+      // Thinking is the model working: it keeps the stall check quiet.
+      if (preview !== null) this.markProgress();
       cli?.showThinkingPreview(preview);
       if (preview === null) {
         trace?.reasoningEnded();
@@ -2798,7 +2872,7 @@ export class Agent {
     if (msg.channelType === 'internal') return () => {};
 
     let heartbeatCount = 0;
-    let currentIntervalMs = HEARTBEAT_INITIAL_MS;
+    let currentIntervalMs = envMs('MERCURY_HEARTBEAT_MS', HEARTBEAT_INITIAL_MS);
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const tick = () => {
@@ -2812,7 +2886,7 @@ export class Agent {
       const elapsedSec = Math.round(elapsedMs / 1000);
       const stallSec = Math.round(stallMs / 1000);
 
-      if (stallMs >= MAX_STALL_MS * this.researchMode.getStallMsMultiplier() && this.currentAbort && !this.currentAbort.signal.aborted) {
+      if (stallMs >= envMs('MERCURY_MAX_STALL_MS', MAX_STALL_MS) * this.researchMode.getStallMsMultiplier() && this.currentAbort && !this.currentAbort.signal.aborted) {
         logger.warn({ elapsedSec, stallSec, msgId: msg.id }, 'Foreground task stalled — aborting');
         this.currentAbortReason = 'stalled';
         this.currentAbort.abort();
@@ -2821,7 +2895,7 @@ export class Agent {
         // (sent as a reply, it ended the turn on screen while the retry ran).
         if (channel instanceof WebChannel) channel.sendNotice(stallLine, msg.channelId, 'warning');
         else if (channel) void channel.send(stallLine, msg.channelId).catch((e) => logger.warn({ e }, 'channel send failed'));
-        timer = setTimeout(tick, HEARTBEAT_MAX_MS);
+        timer = setTimeout(tick, envMs('MERCURY_HEARTBEAT_MS', HEARTBEAT_MAX_MS));
         return;
       }
 
@@ -2862,16 +2936,16 @@ export class Agent {
 
       // Escalate: 20s → 30s → 45s → 60s (cap)
       if (heartbeatCount <= 2) {
-        currentIntervalMs = 30000;
+        currentIntervalMs = envMs('MERCURY_HEARTBEAT_MS', 30000);
       } else if (heartbeatCount <= 4) {
-        currentIntervalMs = 45000;
+        currentIntervalMs = envMs('MERCURY_HEARTBEAT_MS', 45000);
       } else {
-        currentIntervalMs = HEARTBEAT_MAX_MS;
+        currentIntervalMs = envMs('MERCURY_HEARTBEAT_MS', HEARTBEAT_MAX_MS);
       }
       timer = setTimeout(tick, currentIntervalMs);
     };
 
-    timer = setTimeout(tick, HEARTBEAT_INITIAL_MS);
+    timer = setTimeout(tick, envMs('MERCURY_HEARTBEAT_MS', HEARTBEAT_INITIAL_MS));
 
     return () => {
       if (timer) clearTimeout(timer);
@@ -3239,7 +3313,7 @@ export class Agent {
     });
     const text = (opts.channel
       ? await this.withProviderDeadline(
-        opts.channel.stream(stepAwareTextStream(stream.fullStream, this.reasoningSink(opts.channel, opts.channelId)), opts.channelId),
+        opts.channel.stream(stepAwareTextStream(stream.fullStream, this.reasoningSink(opts.channel, opts.channelId), this.toolInputSink()), opts.channelId),
         opts.abortController,
         deadlineAt,
       )
@@ -4833,8 +4907,9 @@ export class Agent {
             const cliChThinking = channel instanceof CLIChannel ? channel : null;
             // Clients that show the thought process live (Mercury Desktop) get the reasoning text.
             const reasoningSink = this.reasoningSink(channel, msg.channelId);
+            const toolInputSink = this.toolInputSink();
             const trackedStream = this.withProgressStream((async function* () {
-              for await (const chunk of (stepAwareTextStream(streamResult.fullStream, reasoningSink))) {
+              for await (const chunk of (stepAwareTextStream(streamResult.fullStream, reasoningSink, toolInputSink))) {
                 if (chunk) hasStreamedOutput = true;
                 cliChThinking?.showThinkingPreview(null);
                 yield chunk;
@@ -4928,7 +5003,7 @@ export class Agent {
                   providerDeadlineAt,
                 );
                 const chunk: string[] = [];
-                for await (const c of stepAwareTextStream(continueResult.fullStream, this.reasoningSink(channel, msg.channelId))) chunk.push(c);
+                for await (const c of stepAwareTextStream(continueResult.fullStream, this.reasoningSink(channel, msg.channelId), this.toolInputSink())) chunk.push(c);
                 const piece = chunk.join('');
                 const cFinish: string = await continueResult.finishReason;
                 if (cFinish === 'error') throw new Error('Continuation stream ended with an error');
@@ -5382,7 +5457,7 @@ export class Agent {
           });
           const guardText = channel
             ? await this.withProviderDeadline(
-              channel.stream(stepAwareTextStream(guardStream.fullStream, this.reasoningSink(channel, msg.channelId)), msg.channelId),
+              channel.stream(stepAwareTextStream(guardStream.fullStream, this.reasoningSink(channel, msg.channelId), this.toolInputSink()), msg.channelId),
               loopAbortController,
               guardDeadlineAt,
             )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepAwareTextStream } from './agent.js';
+import { describeToolInput, stepAwareTextStream, type ToolInputProgress } from './agent.js';
 
 /**
  * The step-aware text stream inserts a paragraph break at every agentic step
@@ -82,6 +82,54 @@ describe('stepAwareTextStream', () => {
     ];
     await collect(stepAwareTextStream(fullStream as any, (preview, delta) => events.push(preview === null ? null : delta ?? '')));
     expect(events).toEqual(['plan A', null, 'plan B', null, null]);
+  });
+});
+
+describe('tool call arguments streaming in (a long file being written)', () => {
+  async function* parts(list: unknown[]) { for (const p of list) yield p; }
+
+  it('reports each chunk of arguments with the running size, and keeps the text unchanged', async () => {
+    const seen: Array<{ tool: string; chars: number }> = [];
+    const text = await collect(stepAwareTextStream(parts([
+      { type: 'text-delta', text: 'Writing it now.' },
+      { type: 'tool-input-start', id: 'c1', toolName: 'create_file' },
+      { type: 'tool-input-delta', id: 'c1', delta: '{"path":"scenes/scene.py",' },
+      { type: 'tool-input-delta', id: 'c1', delta: '"content":"from manim import *"}' },
+      { type: 'tool-input-end', id: 'c1' },
+      { type: 'tool-call', toolCallId: 'c1', toolName: 'create_file', input: '{}' },
+    ]) as never, undefined, (p) => seen.push({ tool: p.toolName, chars: p.chars })));
+    expect(text).toBe('Writing it now.');
+    expect(seen).toEqual([
+      { tool: 'create_file', chars: 0 },
+      { tool: 'create_file', chars: 26 },
+      { tool: 'create_file', chars: 58 },
+    ]);
+  });
+
+  it('accepts the other naming of the same parts (toolCallId / inputTextDelta)', async () => {
+    const seen: ToolInputProgress[] = [];
+    await collect(stepAwareTextStream(parts([
+      { type: 'tool-input-start', toolCallId: 'c2', toolName: 'run_command' },
+      { type: 'tool-input-delta', toolCallId: 'c2', inputTextDelta: '{"command":"ls"}' },
+    ]) as never, undefined, (p) => seen.push({ ...p })));
+    expect(seen.at(-1)).toMatchObject({ id: 'c2', toolName: 'run_command', chars: 16 });
+  });
+
+  it('ends a thinking block when a tool call starts', async () => {
+    const events: Array<string | null> = [];
+    await collect(stepAwareTextStream(parts([
+      { type: 'reasoning-delta', text: 'plan the scene' },
+      { type: 'tool-input-start', id: 'c3', toolName: 'create_file' },
+    ]) as never, (preview) => events.push(preview)));
+    expect(events).toContain(null);
+  });
+
+  it('describes the call for the live status line', () => {
+    const base = { id: 'x', chars: 14_500, head: '{"path":"/home/me/videos/scene.py","content":"' };
+    expect(describeToolInput({ ...base, toolName: 'create_file' })).toBe('Writing scene.py · 14 KB');
+    expect(describeToolInput({ ...base, toolName: 'edit_file', chars: 300 })).toBe('Writing scene.py · 300 B');
+    expect(describeToolInput({ id: 'x', toolName: 'write_file', chars: 10, head: '{"content":"' })).toBe('Writing a file · 10 B');
+    expect(describeToolInput({ id: 'x', toolName: 'run_command', chars: 2048, head: '{"command":"' })).toBe('Preparing run_command · 2 KB');
   });
 });
 
