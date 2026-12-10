@@ -639,3 +639,54 @@ describe('turnCaption — files without a caption', () => {
     expect(turnCaption('', [])).toBe('');
   });
 });
+
+describe('bot memory follows the daily token budget', () => {
+  type Limits = { maxRecords: number; maxChars: number };
+
+  const memoryStore = (byMeaning: boolean, asked: Limits[]) => {
+    const recall = (_query: string, limits: Limits) => {
+      asked.push(limits);
+      const lines = Array.from({ length: limits.maxRecords }, (_, i) => `- [preference] belief ${i}`);
+      return { records: [], context: ['Relevant user memory:', ...lines].join('\n') };
+    };
+    return {
+      retrieveRelevant: recall,
+      retrieveRelevantByMeaning: async (query: string, limits: Limits) => {
+        if (!byMeaning) throw new Error('no embedder');
+        return recall(query, limits);
+      },
+    };
+  };
+
+  async function turnWithBudget(usedPercent: number, byMeaning: boolean) {
+    const asked: Limits[] = [];
+    let system = '';
+    mockedStreamText.mockImplementation(impl((opts) => {
+      system = opts.messages.filter((m) => m.role === 'system').map((m) => String(m.content)).join('\n');
+      return finished('done');
+    }));
+    await runBotTurn(turnInput({
+      userMemory: memoryStore(byMeaning, asked),
+      tokenBudget: { recordUsage: () => {}, getRemaining: () => 100000, getUsagePercentage: () => usedPercent },
+    }));
+    return { memories: system.split('\n').filter((line) => line.startsWith('- [preference]')).length, asked };
+  }
+
+  it('a bot near the end of its budget gets fewer memories than one with a fresh budget', async () => {
+    const fresh = await turnWithBudget(0, true);
+    const nearlyUsed = await turnWithBudget(95, true);
+    expect(fresh.memories).toBe(8);
+    expect(nearlyUsed.memories).toBe(2);
+    expect(fresh.asked).toEqual([{ maxRecords: 8, maxChars: 1440 }]);
+    expect(nearlyUsed.asked).toEqual([{ maxRecords: 2, maxChars: 360 }]);
+  });
+
+  it('keyword recall, the fallback when recall by meaning fails, follows the same rule', async () => {
+    const fresh = await turnWithBudget(0, false);
+    const nearlyUsed = await turnWithBudget(95, false);
+    expect(fresh.memories).toBe(8);
+    expect(nearlyUsed.memories).toBe(2);
+    expect(fresh.asked).toEqual([{ maxRecords: 8, maxChars: 1440 }]);
+    expect(nearlyUsed.asked).toEqual([{ maxRecords: 2, maxChars: 360 }]);
+  });
+});
