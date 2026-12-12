@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 vi.mock('node:dns', () => ({ lookup: vi.fn() }));
 
 import { lookup } from 'node:dns';
-import { assertFetchableTarget, isPrivateAddress } from './ssrf.js';
+import { assertFetchableTarget, isLinkLocalAddress, isPrivateAddress } from './ssrf.js';
 
 const mockedLookup = vi.mocked(lookup);
 
@@ -65,6 +65,33 @@ describe('isPrivateAddress', () => {
     }
   });
 
+  it('flags IPv4-embedded IPv6 wrappers around a private target', () => {
+    for (const ip of [
+      '2002:a9fe:a9fe::1', // 6to4 around 169.254.169.254 (cloud metadata)
+      '2002:7f00:1::', // 6to4 around 127.0.0.1
+      '2002:0a00:0001::1', // 6to4 around 10.0.0.1
+      '64:ff9b::a9fe:a9fe', // NAT64 well-known prefix around 169.254.169.254
+      '64:ff9b::7f00:1', // NAT64 around 127.0.0.1
+      '64:ff9b:1::a9fe:a9fe', // local-use NAT64 (RFC 8215), never globally routable
+      '::7f00:1', // deprecated IPv4-compatible ::127.0.0.1
+      '::169.254.169.254',
+    ]) {
+      expect(isPrivateAddress(ip), ip).toBe(true);
+    }
+    // Public payloads in the same wrappers stay fetchable: a NAT64 network is
+    // how IPv6-only hosts reach ordinary IPv4 sites.
+    for (const ip of ['2002:0808:0808::1', '64:ff9b::0808:0808', '::8.8.8.8']) {
+      expect(isPrivateAddress(ip), ip).toBe(false);
+    }
+  });
+
+  it('treats a wrapped link-local address as link-local', () => {
+    expect(isLinkLocalAddress('2002:a9fe:a9fe::1')).toBe(true);
+    expect(isLinkLocalAddress('64:ff9b::a9fe:a9fe')).toBe(true);
+    expect(isLinkLocalAddress('64:ff9b::0808:0808')).toBe(false);
+    expect(isLinkLocalAddress('2002:0808:0808::1')).toBe(false);
+  });
+
   it('allows ordinary public addresses', () => {
     for (const ip of [
       '8.8.8.8',
@@ -103,6 +130,19 @@ describe('assertFetchableTarget', () => {
     await expect(assertFetchableTarget('http://127.0.0.1/')).rejects.toThrow(/private\/internal/);
     await expect(assertFetchableTarget('http://198.18.0.1/')).rejects.toThrow(/private\/internal/);
     await expect(assertFetchableTarget('file:///etc/passwd')).rejects.toThrow(/Blocked scheme/);
+  });
+
+  it('validates IPv6 literals the way URL spells them (brackets included)', async () => {
+    for (const target of [
+      'http://[::1]/',
+      'http://[fd00::1]/',
+      'http://[2002:a9fe:a9fe::1]/', // 6to4 around the metadata service
+      'http://[64:ff9b::a9fe:a9fe]/', // NAT64 around the metadata service
+    ]) {
+      await expect(assertFetchableTarget(target), target).rejects.toThrow(/private\/internal/);
+    }
+    // A public literal is pinned to itself, not sent to a resolver.
+    await expect(assertFetchableTarget('http://[2606:4700:4700::1111]/')).resolves.toBeInstanceOf(URL);
   });
 
   it('accepts a literal public IP without a DNS lookup', async () => {
