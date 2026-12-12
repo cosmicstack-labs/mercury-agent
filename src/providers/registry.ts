@@ -7,7 +7,7 @@ export async function createProvider(pc: ProviderConfig, tokenStore?: import('..
   if (pc.name === 'mercuryCloud') {
     const { MercuryCloudProvider } = await import('./mercury-cloud.js');
     return new MercuryCloudProvider(pc, tokenStore ?? null);
-  } else if (pc.name === 'anthropic') {
+  } else if (pc.name === 'anthropic' || pc.name === 'minimax') {
     const { AnthropicProvider } = await import('./anthropic.js');
     return new AnthropicProvider(pc);
   } else if (pc.name === 'deepseek') {
@@ -76,6 +76,7 @@ export class ProviderRegistry {
       config.providers.deepseek,
       config.providers.openai,
       config.providers.anthropic,
+      config.providers.minimax,
       config.providers.grok,
       config.providers.atlascloud,
       config.providers.runcrate,

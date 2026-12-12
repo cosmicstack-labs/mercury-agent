@@ -228,6 +228,7 @@ Persistent specialists that run beside the main agent without blocking it.
 | Grok (xAI) | `grok-4` | `GROK_API_KEY` |
 | Atlas Cloud | `qwen/qwen3.5-flash` | `ATLASCLOUD_API_KEY` |
 | Runcrate | `deepseek-ai/DeepSeek-V4.1-Flash` | `RUNCRATE_API_KEY` |
+| MiniMax | `MiniMax-M4` | `MINIMAX_API_KEY` |
 | CloudGPU | `deepseek-v4.1-flash` | `CLOUDGPU_API_KEY` |
 | AI/ML API | `anthropic/claude-sonnet-4.6` | `AIMLAPI_API_KEY` |
 | MiMo (Xiaomi) | `mimo-v2.5-pro` | `MIMO_API_KEY` |

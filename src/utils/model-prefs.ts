@@ -131,7 +131,7 @@ export function resetModelPrefsCache(): void {
 const OPENAI_REASONING_MODEL = /^(o\d|gpt-5)/i;
 
 /** Providers with their own request path (no OpenAI-style effort field from here). */
-const OWN_WIRE = new Set(['anthropic', 'deepseek', 'mercuryCloud', 'mimo', 'mimoTokenPlan', 'githubCopilot']);
+const OWN_WIRE = new Set(['anthropic', 'minimax', 'deepseek', 'mercuryCloud', 'mimo', 'mimoTokenPlan', 'githubCopilot']);
 
 /**
  * Providers whose requests go through the OpenAI-style hook (decides whether
@@ -188,6 +188,7 @@ export function claudeThinking(model: string): ClaudeThinking {
  */
 export function reasoningLevelsFor(provider: string, model?: string): ReasoningLevel[] {
   if (provider === 'chatgptWeb') return ['low', 'medium', 'high'];
+  if (provider === 'minimax') return model === 'MiniMax-M4' || model === 'MiniMax-M3.1-Flash' ? ['low', 'medium', 'high', 'xhigh', 'max'] : [];
   if (provider === 'anthropic') return model ? claudeThinking(model).levels : [];
   if (OWN_WIRE.has(provider)) return [];
   const ollama = provider === 'ollamaLocal' || provider === 'ollamaCloud';
@@ -380,6 +381,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   aimlapi: 'AI/ML API',
   atlascloud: 'Atlas Cloud',
   runcrate: 'Runcrate',
+  minimax: 'MiniMax',
   cloudgpu: 'CloudGPU',
   mimo: 'MiMo',
   mimoTokenPlan: 'MiMo Token Plan',

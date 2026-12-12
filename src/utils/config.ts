@@ -88,6 +88,7 @@ export type ProviderName =
   | 'grok'
   | 'atlascloud'
   | 'runcrate'
+  | 'minimax'
   | 'cloudgpu'
   | 'ollamaCloud'
   | 'ollamaLocal'
@@ -148,6 +149,7 @@ export interface MercuryConfig {
     grok: ProviderConfig;
     atlascloud: ProviderConfig;
     runcrate: ProviderConfig;
+    minimax: ProviderConfig;
     cloudgpu: ProviderConfig;
     ollamaCloud: ProviderConfig;
     ollamaLocal: ProviderConfig;
@@ -514,6 +516,13 @@ export function getDefaultConfig(): MercuryConfig {
         baseUrl: getEnv('RUNCRATE_BASE_URL', 'https://api.runcrate.ai/v1'),
         model: getEnv('RUNCRATE_MODEL', 'deepseek-ai/DeepSeek-V4.1-Flash'),
         enabled: getEnvBool('RUNCRATE_ENABLED', true),
+      },
+      minimax: {
+        name: 'minimax',
+        apiKey: getEnv('MINIMAX_API_KEY', ''),
+        baseUrl: getEnv('MINIMAX_BASE_URL', 'https://api.minimax.io/anthropic'),
+        model: getEnv('MINIMAX_MODEL', 'MiniMax-M4'),
+        enabled: getEnvBool('MINIMAX_ENABLED', true),
       },
       cloudgpu: {
         name: 'cloudgpu',
@@ -978,7 +987,7 @@ export function isProviderConfigured(provider: ProviderConfig): boolean {
   if (provider.name === 'ollamaCloud') {
     return provider.apiKey.length > 0 && provider.baseUrl.length > 0;
   }
-  if (provider.name === 'atlascloud' || provider.name === 'runcrate' || provider.name === 'cloudgpu') {
+  if (provider.name === 'atlascloud' || provider.name === 'runcrate' || provider.name === 'cloudgpu' || provider.name === 'minimax') {
     return provider.apiKey.length > 0 && provider.baseUrl.length > 0 && provider.model.length > 0;
   }
   if (provider.name === 'openaiCompat' || provider.name === 'litellm') {

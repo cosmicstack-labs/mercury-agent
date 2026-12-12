@@ -25,7 +25,10 @@ export function anthropicThinkingMiddleware(providerName: string, model: string)
   return {
     specificationVersion: 'v3',
     transformParams: async ({ params }) => {
-      const extra = anthropicThinkingOptions(model, effectiveReasoning(providerName, model));
+      const level = effectiveReasoning(providerName, model);
+      const extra = providerName === 'minimax'
+        ? level && { thinking: { type: 'adaptive' }, effort: level }
+        : anthropicThinkingOptions(model, level);
       if (!extra) return params;
       const providerOptions = (params.providerOptions ?? {}) as Record<string, Record<string, unknown>>;
       const anthropic = providerOptions.anthropic ?? {};
