@@ -22,6 +22,17 @@ const REQUIRED_SCOPES = [
   'user-read-recently-played',
 ];
 
+/**
+ * A token request that failed because the grant itself is gone, not because the
+ * service is unhappy right now. Spotify answers a revoked or already-rotated
+ * refresh token with 400 `invalid_grant`; a stale access token gets 401. Both
+ * mean "connect again", and keeping the dead tokens only repeats the error.
+ */
+function isDeadGrant(status: number, body: string): boolean {
+  if (status === 401) return true;
+  return status === 400 && /invalid_grant/i.test(body);
+}
+
 export class SpotifyClient {
   private config: MercuryConfig;
   private accessToken: string;
@@ -231,15 +242,11 @@ export class SpotifyClient {
     });
 
     if (!response.ok) {
-      if (response.status === 401) {
-        this.accessToken = '';
-        this.refreshToken = '';
-        this.config.spotify.accessToken = '';
-        this.config.spotify.refreshToken = '';
-        saveConfig(this.config);
-        throw new Error('Spotify refresh token expired. Run /spotify auth again.');
-      }
       const text = await response.text();
+      if (isDeadGrant(response.status, text)) {
+        this.forgetCredentials();
+        throw new Error('Spotify authorization has expired. Run /spotify auth to connect again.');
+      }
       throw new Error(`Spotify token refresh failed: ${response.status} ${text}`);
     }
 
@@ -258,11 +265,20 @@ export class SpotifyClient {
     return this.accessToken;
   }
 
-  private async apiRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
-    const token = await this.ensureToken();
-    const url = endpoint.startsWith('http') ? endpoint : `${SPOTIFY_API_BASE}${endpoint}`;
+  /** No usable grant left: drop both tokens on disk so every surface says "connect again". */
+  private forgetCredentials(): void {
+    this.accessToken = '';
+    this.refreshToken = '';
+    this.expiresAt = 0;
+    this.config.spotify.accessToken = '';
+    this.config.spotify.refreshToken = '';
+    this.config.spotify.expiresAt = '';
+    saveConfig(this.config);
+  }
 
-    const response = await fetch(url, {
+  private async apiRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
+    const url = endpoint.startsWith('http') ? endpoint : `${SPOTIFY_API_BASE}${endpoint}`;
+    const send = (token: string) => fetch(url, {
       ...options,
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -271,11 +287,21 @@ export class SpotifyClient {
       },
     });
 
-    if (response.status === 204) return null;
+    let response = await send(await this.ensureToken());
     if (response.status === 401) {
+      // The cached access token was rejected — rotated, revoked, or minted for
+      // another account. Drop it, refresh with the stored refresh token, and
+      // send the same request once more before giving up.
       this.accessToken = '';
-      throw new Error('Spotify token expired. Retrying...');
+      this.expiresAt = 0;
+      try { void response.body?.cancel(); } catch { /* best effort */ }
+      response = await send(await this.ensureToken());
+      if (response.status === 401) {
+        this.forgetCredentials();
+        throw new Error('Spotify rejected the refreshed token. Run /spotify auth to connect again.');
+      }
     }
+    if (response.status === 204) return null;
     if (response.status === 403) {
       const isPlaybackEndpoint = endpoint.includes('/me/player') && !endpoint.includes('/me/player/devices') && !endpoint.includes('/me/player/currently-playing') && !endpoint.includes('/me/player/queue');
       if (isPlaybackEndpoint) {
