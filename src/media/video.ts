@@ -13,6 +13,7 @@
  *   - Gemini Lyria (lyria-*): the same Interactions call; MP3 inline.
  *   - ElevenLabs Music: POST /v1/music → the audio file.
  */
+import { setTimeout as delay } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';
 import type { MediaEndpoint } from '../providers/base.js';
 import type { MediaModel } from './catalog.js';
@@ -156,7 +157,46 @@ async function openAIVideos(m: MediaModel, ep: MediaEndpoint, req: VideoRequest,
   }
 }
 
+async function miniMaxVideo(m: MediaModel, ep: MediaEndpoint, req: VideoRequest, fetchImpl: typeof fetch): Promise<MediaFile> {
+  if (req.references?.length) throw new ImageGenerationError('MiniMax text-to-video requires a text prompt without reference images');
+  const timeout = AbortSignal.timeout(VIDEO_TIMEOUT_MS);
+  const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
+  const origin = new URL(ep.baseUrl).origin;
+  const res = await fetchImpl(`${origin}/v2/video_generation`, {
+    method: 'POST',
+    headers: { ...ep.headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: m.model,
+      content: [{ type: 'text', text: req.prompt }],
+      resolution: '2K',
+      duration: clamp(req.seconds ?? 8, 4, 15),
+      ratio: req.aspect === 'portrait' ? '9:16' : '16:9',
+    }),
+    signal,
+  });
+  if (!res.ok) throw await failure(res);
+  const { task_id: id } = await res.json() as { task_id?: string };
+  if (!id) throw new ImageGenerationError('MiniMax returned no video task ID');
+  for (;;) {
+    const poll = await fetchImpl(`${origin}/v2/query/video_generation/${encodeURIComponent(id)}`, { headers: ep.headers, signal });
+    if (!poll.ok) throw await failure(poll);
+    const { task } = await poll.json() as { task?: { status?: string; error?: { message?: string }; content?: { url?: string } } };
+    if (task?.status === 'succeeded') {
+      const url = task.content?.url;
+      if (!url || !url.startsWith('https://')) throw new ImageGenerationError('MiniMax returned no HTTPS video URL');
+      const video = await fetchImpl(url, { signal });
+      if (!video.ok) throw await failure(video);
+      return { bytes: Buffer.from(await video.arrayBuffer()), mime: video.headers.get('content-type')?.split(';')[0] || 'video/mp4' };
+    }
+    if (task?.status !== 'running' && task?.status !== 'queued') {
+      throw new ImageGenerationError(task?.error?.message || `Unexpected MiniMax video task status: ${task?.status ?? 'missing'}`);
+    }
+    await delay(POLL_MS, undefined, { signal });
+  }
+}
+
 export async function generateVideoWith(m: MediaModel, ep: MediaEndpoint, req: VideoRequest, fetchImpl: typeof fetch = globalThis.fetch): Promise<MediaFile> {
+  if (m.backend === 'minimax-video') return miniMaxVideo(m, ep, req, fetchImpl);
   if (m.backend === 'gemini-omni') return geminiOmni(m, ep, req, fetchImpl);
   if (m.backend === 'openai-videos') return openAIVideos(m, ep, req, fetchImpl);
   throw new ImageGenerationError(`${m.label} doesn't make videos`);
