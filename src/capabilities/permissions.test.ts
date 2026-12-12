@@ -969,3 +969,48 @@ describe('isInsidePath', () => {
     expect(isInsidePath(tmp, tmp)).toBe(true);
   });
 });
+
+describe("Mercury's OAuth session stores are off limits to its own tools", () => {
+  let home: string;
+  const previous = process.env.MERCURY_HOME;
+
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), 'mercury-login-'));
+    process.env.MERCURY_HOME = home;
+    mkdirSync(join(home, 'skills'));
+    writeFileSync(join(home, 'chatgpt-session.json'), '{"accessToken":"a","refreshToken":"r"}');
+    writeFileSync(join(home, 'github-session.json'), '{"accessToken":"a"}');
+    writeFileSync(join(home, 'skills', 'notes.md'), 'ordinary');
+  });
+
+  afterEach(() => {
+    rmSync(home, { recursive: true, force: true });
+    if (previous === undefined) delete process.env.MERCURY_HOME;
+    else process.env.MERCURY_HOME = previous;
+  });
+
+  /** A skill that asked to read anywhere — the grant must not reach a token. */
+  function readAnything(): PermissionManager {
+    const permissions = new PermissionManager();
+    const manifest = permissions.getManifest();
+    manifest.capabilities.filesystem.enabled = true;
+    manifest.capabilities.filesystem.scopes = [{ path: home, read: true, write: true }];
+    permissions.setAutoApproveAll(true);
+    permissions.setCurrentContext('cli', 'local');
+    permissions.elevateForSkill(['fs_read', 'read_file']);
+    return permissions;
+  }
+
+  it('refuses the ChatGPT and GitHub session stores even with read-anywhere elevation', async () => {
+    const permissions = readAnything();
+    for (const name of ['chatgpt-session.json', 'github-session.json']) {
+      const result = await permissions.checkFsAccess(join(home, name), 'read');
+      expect(result, name).toMatchObject({ allowed: false, code: 'denied' });
+    }
+  });
+
+  it("still reads ordinary files in the Mercury home, so the refusal is about the file and not the folder", async () => {
+    const permissions = readAnything();
+    await expect(permissions.checkFsAccess(join(home, 'skills', 'notes.md'), 'read')).resolves.toMatchObject({ allowed: true });
+  });
+});

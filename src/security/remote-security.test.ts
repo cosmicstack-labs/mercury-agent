@@ -234,6 +234,13 @@ describe('files', () => {
   it("Mercury's own tools can't read or name its login files", () => {
     expect(isMercuryCredentialPath(join(home, 'attach-token'))).toBe(true);
     expect(isMercuryCredentialPath(join(home, 'mercury.yaml'))).toBe(false);
+    // The OAuth session stores hold an access token and, for ChatGPT, a
+    // refresh token: the same class of file as devices.json.
+    expect(isMercuryCredentialPath(join(home, 'chatgpt-session.json'))).toBe(true);
+    expect(isMercuryCredentialPath(join(home, 'github-session.json'))).toBe(true);
+    expect(isMercuryCredentialPath(join(home, 'keys', 'web-tls.key'))).toBe(true);
+    expect(commandTouchesMercuryCredentials(`cat ${home}/chatgpt-session.json`)).toBe(true);
+    expect(commandTouchesMercuryCredentials(`cat ${home}/github-session.json`)).toBe(true);
     expect(commandTouchesMercuryCredentials(`cat ${home}/devices.json`)).toBe(true);
     expect(commandTouchesMercuryCredentials('cat ~/.mercury/web-sessions.json')).toBe(true);
     expect(commandTouchesMercuryCredentials('ls ~/.mercury/bots')).toBe(false);
