@@ -1,10 +1,10 @@
 /**
  * Text to speech, with the speech service the owner already set up (the
- * same one voice typing uses, see pickSpeechEngine): OpenAI
- * (gpt-4o-mini-tts, falling back to tts-1), Gemini (Flash TTS), Deepgram
- * (Aura 2) or ElevenLabs (Flash v2.5). MP3, or WAV from Gemini (speechMime
- * says which); every client plays both. Used to read Mercury's replies aloud
- * in the apps.
+ * same one voice typing uses, see pickSpeechEngine): OpenAI (gpt-4o-mini-tts,
+ * then tts-1, then the chat audio model the two of them are retired for),
+ * Gemini (Flash TTS), Deepgram (Aura 2) or ElevenLabs (Flash v2.5). MP3, or
+ * WAV from Gemini (speechMime says which); every client plays both. Used to
+ * read Mercury's replies aloud in the apps.
  */
 import type { SpeechEngine } from './transcribe.js';
 import { geminiStyle } from '../media/spoken-text.js';
@@ -15,6 +15,8 @@ export const SPEAK_MAX_CHARS = 4000;
 const DEEPGRAM_MAX_CHARS = 2000;
 
 const OPENAI_VOICE = 'coral';
+/** The audio model behind Chat Completions; it outlives the /audio/speech ones (see the OpenAI branch). */
+const CHAT_AUDIO_MODEL = 'gpt-audio-1.5';
 const DEEPGRAM_MODEL = 'aura-2-thalia-en';
 const ELEVENLABS_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
 const ELEVENLABS_MODEL = 'eleven_flash_v2_5';
@@ -126,11 +128,44 @@ export async function synthesizeSpeech(text: string, engine: SpeechEngine, opts:
     }),
     signal,
   });
+  // Audio in Chat Completions: base64 mp3/opus under choices[0].message.audio,
+  // with the text in a developer message so the model reads it out instead of
+  // answering it. `null` when this endpoint has no such thing.
+  const readInChat = async (): Promise<Uint8Array | null> => {
+    const res = await f(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: { ...(engine.headers ?? { Authorization: `Bearer ${engine.apiKey}` }), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: CHAT_AUDIO_MODEL,
+        modalities: ['text', 'audio'],
+        audio: { voice: opts.voice || OPENAI_VOICE, format: ogg ? 'opus' : 'mp3' },
+        messages: [
+          { role: 'developer', content: `Read the user's message aloud${opts.instructions ? `, ${opts.instructions}` : ''}. Say only what it says; do not answer it.` },
+          { role: 'user', content: input.slice(0, SPEAK_MAX_CHARS) },
+        ],
+      }),
+      signal,
+    });
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => ({}))) as { choices?: Array<{ message?: { audio?: { data?: string } } }> };
+    const data = body.choices?.[0]?.message?.audio?.data;
+    const bytes = data ? new Uint8Array(Buffer.from(data, 'base64')) : new Uint8Array();
+    return bytes.byteLength > 0 ? bytes : null;
+  };
   // A chosen model is used as is; otherwise the newer one, then the classic one
   // on an OpenAI-compatible endpoint that doesn't have it.
   if (engine.model) return audioOf(await say(engine.model), engine.label);
   let res = await say('gpt-4o-mini-tts');
   if (res.status === 400 || res.status === 404) res = await say('tts-1');
+  // OpenAI retires both of those on 2027-01-06 (#335), and no /audio/speech
+  // model takes their place: audio in Chat Completions is the one speech
+  // output that outlives them, so a model the speech endpoint refuses is
+  // retried there. An endpoint that offers neither keeps the speech error,
+  // which says what it refused.
+  if (res.status === 400 || res.status === 404) {
+    const spoken = await readInChat().catch(() => null);
+    if (spoken) return spoken;
+  }
   return audioOf(res, engine.label || 'OpenAI');
 }
 
