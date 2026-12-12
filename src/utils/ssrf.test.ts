@@ -99,6 +99,21 @@ describe('assertFetchableTarget', () => {
     await expect(assertFetchableTarget('http://public.example')).resolves.toBeInstanceOf(URL);
   });
 
+  it('refuses a hostname that resolved to nothing, so no address was validated', async () => {
+    // An empty answer leaves nothing to pin, and the connect-time lookup would
+    // then be unchecked: a resolver that answers empty now and a private
+    // address a moment later gets the request out.
+    mockDns([]);
+    await expect(assertFetchableTarget('http://empty-answer.example')).rejects.toThrow(/did not resolve/);
+  });
+
+  it('refuses a hostname whose lookup failed, the same way as an empty answer', async () => {
+    mockedLookup.mockImplementation(((_hostname: string, _options: unknown, callback: unknown) => {
+      (callback as (err: unknown) => void)(new Error('EAI_AGAIN'));
+    }) as never);
+    await expect(assertFetchableTarget('http://flaky-resolver.example')).rejects.toThrow(/did not resolve/);
+  });
+
   it('rejects literal private hosts and non-http(s) schemes', async () => {
     await expect(assertFetchableTarget('http://127.0.0.1/')).rejects.toThrow(/private\/internal/);
     await expect(assertFetchableTarget('http://198.18.0.1/')).rejects.toThrow(/private\/internal/);

@@ -148,8 +148,11 @@ async function resolveAndValidate(rawUrl: string, allowPrivate = false, privateH
   }
   const addresses = await lookupHost(parsed.hostname);
   if (addresses.length === 0) {
-    // Nothing resolved — let the fetch fail on its own rather than guessing.
-    return { url: parsed };
+    // Nothing to validate is nothing to pin, and an unpinned request resolves
+    // the name again at connect time — an unchecked lookup, which is exactly
+    // the window this guard closes. A resolver that answers empty (or fails)
+    // now and a private address a moment later must not get a request out.
+    throw new Error(`Blocked: ${parsed.hostname} did not resolve, so its address could not be validated (SSRF protection).`);
   }
   // Fail closed on DNS mixed answers: one non-global record is enough to
   // refuse the target, because we cannot know which record a re-resolving
