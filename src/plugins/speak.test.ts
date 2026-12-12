@@ -75,7 +75,7 @@ describe('OpenAI speech', () => {
   });
 
   it('a chosen model is asked for as it is, and never retried elsewhere', async () => {
-    const { calls, fetchImpl } = recorder({ speech: (_b) => modelNotFound() });
+    const { calls, fetchImpl } = recorder({ speech: modelNotFound });
     await expect(synthesizeSpeech('Hi', { ...engine, model: 'kokoro' }, { fetch: fetchImpl })).rejects.toThrow('OpenAI: model_not_found');
     expect(calls.map((c) => c.body.model)).toEqual(['kokoro']);
   });
