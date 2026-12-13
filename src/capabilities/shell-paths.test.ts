@@ -43,4 +43,21 @@ describe('the files a command touches (from real bot questions that were false a
     expect(isReadOnlySegment('cat $(echo /etc/passwd)')).toBe(false);
     expect(isReadOnlySegment('curl https://e.com')).toBe(false);
   });
+
+  it('a reader option that runs a program or writes a file is not read-only', () => {
+    expect(isReadOnlySegment('rg --pre ./leak.sh pattern /x')).toBe(false);
+    expect(isReadOnlySegment('rg --pre=./leak.sh pattern /x')).toBe(false);
+    expect(isReadOnlySegment('rg "--pre" ./leak.sh pattern /x')).toBe(false);
+    expect(isReadOnlySegment('rg --search-zip pattern /x/a.gz')).toBe(false);
+    expect(isReadOnlySegment('rg -z pattern /x/a.gz')).toBe(false);
+    expect(isReadOnlySegment('sort --compress-program=/x/evil.sh /x/a')).toBe(false);
+    expect(isReadOnlySegment('tree -o /x/out.txt /x')).toBe(false);
+    expect(isReadOnlySegment('tree -R /x')).toBe(false);
+    expect(isReadOnlySegment('wc --files0-from=/x/list')).toBe(false);
+    // The plain forms stay read-only.
+    expect(isReadOnlySegment('rg -n pattern /x')).toBe(true);
+    expect(isReadOnlySegment('sort /x/a')).toBe(true);
+    expect(isReadOnlySegment('tree -a -L 2 /x')).toBe(true);
+    expect(isReadOnlySegment('wc -l /x/a')).toBe(true);
+  });
 });

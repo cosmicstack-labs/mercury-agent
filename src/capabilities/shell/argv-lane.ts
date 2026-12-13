@@ -133,8 +133,9 @@ export const SIDE_EFFECT_FLAGS: ReadonlyArray<{ command: RegExp; flags: RegExp }
   // -fprint/-fprint0/-fprintf/-fls write attacker-chosen files;
   // -files0-from dereferences a path list the literal-path gate never saw.
   { command: /^find(?:\s|$)/, flags: /(?:^|\s)-(?:delete|exec|execdir|ok|okdir|fprintf|fprint0|fprint|fls|files0-from)(?=\s|=|$)/ },
-  // tree -o FILE / --output FILE writes the listing to a file.
-  { command: /^tree(?:\s|$)/, flags: /(?:^|\s)(?:-[A-Za-z]*o[A-Za-z]*|--output)(?=\s|=|$)/ },
+  // tree -o FILE / --output FILE writes the listing to a file; -R writes a
+  // fresh `00Tree.html` into every directory it walks.
+  { command: /^tree(?:\s|$)/, flags: /(?:^|\s)(?:-[A-Za-z]*[oR][A-Za-z]*|--output)(?=\s|=|$)/ },
   // curl: -o/-O (also inside a cluster such as -sSLo), --output,
   // --remote-name(-all), -J/--remote-header-name, --output-dir write files.
   { command: /^curl(?:\s|$)/, flags: /(?:^|\s)(?:-[A-Za-z]*[oOJ][A-Za-z]*|--output|--output-dir|--remote-name|--remote-name-all|--remote-header-name|--create-dirs)(?=\s|=|$)/ },
@@ -145,8 +146,11 @@ export const SIDE_EFFECT_FLAGS: ReadonlyArray<{ command: RegExp; flags: RegExp }
   // configured external diff program; --no-index diffs arbitrary paths;
   // --textconv runs configured conversion filters.
   { command: /^git\s+(?:log|diff|status|branch)(?:\s|$)/, flags: /(?:^|\s)(?:--output|--ext-diff|--no-index|--textconv)(?=\s|=|$)/ },
-  // rg --pre CMD pipes every file through an arbitrary preprocessor.
-  { command: /^rg(?:\s|$)/, flags: /(?:^|\s)--pre(?=\s|=|$)/ },
+  // rg --pre CMD pipes every file through an arbitrary preprocessor; -z /
+  // --search-zip spawns the decompressors it finds for each archive.
+  { command: /^rg(?:\s|$)/, flags: /(?:^|\s)(?:--pre|--search-zip|-[A-Za-z]*z[A-Za-z]*)(?=\s|=|$)/ },
+  // sort --compress-program=CMD runs an arbitrary program on its temp files.
+  { command: /^sort(?:\s|$)/, flags: /(?:^|\s)--compress-program(?=\s|=|$)/ },
 ];
 
 type ArgPolicy = (args: readonly string[]) => string | null;
