@@ -44,6 +44,15 @@ describe('splitShellSegments', () => {
     expect(segs).toContain('reboot now');
   });
 
+  it('keeps an & that is part of a redirection inside its command', () => {
+    expect(splitShellSegments('echo done > status.txt 2>&1')).toEqual(['echo done > status.txt 2>&1']);
+    expect(splitShellSegments('ls 2>&1 | head')).toEqual(['ls 2>&1', 'head']);
+    expect(splitShellSegments('cmd &>log && next >&2')).toEqual(['cmd &>log', 'next >&2']);
+    expect(splitShellSegments('read x <&3; a & b')).toEqual(['read x <&3', 'a', 'b']);
+    // Still split where & runs something in the background.
+    expect(splitShellSegments('sleep 1 & rm -rf /tmp/x')).toEqual(['sleep 1', 'rm -rf /tmp/x']);
+  });
+
   it('decomposes subshell () and brace {} blocks', () => {
     expect(splitShellSegments('( reboot now )')).toEqual(['reboot now']);
     expect(splitShellSegments('{ reboot now; }')).toEqual(['reboot now']);
@@ -902,5 +911,61 @@ describe("other programs' sign-in files", () => {
     }
     await expect(permissions.checkShellCommand('cp evil ~/.mercury/gws-bin/gws')).resolves.toMatchObject({ allowed: false, needsApproval: false });
     await expect(permissions.checkShellCommand('gws drive files list')).resolves.toMatchObject({ allowed: true });
+  });
+});
+
+describe('Allow All can be turned off', () => {
+  it('grants the whole disk (also through a symlinked folder) and takes it back on Ask Me', async () => {
+    // tmpdir() on macOS is under /var, a symlink to /private/var: the root
+    // scope has to cover the canonical path too.
+    const dir = mkdtempSync(join(tmpdir(), 'mercury-allowall-'));
+    try {
+      const target = join(dir, 'note.txt');
+      writeFileSync(target, 'x');
+      const permissions = new PermissionManager();
+      permissions.setCurrentContext('telegram', 'owner-chat');
+      expect((await permissions.checkFsAccess(target, 'read')).allowed).toBe(false);
+
+      permissions.setAllowAll(true);
+      permissions.setAllowAll(true); // twice must not stack a second grant
+      await expect(permissions.checkFsAccess(target, 'read')).resolves.toMatchObject({ allowed: true });
+      await expect(permissions.checkFsAccess(target, 'write')).resolves.toMatchObject({ allowed: true });
+
+      permissions.setAllowAll(false);
+      expect(permissions.isAutoApproveAll()).toBe(false);
+      expect((await permissions.checkFsAccess(target, 'read')).allowed).toBe(false);
+      expect((await permissions.checkFsAccess(target, 'write')).allowed).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('turning Allow All off keeps scopes the owner approved separately', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mercury-allowall-'));
+    try {
+      const target = join(dir, 'kept.txt');
+      writeFileSync(target, 'x');
+      const permissions = new PermissionManager();
+      permissions.setCurrentContext('telegram', 'owner-chat');
+      permissions.addTempScope(dir, true, false);
+      permissions.setAllowAll(true);
+      permissions.setAllowAll(false);
+      await expect(permissions.checkFsAccess(target, 'read')).resolves.toMatchObject({ allowed: true });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('isInsidePath', () => {
+  it('treats the root as containing every path', async () => {
+    const { isInsidePath } = await import('./permissions.js');
+    const { resolve, join } = await import('node:path');
+    const root = resolve('/');
+    expect(isInsidePath(join(root, 'etc', 'hosts'), root)).toBe(true);
+    const tmp = join(root, 'tmp');
+    expect(isInsidePath(join(tmp, 'a'), tmp)).toBe(true);
+    expect(isInsidePath(join(root, 'tmpfoo'), tmp)).toBe(false);
+    expect(isInsidePath(tmp, tmp)).toBe(true);
   });
 });

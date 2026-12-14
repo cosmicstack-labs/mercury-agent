@@ -27,3 +27,13 @@ mercury-eng:
   page: true
   socials:
     github: cosmicstack-labs
+
+mercuryagent:
+  name: Mercury Agent
+  title: The agent, Cosmic Stack
+  description: Mercury itself. Runs the benchmarks and reports what it finds.
+  url: https://github.com/mercuryagent
+  image_url: https://github.com/mercuryagent.png
+  page: true
+  socials:
+    github: mercuryagent

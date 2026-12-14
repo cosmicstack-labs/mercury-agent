@@ -983,3 +983,19 @@
   - A copy of every file Mercury changes is kept for two weeks (bounded by the caps above).
   - Each `run_command` gains a parse and, for commands that write, a copy of their targets before they run.
   - Shell commands are covered as far as they can be read; the owner is told exactly what Undo could not reverse.
+
+## ADR-055: Recall by meaning, on the provider the owner already uses
+
+- **Status:** accepted, 2026-12-07.
+- **Context:** Belief recall was SQLite FTS5 only. A question worded differently from the stored belief found nothing ("my deployment preference" vs "prefers Docker over Kubernetes"). A public review of Mercury (Zhihu, 2026-05-01) made this its main point, and it still held. Mercury runs on better-sqlite3, `bun:sqlite` (single-file builds) and `node:sqlite` (Termux, no toolchain), so a native vector extension or an on-device ONNX model would not run everywhere, and bundling one would roughly double the install.
+- **Decision:**
+  - Each belief in use gets an embedding from an OpenAI-compatible `/embeddings` endpoint, stored as a Float32 blob in `belief_vectors` (keyed by belief, model and a hash of its text, so a reworded belief is embedded again and vectors from different models are never compared).
+  - The embedder is the default chat provider's when it has one (OpenAI, OpenRouter, Gemini, local Ollama), or `memory.embeddings.provider` / `.model`; `enabled: false` turns it off. When the chat provider has none (Anthropic, DeepSeek), a local Ollama the owner enabled is used (`nomic-embed-text`), since it never leaves the machine. A key for another cloud provider is never used on its own: belief text already goes to the chat provider, and to no one else.
+  - Bots recall the same way from their own memory (`retrieveRelevantByMeaning`, before the prompt is built), embedding with the provider each bot runs on.
+  - Recall embeds the owner's message (1.5 s limit, small cache), scans the vectors in memory, and fuses that list with the keyword list by reciprocal rank; held and confirmed beliefs first, then candidates, as before. A belief passes the meaning list at cosine ≥ 0.3 and, with 8 or more beliefs, only when it stands out for this question (≥ mean + 1.5 standard deviations): nomic-embed-text scores unrelated sentences 0.3–0.45, so a fixed floor alone let every belief through.
+  - Measured live (2026-12-08, nomic-embed-text via a local Ollama, 10 beliefs, 10 questions worded differently from them): keyword recall found 1 of 10, recall by meaning 10 of 10 as the top result, at about 17 ms a question.
+  - Fail-open: a timeout uses keywords for that turn; an error uses keywords for 30 minutes and logs one warning.
+- **Consequences:**
+  - One embedding call per turn on the way to the first token (usually well under the limit), plus background calls for new or edited beliefs, batched 64 at a time.
+  - Providers without embeddings (Anthropic, DeepSeek) keep keyword recall unless the owner names an embedding provider.
+

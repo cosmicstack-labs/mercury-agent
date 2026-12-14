@@ -45,6 +45,7 @@ import {
 import { logger } from '../utils/logger.js';
 import { mdToDiscord } from '../utils/markdown.js';
 import { formatToolStep, formatToolResult } from '../utils/tool-label.js';
+import { logFailure } from './log-failure.js';
 
 const MAX_MESSAGE_LENGTH = 2000;
 const DISCORD_DM_PREFIX = 'discord:dm';
@@ -173,7 +174,7 @@ export class DiscordChannel extends BaseChannel {
     client.on(Events.GuildCreate, (guild: Guild) => {
       if (this.config.channels.discord.guildId && guild.id !== this.config.channels.discord.guildId) {
         logger.warn({ guildId: guild.id }, 'Discord bot joined an unconfigured guild — leaving');
-        guild.leave().catch(() => {});
+        guild.leave().catch(logFailure('discord', 'leaving a server'));
         return;
       }
       logger.info({ guildId: guild.id, guildName: guild.name }, 'Discord bot joined guild');
@@ -225,7 +226,7 @@ export class DiscordChannel extends BaseChannel {
       const lastTime = this.userLastMessageTime.get(userId) || 0;
       if (now - lastTime < DiscordChannel.USER_RATE_LIMIT_MS) {
         const remaining = Math.ceil((DiscordChannel.USER_RATE_LIMIT_MS - (now - lastTime)) / 1000);
-        await message.reply(`Please wait ${remaining}s before sending another message.`).catch(() => {});
+        await message.reply(`Please wait ${remaining}s before sending another message.`).catch(logFailure('discord', 'replying'));
         return;
       }
       this.userLastMessageTime.set(userId, now);
@@ -242,7 +243,7 @@ export class DiscordChannel extends BaseChannel {
     const command = this.getCommandName(content);
 
     if (command === '/start' || command === '/pair') {
-      await message.reply('To pair with Mercury, send me a **direct message** (DM) with /start. Pairing codes should not be shared in public channels.').catch(() => {});
+      await message.reply('To pair with Mercury, send me a **direct message** (DM) with /start. Pairing codes should not be shared in public channels.').catch(logFailure('discord', 'replying'));
       return;
     }
 
@@ -295,20 +296,20 @@ export class DiscordChannel extends BaseChannel {
     if (!approvedUser) {
       const pending = findDiscordPendingRequest(this.config, userId);
       if (pending) {
-        await message.reply(this.getPendingStatusMessage(pending)).catch(() => {});
+        await message.reply(this.getPendingStatusMessage(pending)).catch(logFailure('discord', 'replying'));
       } else {
-        await message.reply('This bot is not available to you. Send /start to request access.').catch(() => {});
+        await message.reply('This bot is not available to you. Send /start to request access.').catch(logFailure('discord', 'replying'));
       }
       return;
     }
 
     if (command === '/unpair') {
       if (!findDiscordAdmin(this.config, userId)) {
-        await message.reply('Only Discord admins can reset access.').catch(() => {});
+        await message.reply('Only Discord admins can reset access.').catch(logFailure('discord', 'replying'));
         return;
       }
       this.resetDMAccess();
-      await message.reply('Discord DM access reset. New users can send /start to request access.').catch(() => {});
+      await message.reply('Discord DM access reset. New users can send /start to request access.').catch(logFailure('discord', 'replying'));
       return;
     }
 
@@ -351,20 +352,20 @@ export class DiscordChannel extends BaseChannel {
     const approvedUser = findDiscordApprovedUser(this.config, userId);
     if (approvedUser) {
       const role = approvedUser.role;
-      await message.reply(`You are already approved as a ${role}.`).catch(() => {});
+      await message.reply(`You are already approved as a ${role}.`).catch(logFailure('discord', 'replying'));
       return;
     }
 
     const existingRequest = findDiscordPendingRequest(this.config, userId);
     if (existingRequest) {
-      await message.reply(this.getPendingStatusMessage(existingRequest)).catch(() => {});
+      await message.reply(this.getPendingStatusMessage(existingRequest)).catch(logFailure('discord', 'replying'));
       return;
     }
 
     if (!hasDiscordAdmins(this.config) && this.config.channels.discord.pending.length > 0) {
       await message.reply(
         'Initial Discord pairing is already in progress for another user. Ask the Mercury operator to finish setup or reset Discord access first.',
-      ).catch(() => {});
+      ).catch(logFailure('discord', 'replying'));
       return;
     }
 
@@ -377,7 +378,7 @@ export class DiscordChannel extends BaseChannel {
     saveConfig(this.config);
     logger.info({ userId, username }, 'Discord DM access request recorded');
 
-    await message.reply(this.getPendingStatusMessage(request)).catch(() => {});
+    await message.reply(this.getPendingStatusMessage(request)).catch(logFailure('discord', 'replying'));
 
     if (hasDiscordAdmins(this.config)) {
       await this.notifyAdminsOfPendingRequest(request);
@@ -492,7 +493,7 @@ export class DiscordChannel extends BaseChannel {
 
     const resolved = path.resolve(filePath);
     if (!fs.existsSync(resolved)) {
-      await channel.send(`File not found: ${filePath}`).catch(() => {});
+      await channel.send(`File not found: ${filePath}`).catch(logFailure('discord', 'sending a message'));
       return;
     }
 
@@ -506,7 +507,7 @@ export class DiscordChannel extends BaseChannel {
       logger.info({ file: resolved, channelId: channel.id }, 'File sent via Discord');
     } catch (err: any) {
       logger.error({ err: err.message, file: resolved }, 'Discord sendFile failed');
-      await channel.send(`Failed to send file: ${err.message}`).catch(() => {});
+      await channel.send(`Failed to send file: ${err.message}`).catch(logFailure('discord', 'sending a message'));
     }
   }
 
@@ -625,18 +626,18 @@ export class DiscordChannel extends BaseChannel {
     const channel = await this.resolveTargetChannel(targetId);
     if (!channel || !this.client) return;
     if ('sendTyping' in channel) {
-      await channel.sendTyping().catch(() => {});
+      await channel.sendTyping().catch(logFailure('discord', 'typing indicator'));
     }
   }
 
   startTypingLoop(channel: TextChannel | DMChannel): void {
     this.stopTypingLoop();
     if ('sendTyping' in channel) {
-      channel.sendTyping().catch(() => {});
+      channel.sendTyping().catch(logFailure('discord', 'typing indicator'));
     }
     this.typingInterval = setInterval(() => {
       if ('sendTyping' in channel) {
-        channel.sendTyping().catch(() => {});
+        channel.sendTyping().catch(logFailure('discord', 'typing indicator'));
       }
     }, 8000);
   }
@@ -676,7 +677,7 @@ export class DiscordChannel extends BaseChannel {
         this.pendingApprovals.delete(`${id}:always`);
         this.pendingApprovals.delete(`${id}:no`);
         if (sentMsg) {
-          sentMsg.delete().catch(() => {});
+          sentMsg.delete().catch(logFailure('discord', 'deleting a message'));
         }
         resolve(result);
       };
@@ -689,7 +690,7 @@ export class DiscordChannel extends BaseChannel {
         this.pendingApprovals.delete(`${id}:always`);
         this.pendingApprovals.delete(`${id}:no`);
         if (sentMsg) {
-          sentMsg.delete().catch(() => {});
+          sentMsg.delete().catch(logFailure('discord', 'deleting a message'));
         }
         resolve('no');
       }, 120_000);
@@ -722,7 +723,7 @@ export class DiscordChannel extends BaseChannel {
         this.pendingApprovals.delete(`${id}:yes`);
         this.pendingApprovals.delete(`${id}:no`);
         if (sentMsg) {
-          sentMsg.delete().catch(() => {});
+          sentMsg.delete().catch(logFailure('discord', 'deleting a message'));
         }
         resolve(result);
       };
@@ -733,7 +734,7 @@ export class DiscordChannel extends BaseChannel {
         this.pendingApprovals.delete(`${id}:yes`);
         this.pendingApprovals.delete(`${id}:no`);
         if (sentMsg) {
-          sentMsg.delete().catch(() => {});
+          sentMsg.delete().catch(logFailure('discord', 'deleting a message'));
         }
         resolve(false);
       }, 120_000);
@@ -772,7 +773,7 @@ export class DiscordChannel extends BaseChannel {
         this.pendingApprovals.delete(`${id}:ask-me`);
         this.pendingApprovals.delete(`${id}:allow-all`);
         if (sentMsg) {
-          sentMsg.delete().catch(() => {});
+          sentMsg.delete().catch(logFailure('discord', 'deleting a message'));
         }
         resolve(result);
       };
@@ -783,7 +784,7 @@ export class DiscordChannel extends BaseChannel {
         this.pendingApprovals.delete(`${id}:ask-me`);
         this.pendingApprovals.delete(`${id}:allow-all`);
         if (sentMsg) {
-          sentMsg.delete().catch(() => {});
+          sentMsg.delete().catch(logFailure('discord', 'deleting a message'));
         }
         resolve('ask-me');
       }, 120_000);
@@ -1259,7 +1260,7 @@ export class DiscordChannel extends BaseChannel {
       embed.addFields({ name: 'Budget', value: `${meta.budgetUsed} / ${meta.budgetTotal} (${meta.budgetPercentage}%)`, inline: false });
     }
 
-    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => {});
+    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(logFailure('discord', 'sending a message'));
     this.resetStepCounter(targetId);
   }
 
@@ -1277,6 +1278,6 @@ export class DiscordChannel extends BaseChannel {
     await channel.send({
       content: '\u23f3 Mercury is busy processing another request. Your message has been queued.',
       allowedMentions: { parse: [] },
-    }).catch(() => {});
+    }).catch(logFailure('discord', 'sending a message'));
   }
 }

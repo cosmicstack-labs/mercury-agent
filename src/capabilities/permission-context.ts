@@ -22,6 +22,8 @@ export interface ContextScope {
   readonly read: boolean;
   readonly write: boolean;
   readonly execute?: boolean;
+  /** Granted by Allow All: removed again when Allow All is turned off. */
+  readonly allowAll?: boolean;
 }
 
 export interface PermissionContext {

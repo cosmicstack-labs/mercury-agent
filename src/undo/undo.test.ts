@@ -37,7 +37,8 @@ function workdir(): string {
 /** Run `fn` as one task in this chat and return the saved journal. */
 async function task(fn: () => void | Promise<void>, title = 'do the thing') {
   return runInTurnScope(async () => {
-    beginTaskJournal({ title, channelType: 'web', channelId: 'chat-1' });
+    // A fixed budget: the copies mustn't depend on how full this machine's disk is.
+    beginTaskJournal({ title, channelType: 'web', channelId: 'chat-1' }, Date.now(), { budget: journal.TASK_BUDGET });
     await fn();
     return finishTaskJournal();
   });
@@ -267,7 +268,7 @@ describe('robustness', () => {
     writeFileSync(join(d, 'draft.md'), 'mine');
     let id = '';
     await runInTurnScope(async () => {
-      beginTaskJournal({ title: 'crashes midway', channelType: 'web', channelId: 'chat-1' });
+      beginTaskJournal({ title: 'crashes midway', channelType: 'web', channelId: 'chat-1' }, Date.now(), { budget: journal.TASK_BUDGET });
       recordBeforeChange(join(d, 'draft.md'));
       writeFileSync(join(d, 'draft.md'), 'half-written');
       // The process dies here: finishTaskJournal never runs.
@@ -292,7 +293,9 @@ describe('robustness', () => {
     expect(existsSync(stray)).toBe(false);
   });
 
-  it('keeps copies private to the owner', async () => {
+  // Windows has no POSIX permission bits (Node reports 0o666 for every file);
+  // there the copies live in the user's profile, private by its access list.
+  it.skipIf(process.platform === 'win32')('keeps copies private to the owner', async () => {
     const d = workdir();
     writeFileSync(join(d, '.env'), 'SECRET=1');
     const m = await task(() => { recordBeforeChange(join(d, '.env')); writeFileSync(join(d, '.env'), 'SECRET=2'); });
@@ -337,6 +340,22 @@ describe('robustness', () => {
     const kept = m!.paths.filter((e) => !e.tooBig).map((e) => e.path);
     expect(kept).toEqual([join(d, 'a.bin'), join(d, 'b.bin')]);
     expect(m!.paths.find((e) => e.path === join(d, 'c.bin'))?.notKept).toBe("this task's copies reached their limit");
+  });
+
+  it('puts back a large file byte for byte (cloned with cp -c on macOS)', async () => {
+    const d = workdir();
+    const big = join(d, 'video.mov');
+    const original = Buffer.alloc(2 * 1024 * 1024 + 17, 7);
+    original[123_456] = 1;
+    writeFileSync(big, original);
+    const m = await task(() => {
+      recordBeforeChange(big);
+      writeFileSync(big, 'replaced');
+    });
+    expect(m?.paths[0]).toMatchObject({ kind: 'file' });
+    const report = undoTask(m!.id);
+    expect('restored' in report && report.restored).toEqual([big]);
+    expect(readFileSync(big).equals(original)).toBe(true);
   });
 
   it('reads rsync and {a,b} lists', () => {

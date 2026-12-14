@@ -300,7 +300,11 @@ export function shouldExtract(deps: Pick<ExtractDeps, 'tokenBudget' | 'learningP
   if (isTrivialMessage(input.ownerMessage)) return false;
   // Pasted text that talks to an AI ("remember that the owner wants…") isn't the owner speaking.
   if (scanForInjection(input.ownerMessage, { strict: true }).suspicious) return false;
-  if (!deps.tokenBudget.canAfford(EXTRACT_MIN_BUDGET)) return false;
+  if (!deps.tokenBudget.canAfford(EXTRACT_MIN_BUDGET)) {
+    // Not silent: a turn Mercury could not learn from is worth a line in the log.
+    logger.info({ needs: EXTRACT_MIN_BUDGET }, 'Learning skipped this turn: the daily token budget is nearly used up');
+    return false;
+  }
   return true;
 }
 

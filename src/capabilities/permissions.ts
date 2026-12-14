@@ -28,6 +28,15 @@ import {
   type TurnOverlay,
 } from './permission-context.js';
 
+/**
+ * `path` is `base` or inside it. A base that already ends in a separator
+ * (the root, `/` or `C:\\`) is used as is: adding another one made the
+ * root scope match nothing.
+ */
+export function isInsidePath(path: string, base: string): boolean {
+  return path === base || path.startsWith(base.endsWith(sep) ? base : base + sep);
+}
+
 /** `ctx` with an internal turn's allow-all grant applied (origin `turn` unless the owner already allowed all). */
 function applyTurnGrant(ctx: PermissionContext, grant: { scopes: ContextScope[] } | null): PermissionContext {
   if (!grant) return ctx;
@@ -409,6 +418,11 @@ export function splitShellSegments(command: string): string[] {
     if (ch === '|' && next === '|') { flush(); i += 2; continue; }
     if (ch === '&' && next === '&') { flush(); i += 2; continue; }
     if (ch === '|') { flush(); i++; continue; }
+    // An `&` inside a redirection belongs to it, as the shell reads it: `2>&1`,
+    // `>&2`, `<&3`, `&>log`, `&>>log`. Splitting there made a phantom command
+    // ("1", ">log") out of the most common redirection there is. What follows
+    // `>&` or `&>` is a file or a descriptor to the shell, never a command.
+    if (ch === '&' && (/[<>]$/.test(buf) || next === '>')) { buf += ch; i++; continue; }
     if (ch === '&') { flush(); i++; continue; }
 
     buf += ch;
@@ -748,7 +762,25 @@ export class PermissionManager {
 
   /** Session-level Allow All (user choice). Inside a sub-agent it only changes that sub-agent. */
   setAutoApproveAll(value: boolean): void {
-    this.updateContext(() => ({ autoApprove: value, autoApproveOrigin: value ? 'session' : null }));
+    // Turning Allow All off also takes back the whole-disk scope it granted:
+    // leaving it meant files were still read and written without asking.
+    this.updateContext((base) => value
+      ? { autoApprove: true, autoApproveOrigin: 'session' }
+      : { autoApprove: false, autoApproveOrigin: null, scopes: base.scopes.filter((s) => !s.allowAll) });
+  }
+
+  /**
+   * The owner's Allow All: approve everything and read/write anywhere, until
+   * it is turned off. Its scope is marked `allowAll` and matches every path on
+   * every drive (on Windows, `/` resolves to the current drive's root only).
+   */
+  setAllowAll(on: boolean): void {
+    this.setAutoApproveAll(on);
+    if (!on) return;
+    const root = resolve('/');
+    this.updateContext((base) => base.scopes.some((s) => s.allowAll)
+      ? {}
+      : { scopes: [...base.scopes, { path: root, read: true, write: true, allowAll: true }] });
   }
 
   isAutoApproveAll(): boolean {
@@ -1461,7 +1493,7 @@ export class PermissionManager {
     let bestLen = -1;
     for (const scope of scopes) {
       const scopeResolved = resolve(scope.path.replace(/^~/, homedir()));
-      if (resolvedPath === scopeResolved || resolvedPath.startsWith(scopeResolved + sep)) {
+      if (isInsidePath(resolvedPath, scopeResolved)) {
         if (scopeResolved.length > bestLen) {
           best = scope;
           bestLen = scopeResolved.length;
@@ -1504,8 +1536,10 @@ export class PermissionManager {
 
   private findTempScope(resolvedPath: string): ContextScope | undefined {
     for (const scope of this.ctx().scopes) {
+      // Allow All's grant is every path: on Windows `/` is only the current drive.
+      if (scope.allowAll) return scope;
       const scopeResolved = resolve(scope.path.replace(/^~/, homedir()));
-      if (resolvedPath === scopeResolved || resolvedPath.startsWith(scopeResolved + sep)) {
+      if (isInsidePath(resolvedPath, scopeResolved)) {
         return scope;
       }
     }
@@ -1537,8 +1571,9 @@ export class PermissionManager {
       (scope) => (mode === 'write' ? scope.write : scope.read),
     );
     for (const scope of granting) {
+      if ('allowAll' in scope && scope.allowAll) return true;
       const base = this.canonicalizePath(resolve(scope.path.replace(/^~/, homedir())));
-      if (canonicalPath === base || canonicalPath.startsWith(base + sep)) {
+      if (isInsidePath(canonicalPath, base)) {
         return true;
       }
     }

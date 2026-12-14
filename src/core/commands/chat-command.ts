@@ -126,8 +126,7 @@ async function offerPermissionMode(agent: Agent, channel: CLIChannel | WebChanne
  * approve nothing up front (Auto's reviewer answers where Ask Me would ask, ADR-053).
  */
 function applyOwnerPermissionMode(agent: Agent, mode: 'auto' | 'ask-me' | 'allow-all'): void {
-  agent.capabilities.permissions.setAutoApproveAll(mode === 'allow-all');
-  if (mode === 'allow-all') agent.capabilities.permissions.addTempScope('/', true, true);
+  agent.capabilities.permissions.setAllowAll(mode === 'allow-all');
 }
 
 function ago(ms: number): string {

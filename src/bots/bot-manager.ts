@@ -1,4 +1,5 @@
 import { refinePersona } from './persona-template.js';
+import { resolveEmbedder } from '../memory/belief-vectors.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, extname, isAbsolute, relative, resolve, join } from 'node:path';
@@ -1409,6 +1410,12 @@ export class BotManager {
   private buildTurn(botId: string, manifest: BotManifest, job: BotJob, signal: AbortSignal): { input: Parameters<typeof runBotTurn>[0]; cleanup: () => void } {
     const { registry, tools, skillsPrompt } = this.getOrCreateRuntime(botId, manifest);
     const userMemory = this.userMemoryFor(botId, manifest);
+    const provider = resolveProvider(this.providers, manifest, this.config);
+    // Recall by meaning (ADR-055) on the bot's own provider: its memory goes
+    // nowhere its prompts don't already go. A no-op when nothing changed.
+    if (userMemory && typeof userMemory.setEmbedder === 'function') {
+      try { userMemory.setEmbedder(resolveEmbedder(this.config, provider.name)); } catch { /* keyword recall */ }
+    }
 
     const mail: BotTurnMail[] = [];
     // Deliveries from other bots arrive via the mailbox; drain at turn start.
@@ -1435,7 +1442,7 @@ export class BotManager {
         capabilities: registry,
         tools,
         userMemory,
-        provider: resolveProvider(this.providers, manifest, this.config),
+        provider,
         tokenBudget: this.tokenBudget,
         abortSignal: signal,
         // Pick up an interrupted run of this job where it stopped; checkpoint every step.
@@ -1984,8 +1991,8 @@ export class BotManager {
         scheduler.persistSchedules();
         logger.info({ changed }, 'Bot routines synced with bot.yaml');
       }
-    } catch (err: any) {
-      logger.warn({ err: err?.message }, 'Bot routine sync failed');
+    } catch (err) {
+      logger.warn({ err: (err as Error)?.message }, 'Bot routine sync failed');
     }
     return changed;
   }

@@ -540,41 +540,6 @@ export class SecondBrainDB {
     return result.changes;
   }
 
-  moveToSubconscious(userKey: string): number {
-    const SUBCONSCIOUS_THRESHOLD_DAYS = 30;
-    const threshold = SUBCONSCIOUS_THRESHOLD_DAYS * 24 * 60 * 60 * 1000;
-    const cutoff = Date.now() - threshold;
-
-    const stmt = this.db.prepare(`
-      UPDATE memories SET scope = 'subconscious', updated_at = ?
-      WHERE user_key = ? AND dismissed = 0
-        AND scope IN ('active', 'durable')
-        AND last_seen_at < ? AND last_seen_at > 0
-    `);
-    const result = stmt.run(Date.now(), userKey, cutoff);
-    return result.changes;
-  }
-
-  promoteToConscious(id: string, newScope: 'active' | 'durable'): boolean {
-    const now = Date.now();
-    const stmt = this.db.prepare(
-      `UPDATE memories SET scope = ?, updated_at = ?, last_seen_at = ? WHERE id = ? AND scope = 'subconscious'`
-    );
-    const result = stmt.run(newScope, now, now, id);
-    return result.changes > 0;
-  }
-
-  getSubconscious(userKey: string): MemoryRow[] {
-    const stmt = this.db.prepare(`SELECT * FROM memories WHERE user_key = ? AND dismissed = 0 AND scope = 'subconscious' ORDER BY updated_at DESC`);
-    return stmt.all(userKey) as MemoryRow[];
-  }
-
-  countSubconscious(userKey: string): number {
-    const stmt = this.db.prepare(`SELECT COUNT(*) as count FROM memories WHERE user_key = ? AND dismissed = 0 AND scope = 'subconscious'`);
-    const row = stmt.get(userKey) as { count: number };
-    return row.count;
-  }
-
   getMemoriesByIds(ids: string[]): MemoryRow[] {
     if (ids.length === 0) return [];
     const placeholders = ids.map(() => '?').join(',');
