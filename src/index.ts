@@ -73,7 +73,7 @@ import { registerServerCli } from './cli/server-cli.js';
 import { SECOND_BRAIN_UNAVAILABLE_MESSAGE } from './memory/second-brain-db.js';
 import { isSqliteAvailable } from './utils/sqlite-driver.js';
 import { runStorageDoctor } from './utils/storage-doctor.js';
-import { runMemoryDoctor } from './memory/memory-doctor.js';
+import { memoryDoctorLines } from './memory/memory-doctor.js';
 import { ProviderRegistry } from './providers/registry.js';
 import { setLookRegistry } from './core/look-with-models.js';
 import { Agent } from './core/agent.js';
@@ -4369,7 +4369,7 @@ program
       return;
     }
     if (opts.memory) {
-      runMemoryDoctor(loadConfig());
+      for (const line of memoryDoctorLines(loadConfig())) console.log(line);
       return;
     }
     if (opts.mcp) {

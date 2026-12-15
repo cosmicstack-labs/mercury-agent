@@ -92,8 +92,7 @@ export function formatMemoryReport(recall: RecallReport, beliefs: BeliefCounts):
   return lines;
 }
 
-export function runMemoryDoctor(config: MercuryConfig): void {
+export function memoryDoctorLines(config: MercuryConfig): string[] {
   const recall = recallReport(config);
-  const beliefs = beliefCounts(join(getMemoryDir(), 'second-brain', 'second-brain.db'), recall.embedder);
-  for (const line of formatMemoryReport(recall, beliefs)) console.log(line);
+  return formatMemoryReport(recall, beliefCounts(join(getMemoryDir(), 'second-brain', 'second-brain.db'), recall.embedder));
 }
