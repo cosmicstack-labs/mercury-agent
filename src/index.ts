@@ -73,6 +73,7 @@ import { registerServerCli } from './cli/server-cli.js';
 import { SECOND_BRAIN_UNAVAILABLE_MESSAGE } from './memory/second-brain-db.js';
 import { isSqliteAvailable } from './utils/sqlite-driver.js';
 import { runStorageDoctor } from './utils/storage-doctor.js';
+import { runMemoryDoctor } from './memory/memory-doctor.js';
 import { ProviderRegistry } from './providers/registry.js';
 import { setLookRegistry } from './core/look-with-models.js';
 import { Agent } from './core/agent.js';
@@ -4328,6 +4329,7 @@ program
   .description('Reconfigure Mercury setup (name, providers, channels, permissions defaults)')
   .option('--platform', 'Show platform compatibility diagnostics')
   .option('--storage', 'Show SQLite backend, database files and row counts')
+  .option('--memory', 'Show memory recall mode (keywords, meaning), the embedder and belief vector counts')
   .option('--mcp', 'Connect to each configured MCP server and report its status')
   .option('--plugins', 'Check installed plugins and why any are turned off')
   .option('--security', 'Check remote access and security (devices, file permissions, tunnel)')
@@ -4364,6 +4366,10 @@ program
     }
     if (opts.storage) {
       runStorageDoctor();
+      return;
+    }
+    if (opts.memory) {
+      runMemoryDoctor(loadConfig());
       return;
     }
     if (opts.mcp) {
