@@ -88,9 +88,13 @@ describe('versions', () => {
     expect(versionMatches('1.4.2', '<1.5.0')).toBe(true);
     expect(versionMatches('1.5.0', '<1.5.0')).toBe(false);
     expect(versionMatches('1.4.2', '>=1.4 <1.5')).toBe(true);
+    expect(versionMatches('1.4.2', '>= 1.4.0 < 1.5.0')).toBe(true);
+    expect(versionMatches('1.5.0', '>= 1.4.0 < 1.5.0')).toBe(false);
+    expect(versionMatches('1.4.2', '= 1.4.2')).toBe(true);
     expect(versionMatches('1.4.2', '=1.4.2')).toBe(true);
     expect(versionMatches('1.4.2', '')).toBe(true);
     expect(versionMatches('1.4.2', 'soon')).toBe(false);
+    expect(versionMatches('1.4.2', '>= > 1.4.0')).toBe(false);
   });
 
   const manifest = parseManifest(JSON.stringify({
@@ -119,6 +123,23 @@ describe('versions', () => {
     expect(messagesFor(manifest, 'desktop', '0.1.0', now).map((m) => m.id)).toEqual(['b', 'e', 'f']);
     expect(manifest.messages!.find((m) => m.id === 'e')!.dismissible).toBe(true);
     expect(manifest.messages!.find((m) => m.id === 'f')!.link).toBeNull();
+  });
+
+  it('drops messages restricted to unknown apps or unreadable schedule timestamps', () => {
+    const edgeManifest = parseManifest(JSON.stringify({
+      schema: 1,
+      issuedAt: '2026-11-03T00:00:00Z',
+      messages: [
+        { id: 'future-app', title: 'Mobile only', apps: ['mobile'] },
+        { id: 'empty-apps', title: 'Nobody', apps: [] },
+        { id: 'bad-start', title: 'Bad start', startsAt: 'TBD' },
+        { id: 'bad-end', title: 'Bad end', endsAt: 'not-a-date' },
+        { id: 'ok', title: 'Live', startsAt: '2026-11-01T00:00:00Z', endsAt: '2026-12-01T00:00:00Z' },
+      ],
+    }))!;
+    const now = Date.parse('2026-11-03T12:00:00Z');
+    expect(messagesFor(edgeManifest, 'server', '1.4.2', now).map((m) => m.id)).toEqual(['ok']);
+    expect(messagesFor(edgeManifest, 'desktop', '1.4.2', now).map((m) => m.id)).toEqual(['ok']);
   });
 });
 
