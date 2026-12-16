@@ -50,6 +50,13 @@ describe('finding image models', () => {
     expect(isImageModelEntry({ id: 'gpt-image-1-video' })).toBe(false);
   });
 
+  it('recognizes H3 image IDs only when the listing omits modality metadata', () => {
+    expect(isImageModelEntry({ id: 'MiniMax-H3-Image' })).toBe(true);
+    expect(isImageModelEntry({ id: 'minimax/MiniMax-H3-Image-Highspeed' })).toBe(true);
+    expect(isImageModelEntry({ id: 'MiniMax-H3-Image-Preview' })).toBe(false);
+    expect(isImageModelEntry({ id: 'MiniMax-H3-Image', output_modalities: ['text'] })).toBe(false);
+  });
+
   it('OpenRouter: image-output models, generated through chat', async () => {
     const seen: string[] = [];
     const fake = (async (url: string) => {
@@ -145,6 +152,46 @@ describe('which model makes the image', () => {
     }) as unknown as typeof fetch;
     return new MediaService({ sources: () => sources, currentProvider: () => current }, fake);
   }
+
+  it.each([
+    ['https://api.minimax.io/v1', 'MiniMax-H3-Image'],
+    ['https://api.minimax.cn/v1', 'MiniMax-H3-Image-Highspeed'],
+  ])('saves H3 images and reports partial errors from %s', async (baseUrl, id) => {
+    const source = src('configured', baseUrl);
+    const posts: string[] = [];
+    const fetchImpl: typeof fetch = async (input, init) => {
+      if (String(input) === baseUrl + '/models') return json({ data: [{ id }] });
+      posts.push(String(input));
+      expect(init?.method).toBe('POST');
+      expect(new Headers(init?.headers).get('authorization')).toBe('Bearer k');
+      expect(JSON.parse(String(init?.body))).toEqual({
+        model: id, prompt: 'a fox', n: 2, size: '1024x1536', response_format: 'b64_json',
+      });
+      return json({ data: [
+        { b64_json: PNG.toString('base64'), revised_prompt: 'a red fox' },
+        { error: { code: '1027', message: 'output image failed content safety check' } },
+      ] });
+    };
+    const media = new MediaService({ sources: () => [source], currentProvider: () => source.name }, fetchImpl);
+    const result = await media.generateImage({ model: id, prompt: 'a fox', count: 2, aspect: 'portrait' }, join(home, 'out'));
+    expect(posts).toEqual([baseUrl + '/images/generations']);
+    expect(result.files).toHaveLength(1);
+    expect(readFileSync(result.files[0])).toEqual(PNG);
+    expect(result.revisedPrompt).toBe('a red fox');
+    expect(result.note).toContain('Image 2: output image failed content safety check');
+  });
+
+  it.each(['disconnect', 'provider error'])('does not repeat H3 generation after a %s', async (failure) => {
+    const attempts: string[] = [];
+    const media = service({ configured: ['MiniMax-H3-Image', 'MiniMax-H3-Image-Highspeed'] }, 'configured', (_url, id) => {
+      attempts.push(id);
+      if (failure === 'disconnect') throw new Error('connection lost');
+      return json({ error: { type: 'server_error', message: 'No image generated' } }, 500);
+    });
+    await expect(media.generateImage({ prompt: 'a fox' }, join(home, 'out')))
+      .rejects.toThrow(failure === 'disconnect' ? 'connection lost' : '500: No image generated');
+    expect(attempts).toHaveLength(1);
+  });
 
   it('automatic: the chat provider first, better-known models first', async () => {
     const s = service({ litellm: ['dall-e-3', 'flux-dev'], openai: ['dall-e-3', 'gpt-image-1'] });

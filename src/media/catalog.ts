@@ -61,6 +61,9 @@ export interface MediaSource {
 const TTL_MS = 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 5000;
 
+/** Both H3 text-to-image variants, including IDs qualified by a provider. */
+export const H3_IMAGE_MODEL = /(?:^|\/)minimax-h3-image(?:-highspeed)?$/i;
+
 /** Image models by name, for servers whose model list says nothing more. */
 export const IMAGE_MODEL_NAME = /(^|[/:._-])(gpt-image|chatgpt-image|dall-e|dalle|flux|imagen|seedream|seededit|stable-diffusion|sdxl|sd3|sd-?3\.5|hidream|recraft|ideogram|qwen-image|z-image|nano-banana|playground-v|kandinsky|grok-(2-)?image|grok-imagine-image|cogview|hunyuan-image|wan.*-t2i|gemini-[\w.-]*-image)/i;
 /** Names that look like image models but generate something else (or only read images). */
@@ -121,7 +124,7 @@ export function isImageModelEntry(m: ListedModel): boolean {
     : undefined;
   if (outputs) return outputs.includes('image');
   if (typeof m.type === 'string') return /image-generation|images?\/generations|text-to-image|image_generation/i.test(m.type);
-  return IMAGE_MODEL_NAME.test(id) && !NOT_IMAGE_OUTPUT.test(id);
+  return H3_IMAGE_MODEL.test(id) || (IMAGE_MODEL_NAME.test(id) && !NOT_IMAGE_OUTPUT.test(id));
 }
 
 /** The image models one provider offers; undefined when it couldn't be asked. */

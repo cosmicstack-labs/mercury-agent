@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { freeName } from '../artifacts/output-dir.js';
 import { logger } from '../utils/logger.js';
-import { imageModels, knownImageModels, musicModels, parseRef, videoModels, type MediaKind, type MediaModel, type MediaSource } from './catalog.js';
+import { H3_IMAGE_MODEL, imageModels, knownImageModels, musicModels, parseRef, videoModels, type MediaKind, type MediaModel, type MediaSource } from './catalog.js';
 import { generateMusicWith, generateVideoWith, type MusicRequest, type VideoRequest } from './video.js';
 import { generateWith, ImageGenerationError, type ImageRequest } from './image.js';
 import { loadMediaPrefs } from './prefs.js';
@@ -224,7 +224,9 @@ export class MediaService {
         });
         return { files, model: m, failed, ms: Date.now() - started, ...(result.revisedPrompt ? { revisedPrompt: result.revisedPrompt } : {}), ...(result.note ? { note: result.note } : {}) };
       } catch (err) {
-        if (job.signal?.aborted) throw err;
+        // H3 may finish and charge after a timeout or disconnect. A failed
+        // download or local save also must not trigger a second generation.
+        if (job.signal?.aborted || (m.backend === 'openai-images' && H3_IMAGE_MODEL.test(m.model))) throw err;
         const error = err instanceof Error ? err.message : String(err);
         logger.warn({ model: m.ref, error }, 'Image generation failed; trying the next model');
         noteMediaFailure(m.ref, error);
