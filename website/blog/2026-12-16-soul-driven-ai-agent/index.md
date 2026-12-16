@@ -6,7 +6,7 @@ authors: [salman]
 tags: [engineering, ai-agents]
 image: ./cover.jpg
 keywords: [soul-driven ai agent, ai agent identity, agent persona architecture, agent system prompt design, owner model, mercury agent soul, personal ai agent]
-draft: true
+draft: false
 ---
 
 Mercury calls itself a soul-driven AI agent. This paper says what we mean by that in engineering terms. A soul-driven agent takes its behaviour from a declarative identity layer that its owner can read and edit, that sits outside the model and outside the agent's authority, and that persists when the model, the session or the device changes. The model supplies capability. The soul supplies who the agent is, whom it serves and how it works.
