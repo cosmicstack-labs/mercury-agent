@@ -5,6 +5,23 @@
     "description": "News, engineering notes and field reports from the team building Mercury.",
     "items": [
         {
+            "id": "https://mercuryagent.sh/blog/mercury-weekly-4",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/mercury-weekly-4",
+            "title": "Mercury Weekly #4: Context Gets Portable, Agents Persist",
+            "summary": "The week of 7 to 13 December 2026: an interoperable context letter, GPT-6.3 Astra's persistent mode, Claude Duet out of preview and Gemini Agent minis.",
+            "date_modified": "2026-12-15T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Mercury Weekly",
+                "News",
+                "AI Agents"
+            ]
+        },
+        {
             "id": "https://mercuryagent.sh/blog/undo-every-task",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/undo-every-task",
@@ -131,22 +148,6 @@
             ]
         },
         {
-            "id": "https://mercuryagent.sh/blog/mercury-desktop-tour",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/mercury-desktop-tour",
-            "title": "A tour of Mercury Desktop: one app, every Mercury you run",
-            "summary": "What's inside Mercury Desktop 1.5.0: chat, research, code, bots, memory and voice, plus connecting to several Mercury servers and keeping them all updated.",
-            "date_modified": "2026-11-03T00:00:00.000Z",
-            "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
-            },
-            "tags": [
-                "Product",
-                "Releases"
-            ]
-        },
-        {
             "id": "https://mercuryagent.sh/blog/mercury-1-5",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/mercury-1-5",
@@ -159,6 +160,22 @@
             },
             "tags": [
                 "News",
+                "Releases"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/mercury-desktop-tour",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/mercury-desktop-tour",
+            "title": "A tour of Mercury Desktop: one app, every Mercury you run",
+            "summary": "What's inside Mercury Desktop 1.5.0: chat, research, code, bots, memory and voice, plus connecting to several Mercury servers and keeping them all updated.",
+            "date_modified": "2026-11-03T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Product",
                 "Releases"
             ]
         },
