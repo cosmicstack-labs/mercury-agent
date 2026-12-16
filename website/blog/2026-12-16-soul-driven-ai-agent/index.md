@@ -96,8 +96,8 @@ Mercury keeps its soul in `~/.mercury/soul/`, written from built-in templates on
 |---|---|---|
 | `soul.md` | Identity, core values (loyalty, honesty, curiosity, efficiency, growth), beliefs, emotional foundation | Every request |
 | `persona.md` | How it speaks, its quirks, its tone | Every request |
-| `taste.md` | Aesthetic preferences: what it prefers and avoids | Not yet (see below) |
-| `heartbeat.md` | Self-reflection prompts, consolidation rules, proactive triggers | Not yet (see below) |
+| `taste.md` | Aesthetic preferences: what it prefers and avoids | Every request, after the persona |
+| `heartbeat.md` | Self-reflection prompts, consolidation rules, proactive triggers | When Mercury proposes what to do next (new-chat suggestions) |
 | `owner.md` | The owner brief, written by Mercury itself from its beliefs | Shown to the owner; the prompt gets the same text from the belief store |
 
 The templates use `{name}` and `{owner}` placeholders, so the soul is about this agent and this person, filled from `identity.name` and `identity.owner` in the config. An optional `identity.creator` adds who made the agent, and `identity.about` adds up to 3,000 characters of background.
@@ -111,17 +111,18 @@ return [
   replace(files.soul),
   replace(GUARDRAILS),
   replace(files.persona),
+  replace(files.taste),
   about,
 ].filter(Boolean).join('\n\n');
 ```
 
-The guardrails are ten rules in code, not in a file the owner edits. Among them: never identify as the underlying model or provider, never claim to be human, say so when uncertain instead of fabricating, and keep facts about the owner in the Second Brain database rather than in files. They are placed directly after the soul, before the persona, so the voice is read in their light.
+The guardrails are ten rules in code, not in a file the owner edits. Among them: never identify as the underlying model or provider, never claim to be human, say so when uncertain instead of fabricating, and keep facts about the owner in the Second Brain database rather than in files. They are placed directly after the soul, before the persona and taste, so the voice is read in their light.
 
-With the default templates, the rendered identity is 2,797 characters (481 words), roughly 700 tokens. ADR-006 estimated about 350 tokens; the guardrails and the "About" section added since roughly doubled it.
+With the default templates, the rendered identity is 3,154 characters (537 words), roughly 790 tokens. ADR-006 estimated about 350 tokens; the guardrails, the "About" section and `taste.md` added since more than doubled it.
 
 ### The identity in the cached prefix
 
-`buildSystemPromptParts()` in `src/core/system-prompt.ts` puts the identity first in the **stable** part of the system prompt, followed by skills, tool rules and memory rules. Everything that changes between turns goes in a separate **dynamic** block: the owner brief, the bot roster, the environment, the memory count ([ADR-039](https://github.com/cosmicstack-labs/mercury-agent/blob/main/DECISIONS.md)). The stable part is byte-identical across turns, so every provider's prefix cache can serve it. The soul costs its ~700 tokens in full once, and a fraction of that on every later request.
+`buildSystemPromptParts()` in `src/core/system-prompt.ts` puts the identity first in the **stable** part of the system prompt, followed by skills, tool rules and memory rules. Everything that changes between turns goes in a separate **dynamic** block: the owner brief, the bot roster, the environment, the memory count ([ADR-039](https://github.com/cosmicstack-labs/mercury-agent/blob/main/DECISIONS.md)). The stable part is byte-identical across turns, so every provider's prefix cache can serve it. The soul costs its ~790 tokens in full once, and a fraction of that on every later request.
 
 The same `getSystemPrompt()` feeds the main chat and sub-agents. A sub-agent receives the full soul, then its task and a description of its own permissions, so a delegated task is done by the same Mercury, within the permissions that sub-agent was given.
 
@@ -146,15 +147,13 @@ Bots follow the same split. Each bot has a `persona.md` for character and a `per
 
 On start, `Identity` reads each soul file and writes the template only if the file is missing. A file is migrated to a newer template only when it still equals an old built-in template exactly (line endings and trailing spaces ignored). An earlier version matched any file that mentioned the maker's name and overwrote files owners had edited; that check was replaced so an edited file is never touched.
 
-### Where Mercury falls short of its own design
+### Where Mercury fell short of its own design
 
-Three gaps, stated plainly:
+Writing this paper turned up three gaps between ADR-006 and the code. We fixed them the same day, on `main`, for the next release:
 
-- **`taste.md` and `heartbeat.md` are written but not used.** ADR-006 says they are injected selectively. In the current code, `getTastePrompt()` and `getHeartbeatPrompt()` exist but nothing calls them, so the model never sees either file. Editing them has no effect today.
-- **Soul edits apply after a restart.** The identity is loaded once at start-up and cached for the life of the process. Nothing reloads it when a file changes.
-- **The token estimate in ADR-006 is out of date**, as measured above.
-
-All three are small, and they are now on our list.
+- **`taste.md` and `heartbeat.md` were written but never used.** `getTastePrompt()` and `getHeartbeatPrompt()` existed and nothing called them. Now `taste.md` is part of the identity, after the persona. ADR-006 planned to inject it only sometimes, to save tokens; with the identity in the cached prefix, that saving is close to zero. `heartbeat.md` now guides the new-chat suggestions, the one place Mercury decides on its own what to bring up, with an instruction never to propose the maintenance the file lists: Mercury does that itself.
+- **Soul edits needed a restart.** The identity was loaded once at start-up and cached for the life of the process. It now checks each file's size and modification time before use, four `stat` calls per turn, and re-reads a file that changed. An edit applies to the next message.
+- **The token estimate in ADR-006 was out of date.** The ADR now has an amendment with the measured size.
 
 ## How Mercury is soul-driven at its core
 

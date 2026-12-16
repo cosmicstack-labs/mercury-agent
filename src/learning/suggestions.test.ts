@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { REFRESH_MS, SuggestionEngine, parseSuggestions, ruleSuggestions, type SuggestionContext } from './suggestions.js';
+import { REFRESH_MS, SUGGEST_SYSTEM, SuggestionEngine, parseSuggestions, ruleSuggestions, suggestSystem, type SuggestionContext } from './suggestions.js';
 
 const NOW = new Date(2026, 10, 12, 9, 30).getTime(); // a Thursday morning
 const ctx = (over: Partial<SuggestionContext> = {}): SuggestionContext => ({
@@ -119,3 +119,27 @@ describe('the line under the greeting', () => {
     expect(fitLine('x'.repeat(120))).toBeUndefined();
   });
 });
+
+describe('heartbeat.md guides what Mercury proposes', () => {
+  it('is added to the suggestion system prompt, with the rule against suggesting maintenance', () => {
+    expect(suggestSystem(undefined)).toBe(SUGGEST_SYSTEM);
+    expect(suggestSystem('   ')).toBe(SUGGEST_SYSTEM);
+    const sys = suggestSystem('# Heartbeat\n- Scheduled cron jobs due');
+    expect(sys.startsWith(SUGGEST_SYSTEM)).toBe(true);
+    expect(sys).toContain('Scheduled cron jobs due');
+    expect(sys).toContain('Never suggest the maintenance it lists');
+  });
+
+  it('reaches the model when the engine refreshes', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'mercury-sugg-')), 'suggestions.json');
+    const systems: string[] = [];
+    const e = new SuggestionEngine({
+      file, ownerName: () => 'Ada', gather: () => ctx(),
+      generate: () => async (system: string) => { systems.push(system); return MODEL; },
+      heartbeat: () => '# Heartbeat\n- Tell Ada when a deadline is two days away',
+    });
+    await e.refresh(NOW);
+    expect(systems[0]).toContain('Tell Ada when a deadline is two days away');
+  });
+});
+

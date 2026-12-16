@@ -49,6 +49,11 @@
 - **Context**: Agent personality needs to be editable, versionable, and token-efficient.
 - **Decision**: Four separate markdown files: soul.md, persona.md, taste.md, heartbeat.md. Only soul + persona injected every request; taste + heartbeat selectively.
 - **Consequence**: ~350 token baseline for identity. Owner can edit personality without code changes.
+- **Amendment (2026-12-16)**: Until now only soul.md and persona.md reached the model; taste.md and heartbeat.md were written but never read. Now:
+  - taste.md is part of the identity, after the persona. The identity is the cached prefix of every request (ADR-039), so selective injection would save almost nothing.
+  - heartbeat.md guides the new-chat suggestions, the one place Mercury decides on its own what to bring up. The heartbeat's maintenance (pruning, reflection, budget and schedule notices) stays in code.
+  - Edits apply on the next turn: the identity re-reads a file when its size or modification time changes, instead of caching it until restart.
+  - With the default files the identity is about 3,150 characters (~790 tokens), not ~350.
 
 ## ADR-007: Agent Skills specification
 

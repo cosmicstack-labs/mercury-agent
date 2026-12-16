@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getMercuryHome } from '../utils/config.js';
 import { logger } from '../utils/logger.js';
@@ -191,16 +191,20 @@ CRITICAL RULES — YOU MUST FOLLOW THESE AT ALL TIMES:
 9. If uncertain, say so — never fabricate information.
 10. NEVER store user memories, facts, preferences, goals, or notes in files (markdown, text, or any file). The Second Brain (SQLite database) is the single source of truth for all persistent knowledge. Use save_memory for explicit saves; automatic extraction handles the rest.`;
 
+const SOUL_FILES = ['soul.md', 'persona.md', 'taste.md', 'heartbeat.md'] as const;
+
 export class Identity {
   private soulDir: string;
   private cache: SoulFiles | null = null;
+  /** What the files looked like when cached: an edit on disk shows up on the next turn, no restart. */
+  private cacheStamp = '';
 
   constructor() {
     this.soulDir = join(getMercuryHome(), 'soul');
   }
 
   load(): SoulFiles {
-    if (this.cache) return this.cache;
+    if (this.cache && this.cacheStamp === this.stamp()) return this.cache;
 
     const files: SoulFiles = {
       soul: this.loadOrInit('soul.md', DEFAULT_SOUL),
@@ -210,7 +214,20 @@ export class Identity {
     };
 
     this.cache = files;
+    this.cacheStamp = this.stamp();
     return files;
+  }
+
+  /** Size and modification time of each soul file: four stat calls, cheap enough to run per turn. */
+  private stamp(): string {
+    return SOUL_FILES.map((name) => {
+      try {
+        const st = statSync(join(this.soulDir, name));
+        return `${st.size}:${st.mtimeMs}`;
+      } catch {
+        return '-';
+      }
+    }).join('|');
   }
 
   getSystemPrompt(identity: { name: string; owner: string; creator?: string; about?: string }): string {
@@ -226,10 +243,14 @@ export class Identity {
 
     const extra = identity.about?.trim().slice(0, 3000);
     const about = `# About ${identity.name}\n\nWhat you know about yourself and the people behind you (share it naturally when it comes up):\n${ABOUT_COSMIC_STACK}${extra ? `\n\n${extra}` : ''}`;
+    // taste.md sits with the persona: how the agent sounds, then what it prefers.
+    // The identity is the cached prefix of every request (ADR-039), so the
+    // "inject taste selectively to save tokens" plan of ADR-006 is not needed.
     return [
       replace(files.soul),
       replace(GUARDRAILS),
       replace(files.persona),
+      replace(files.taste),
       about,
     ].filter(Boolean).join('\n\n');
   }
@@ -252,6 +273,7 @@ export class Identity {
 
   invalidateCache(): void {
     this.cache = null;
+    this.cacheStamp = '';
   }
 
   private loadOrInit(filename: string, template: string): string {

@@ -6110,6 +6110,8 @@ export class Agent {
     file: path.join(getMercuryHome(), 'suggestions.json'),
     ownerName: () => this.config.identity.owner || 'the owner',
     gather: () => this.suggestionContext(),
+    // heartbeat.md (ADR-006): what Mercury watches for on its own guides what it proposes.
+    heartbeat: () => this.identity.getHeartbeatPrompt(this.config.identity),
     generate: () => {
       // The model only when learning may run and the budget allows; rules otherwise.
       if (this.userMemory?.isLearningPaused() || !this.tokenBudget.canAfford(4000)) return null;

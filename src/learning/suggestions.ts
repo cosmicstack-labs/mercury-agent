@@ -203,6 +203,15 @@ export interface SuggestionDeps {
   ownerName: () => string;
   /** One model call, or null when the model may not be used now (budget, learning paused). */
   generate: (() => ((system: string, prompt: string, maxOutputTokens: number) => Promise<string>) | null);
+  /** The owner's heartbeat.md: what the agent watches for on its own. Guides what to suggest. */
+  heartbeat?: () => string | undefined;
+}
+
+/** The suggestion system prompt, with the owner's heartbeat.md when there is one. */
+export function suggestSystem(heartbeat?: string): string {
+  const h = heartbeat?.trim();
+  if (!h) return SUGGEST_SYSTEM;
+  return `${SUGGEST_SYSTEM}\n\nWhat the agent watches for on its own, from the owner's heartbeat.md. Use it to choose what to suggest (pending work, things that changed, what is due soon). Never suggest the maintenance it lists, such as consolidating memories or pruning logs: the agent does that by itself.\n\n${h.slice(0, 4000)}`;
 }
 
 export interface SuggestionPick {
@@ -284,7 +293,7 @@ export class SuggestionEngine {
     let made: ReturnType<typeof parseSuggestions> = null;
     if (generate) {
       try {
-        made = parseSuggestions(await generate(SUGGEST_SYSTEM, buildSuggestPrompt(ctx, s.history), MAX_TOKENS));
+        made = parseSuggestions(await generate(suggestSystem(this.deps.heartbeat?.()), buildSuggestPrompt(ctx, s.history), MAX_TOKENS));
         if (!made) logger.debug('Suggestions: model answer unusable; using rules');
       } catch (err) {
         logger.debug({ err: err instanceof Error ? err.message : String(err) }, 'Suggestions: model call failed; using rules');

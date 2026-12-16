@@ -67,3 +67,27 @@ describe('soul file migration', () => {
     expect(identity.getSystemPrompt({ name: 'Mercury', owner: 'Salman' })).not.toContain('Founder of Cosmic Stack');
   });
 });
+
+describe('every soul file reaches the model, and edits apply without a restart', () => {
+  it('taste.md is part of the identity prompt, after the persona', () => {
+    writeFileSync(join(home, 'soul', 'taste.md'), '# Taste\n\nPrefers tables over prose.\n');
+    const prompt = new Identity().getSystemPrompt({ name: 'Mercury', owner: 'Ada' });
+    expect(prompt).toContain('Prefers tables over prose.');
+    expect(prompt.indexOf('# Persona')).toBeLessThan(prompt.indexOf('# Taste'));
+  });
+
+  it('an edited soul file is picked up on the next prompt by the same Identity', () => {
+    const identity = new Identity();
+    expect(identity.getSystemPrompt({ name: 'Mercury', owner: 'Ada' })).not.toContain('Speaks like a ship captain.');
+    const file = join(home, 'soul', 'persona.md');
+    writeFileSync(file, readFileSync(file, 'utf8') + '\nSpeaks like a ship captain.\n');
+    expect(identity.getSystemPrompt({ name: 'Mercury', owner: 'Ada' })).toContain('Speaks like a ship captain.');
+  });
+
+  it('an unchanged file is served from the cache (no re-read)', () => {
+    const identity = new Identity();
+    const first = identity.load();
+    expect(identity.load()).toBe(first);
+  });
+});
+
