@@ -9,6 +9,7 @@ import type { ModelMessage, Tool } from 'ai';
 import { isAbsolute, relative, resolve } from 'node:path';
 import type { CapabilityRegistry } from '../capabilities/registry.js';
 import type { UserMemoryStore } from '../memory/user-memory.js';
+import { beliefsForBudget } from '../memory/belief-budget.js';
 import type { TokenBudget } from '../utils/tokens.js';
 import type { BaseProvider } from '../providers/base.js';
 import { classifyStreamCompletion } from '../core/stream-completion.js';
@@ -368,7 +369,7 @@ async function runBotTurnInScope(input: BotTurnInput): Promise<BotTurnOutput> {
   // (synchronous) prompt build; any failure falls back to keyword recall there.
   if (input.userMemory && input.memoryContext === undefined) {
     try {
-      input = { ...input, memoryContext: (await input.userMemory.retrieveRelevantByMeaning(botMemoryQuery(input), { maxRecords: 5, maxChars: 900 })).context };
+      input = { ...input, memoryContext: (await input.userMemory.retrieveRelevantByMeaning(botMemoryQuery(input), botMemoryLimits(input))).context };
     } catch (err) {
       logger.debug({ botId: manifest.id, err: (err as Error)?.message }, 'Bot memory recall by meaning failed — keyword recall');
     }
@@ -1196,6 +1197,13 @@ export function runReportTools(onReport: (r: BotRunReport) => void): Record<stri
 
 // ---- system prompt --------------------------------------------------------
 
+const MEMORY_CHARS_PER_BELIEF = 180;
+
+function botMemoryLimits(input: Pick<BotTurnInput, 'tokenBudget'>): { maxRecords: number; maxChars: number } {
+  const maxRecords = beliefsForBudget(input.tokenBudget.getUsagePercentage());
+  return { maxRecords, maxChars: maxRecords * MEMORY_CHARS_PER_BELIEF };
+}
+
 /**
  * The bot's system prompt in two parts. `stable` is the same on every run of
  * this bot (identity, persona, rules, folders, roster, fleet protocol), so a
@@ -1273,7 +1281,7 @@ Fleet protocol:
   if (input.userMemory) {
     try {
       const context = input.memoryContext
-        ?? input.userMemory.retrieveRelevant(botMemoryQuery(input), { maxRecords: 5, maxChars: 900 })?.context;
+        ?? input.userMemory.retrieveRelevant(botMemoryQuery(input), botMemoryLimits(input))?.context;
       if (context) {
         volatile += `\n\n[Bot memory — auto-retrieved context]\n${context}`;
       }
