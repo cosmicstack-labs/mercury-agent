@@ -50,3 +50,7 @@ ai-agent-memory:
   label: AI Agent Memory
   permalink: /ai-agent-memory
   description: How AI agents store, show and correct what they remember.
+ai-research:
+  label: AI Research
+  permalink: /ai-research
+  description: Papers, breakthroughs and research from AI labs.
