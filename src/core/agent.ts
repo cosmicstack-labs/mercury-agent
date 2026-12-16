@@ -1,4 +1,5 @@
 import { resolveEmbedder } from '../memory/belief-vectors.js';
+import { beliefsForBudget } from '../memory/belief-budget.js';
 import { generateText, streamText, stepCountIs } from 'ai';
 import path from 'node:path';
 import { homedir, tmpdir } from 'node:os';
@@ -520,17 +521,6 @@ const MAX_SELF_CHECKS = 3; // max AI self-checks per request before hard-abortin
  * benefit from full research mode? Conservative — false negatives just fall
  * through to a normal answer, so we prefer specificity over recall.
  */
-/**
- * How many beliefs about the owner go into a turn, from how much of today's
- * token budget is used: more context while there is room, less as it runs
- * out. With no daily budget set, usage reads 0%: the generous end.
- */
-export function beliefsForBudget(usedPercent: number): number {
-  if (!Number.isFinite(usedPercent) || usedPercent < 50) return 8;
-  if (usedPercent < 85) return 5;
-  return 2;
-}
-
 function looksResearchy(text: string): boolean {
   const t = text.toLowerCase();
   if (t.length < 24) return false; // too short to be a research question

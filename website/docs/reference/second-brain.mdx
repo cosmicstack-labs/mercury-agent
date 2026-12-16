@@ -66,6 +66,8 @@ Bots recall the same way, from their own memory, with the embeddings of the prov
 
 Vectors are stored in the same `second-brain.db`, next to the beliefs. New and edited beliefs are embedded in the background. If the provider is slow, that turn uses keywords; if it fails (a missing model, a bad key), Mercury says so once in the log and uses keywords for half an hour before trying again.
 
+To see which mode your Mercury is in, run `mercury doctor --memory`: it shows whether recall uses keywords and meaning or keywords only, which embedder it uses (or why there is none), and how many of your beliefs have a vector yet.
+
 ## Memory Types
 
 | Type | Default scope | What it stores |

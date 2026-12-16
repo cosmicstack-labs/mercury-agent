@@ -8,6 +8,12 @@ vi.mock('ai', async (importOriginal) => {
   return { ...actual, generateText: vi.fn(), streamText: vi.fn() };
 });
 import { generateText, streamText } from 'ai';
+vi.mock('../providers/registry.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../providers/registry.js')>();
+  return { ...actual, createProvider: vi.fn(actual.createProvider) };
+});
+import { createProvider } from '../providers/registry.js';
+import { logger } from '../utils/logger.js';
 import { BotManager, DEFAULT_TASK_DEADLINE_MINUTES } from './bot-manager.js';
 import { BotStore } from './store.js';
 import { BotTaskStore, renderBatchDigest, renderTaskPrompt } from './tasks.js';
@@ -264,6 +270,85 @@ describe('fleet tasks (ADR-021)', () => {
     expect(m.resolveProviderFor('lead').name).toBe('stub');
     store.update('alpha', x => { x.model = { provider: 'stub' as never }; });
     expect(m.resolveProviderFor('alpha').name).toBe('stub');
+  });
+
+  function makeModelManager(): BotManager {
+    const config = getDefaultConfig() as MercuryConfig;
+    config.providers.openaiCompat = { ...config.providers.openaiCompat, enabled: true, baseUrl: 'http://127.0.0.1:9/v1', model: 'base-model' };
+    const compat = { ...stubProvider, name: 'openaiCompat', model: 'base-model', getModel: () => 'base-model' };
+    const registry = { get: (name?: string) => (name === 'openaiCompat' ? compat : undefined), getDefault: () => stubProvider } as never;
+    const m = new BotManager({ config, providers: registry, tokenBudget, store: new BotStore(join(root, 'bots')), userMemoryFactory: () => null });
+    managers.push(m);
+    return m;
+  }
+
+  it('a bot runs on the model it names for its own provider', async () => {
+    const m = makeModelManager();
+    store.update('alpha', x => { x.model = { provider: 'openaiCompat', model: 'bot-model' }; });
+    mockedGenerateText.mockImplementation((async () => reply('ok')) as never);
+    m.enqueue('alpha', { trigger: 'chat', prompt: 'hi' });
+    await vi.waitFor(() => expect(mockedGenerateText).toHaveBeenCalled());
+    const used = (mockedGenerateText.mock.calls[0][0] as { model: { modelId?: string } }).model;
+    expect(used.modelId).toBe('bot-model');
+    expect(m.resolveProviderFor('alpha').name).toBe('openaiCompat');
+    expect(m.resolveProviderFor('alpha').getModel()).toBe('bot-model');
+  });
+
+  it('a bot keeps the provider model when it names no model or its provider is unusable', async () => {
+    const m = makeModelManager();
+    store.update('alpha', x => { x.model = { provider: 'openaiCompat' }; });
+    store.update('beta', x => { x.model = { provider: 'missing' as never, model: 'bot-model' }; });
+    await m.prepareProvider('alpha');
+    await m.prepareProvider('beta');
+    expect(m.resolveProviderFor('alpha').getModel()).toBe('base-model');
+    expect(m.resolveProviderFor('beta').name).toBe('stub');
+    expect(m.resolveProviderFor('beta').getModel()).toBe('stub-model');
+  });
+
+  it('a bot model that cannot be built is tried once: the bot runs on the provider model and warns once', async () => {
+    const m = makeModelManager();
+    store.update('alpha', x => { x.model = { provider: 'openaiCompat', model: 'bot-model' }; });
+    vi.mocked(createProvider).mockClear().mockRejectedValueOnce(new Error('build failed'));
+    const warn = vi.spyOn(logger, 'warn');
+    mockedGenerateText.mockImplementation((async () => reply('ok')) as never);
+    for (const prompt of ['one', 'two']) {
+      m.enqueue('alpha', { trigger: 'chat', prompt });
+      await vi.waitFor(() => {
+        expect(m.getStatusSummaries().find(s => s.id === 'alpha')?.state).not.toBe('running');
+        expect(m.getQueuedCount('alpha')).toBe(0);
+      });
+    }
+    expect(mockedGenerateText.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(createProvider).toHaveBeenCalledTimes(1);
+    expect(m.resolveProviderFor('alpha').getModel()).toBe('base-model');
+    expect(warn.mock.calls.filter(([, msg]) => msg === "Bot model could not be set up — using the provider's own model")).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('persona refinement and crew proposal use the bot model before its first run', async () => {
+    const m = makeModelManager();
+    store.update('alpha', x => { x.model = { provider: 'openaiCompat', model: 'bot-model' }; });
+    store.update('lead', x => { x.model = { provider: 'openaiCompat', model: 'lead-model' }; });
+    mockedGenerateText.mockImplementation((async () => reply('[]')) as never);
+    m.schedulePersonaRefinement('alpha', 'Alpha', 'You write short release notes.');
+    m.autoCrew('lead');
+    await vi.waitFor(() => expect(mockedGenerateText.mock.calls.length).toBeGreaterThanOrEqual(2));
+    const models = mockedGenerateText.mock.calls.map((c) => (c[0] as { model: { modelId?: string } }).model.modelId);
+    expect(models).toEqual(expect.arrayContaining(['bot-model', 'lead-model']));
+  });
+
+  it('a run that fails on the bot model names the bot, model and provider', async () => {
+    const m = makeModelManager();
+    store.update('alpha', x => { x.model = { provider: 'openaiCompat', model: 'no-such-model-xyz' }; });
+    store.update('beta', x => { x.model = { provider: 'openaiCompat' }; });
+    mockedGenerateText.mockImplementation((async () => { throw new Error('Model Not Exist'); }) as never);
+    for (const id of ['alpha', 'beta']) {
+      m.enqueue(id, { trigger: 'chat', prompt: 'hi' });
+      await vi.waitFor(() => expect(m.getJournal(id, 1)[0]?.state).toBe('failed'));
+    }
+    expect(m.getJournal('alpha', 1)[0].summary).toBe("Bot alpha failed on model no-such-model-xyz (openaiCompat). If the model name is wrong, change it with `/bots edit alpha model.model <name>`.");
+    expect(m.getJournal('alpha', 1)[0].error).toBe('Model Not Exist');
+    expect(m.getJournal('beta', 1)[0].summary).toBe('Turn failed: Model Not Exist');
   });
 
   it('renders prompts and digests', () => {
