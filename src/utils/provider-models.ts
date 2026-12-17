@@ -171,6 +171,8 @@ export class ProviderModelFetchError extends Error {
   }
 }
 
+const MINIMAX_PREFERRED_MODELS = ['MiniMax-M4', 'MiniMax-M3.1-Flash', 'MiniMax-M3'] as const;
+
 export function getPreferredModelsForProvider(provider: ProviderName): string[] {
   const preferredByProvider: Record<ProviderName, readonly string[]> = {
     mercuryCloud: MERCURY_CLOUD_PREFERRED_MODELS,
@@ -182,6 +184,7 @@ export function getPreferredModelsForProvider(provider: ProviderName): string[] 
     grok: GROK_PREFERRED_MODELS,
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
+    minimax: MINIMAX_PREFERRED_MODELS,
     cloudgpu: CLOUDGPU_PREFERRED_MODELS,
     ollamaCloud: OLLAMA_CLOUD_PREFERRED_MODELS,
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
@@ -312,6 +315,7 @@ function chooseRecommendedModel(
     grok: GROK_PREFERRED_MODELS,
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
+    minimax: MINIMAX_PREFERRED_MODELS,
     cloudgpu: CLOUDGPU_PREFERRED_MODELS,
     ollamaCloud: OLLAMA_CLOUD_PREFERRED_MODELS,
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
@@ -367,6 +371,7 @@ export function buildModelCatalog(
     grok: GROK_PREFERRED_MODELS,
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
+    minimax: MINIMAX_PREFERRED_MODELS,
     cloudgpu: CLOUDGPU_PREFERRED_MODELS,
     ollamaCloud: OLLAMA_CLOUD_PREFERRED_MODELS,
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
@@ -531,9 +536,9 @@ async function fetchBedrockModels(config: ProviderConfig): Promise<ProviderModel
   return buildModelCatalog('bedrock', ids, config.model);
 }
 
-async function fetchAnthropicModels(config: ProviderConfig): Promise<ProviderModelCatalog> {
+async function fetchAnthropicModels(provider: 'anthropic' | 'minimax', config: ProviderConfig): Promise<ProviderModelCatalog> {
   const data = await fetchJson<AnthropicModelResponse>(
-    `${anthropicApiRoot(config.baseUrl)}/models`,
+    `${anthropicApiRoot(config.baseUrl, config.name)}/models`,
     {
       redirect: 'error',
       headers: {
@@ -541,14 +546,14 @@ async function fetchAnthropicModels(config: ProviderConfig): Promise<ProviderMod
         'anthropic-version': '2023-06-01',
       },
     },
-    'Mercury could not fetch models for this Anthropic key. Please re-enter it.',
+    `Mercury could not fetch models for this ${provider === 'minimax' ? 'MiniMax' : 'Anthropic'} key. Please re-enter it.`,
   );
 
   const ids = (data.data ?? [])
     .map((model) => model.id?.trim() ?? '')
-    .filter((id) => id.startsWith('claude-'));
+    .filter((id) => provider === 'minimax' ? !!id : id.startsWith('claude-'));
 
-  return buildModelCatalog('anthropic', ids, config.model);
+  return buildModelCatalog(provider, ids, config.model);
 }
 
 async function fetchGrokModels(config: ProviderConfig): Promise<ProviderModelCatalog> {
@@ -726,8 +731,8 @@ async function fetchCatalog(provider: ProviderName, config: ProviderConfig, forc
     return fetchMercuryCloudModels(config);
   }
 
-  if (provider === 'anthropic') {
-    return fetchAnthropicModels(config);
+  if (provider === 'anthropic' || provider === 'minimax') {
+    return fetchAnthropicModels(provider, config);
   }
 
   if (provider === 'bedrock') {
