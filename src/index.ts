@@ -70,6 +70,7 @@ import { setPersonVerifier } from './web/api/brain.js';
 import { registerDevicesCli } from './cli/devices-cli.js';
 import { registerUpdateCli, runUpgrade } from './cli/upgrade-cli.js';
 import { registerServerCli } from './cli/server-cli.js';
+import { registerUndoCli } from './cli/undo-cli.js';
 import { SECOND_BRAIN_UNAVAILABLE_MESSAGE } from './memory/second-brain-db.js';
 import { isSqliteAvailable } from './utils/sqlite-driver.js';
 import { runStorageDoctor } from './utils/storage-doctor.js';
@@ -5258,6 +5259,7 @@ serviceCmd
 
 registerDevicesCli(program);
 registerServerCli(program);
+registerUndoCli(program);
 
 registerUpdateCli(program, pkgVersion);
 

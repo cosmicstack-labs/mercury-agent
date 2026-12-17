@@ -77,7 +77,7 @@ export function registerDevicesCli(program: Command): void {
     });
 }
 
-function formatAgo(iso: string): string {
+export function formatAgo(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(ms) || ms < 0) return iso;
   const minutes = Math.round(ms / 60_000);
