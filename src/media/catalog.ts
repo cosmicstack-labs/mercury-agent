@@ -31,7 +31,8 @@ export type MediaKind = 'image' | 'speech' | 'video' | 'music';
  * OpenRouter's chat with image output, Gemini (generateContent for images,
  * the Interactions API for Omni video and Lyria music), or ElevenLabs Music.
  */
-export type ImageBackend = 'openai-images' | 'openrouter-chat' | 'openai-speech' | 'openai-videos' | 'gemini-image' | 'gemini-omni' | 'gemini-lyria' | 'elevenlabs-music';
+export type ImageBackend = 'minimax-video'
+  | 'openai-images' | 'openrouter-chat' | 'openai-speech' | 'openai-videos' | 'gemini-image' | 'gemini-omni' | 'gemini-lyria' | 'elevenlabs-music';
 
 /** Sources that aren't chat providers: keys saved for voice (Settings → Voice). */
 export const GEMINI_SOURCE = 'gemini';
@@ -225,6 +226,11 @@ export const ELEVENLABS_MUSIC_MODELS: Array<{ id: string; label: string }> = [
   { id: 'music_v1', label: 'Eleven Music v1' },
 ];
 
+/** Native H3 video requests use the regional v2 API. */
+export function isMiniMaxVideo(baseUrl: string, id: string): boolean {
+  return id === 'MiniMax-H3' && /^https:\/\/api\.(?:minimax\.io|minimaxi\.com)(?:\/v1)?\/?$/i.test(baseUrl);
+}
+
 /** Video models by name, for servers whose model list says nothing more. */
 export const VIDEO_MODEL_NAME = /(^|[/:._-])(sora|veo|kling|hailuo|seedance|runway|gen-?4|luma|ray-?\d|ltx-?video|ltxv|hunyuan-?video|pika|mochi|vidu|wan[\w.-]*-(t2v|i2v)|minimax-video|cogvideo|grok-imagine-video)/i;
 
@@ -246,11 +252,14 @@ export async function listVideoModels(src: MediaSource, fetchImpl: typeof fetch 
   return withoutSnapshots(list.data.filter((m) => {
     const id = typeof m.id === 'string' ? m.id : '';
     if (!id) return false;
+    if (isMiniMaxVideo(ep.baseUrl, id)) return true;
     const outputs = Array.isArray(m.output_modalities) ? m.output_modalities : undefined;
     if (outputs) return outputs.includes('video');
     if (typeof m.type === 'string') return /video-generation|videos\/generations|text-to-video/i.test(m.type);
     return VIDEO_MODEL_NAME.test(id);
-  }).map((m) => mediaModel(src.name, m.id!, 'video', 'openai-videos', undefined, true)));
+  }).map((m) => isMiniMaxVideo(ep.baseUrl, m.id!)
+    ? mediaModel(src.name, m.id!, 'video', 'minimax-video')
+    : mediaModel(src.name, m.id!, 'video', 'openai-videos', undefined, true)));
 }
 
 /** Music: Gemini Lyria and ElevenLabs Music (no OpenAI-style music API exists). */

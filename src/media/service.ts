@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { freeName } from '../artifacts/output-dir.js';
 import { logger } from '../utils/logger.js';
-import { imageModels, knownImageModels, musicModels, parseRef, videoModels, type MediaKind, type MediaModel, type MediaSource } from './catalog.js';
+import { imageModels, isMiniMaxVideo, knownImageModels, musicModels, parseRef, videoModels, type MediaKind, type MediaModel, type MediaSource } from './catalog.js';
 import { generateMusicWith, generateVideoWith, type MusicRequest, type VideoRequest } from './video.js';
 import { generateWith, ImageGenerationError, type ImageRequest } from './image.js';
 import { loadMediaPrefs } from './prefs.js';
@@ -161,7 +161,12 @@ export class MediaService {
       if (known) return known;
       // A model the owner named that discovery didn't list: try it through its provider's Images API.
       const p = parseRef(ref);
-      if (!p || !this.host.sources().some((s) => s.name === p.provider) || kind === 'music') return undefined;
+      if (!p || kind === 'music') return undefined;
+      const source = this.host.sources().find((s) => s.name === p.provider);
+      if (!source) return undefined;
+      if (kind === 'video' && isMiniMaxVideo(source.baseUrl, p.model)) {
+        return { ref, provider: p.provider, model: p.model, kind, backend: 'minimax-video', label: p.model, group: p.provider, canEdit: false };
+      }
       return { ref, provider: p.provider, model: p.model, kind, backend: kind === 'video' ? 'openai-videos' : 'openai-images', label: p.model, group: p.provider, canEdit: true };
     };
     if (requested) {

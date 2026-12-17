@@ -80,6 +80,51 @@ const model = (id: string, kind: 'image' | 'video' | 'music', backend: string) =
 const gemEp = { baseUrl: 'https://generativelanguage.googleapis.com/v1beta', headers: { 'x-goog-api-key': 'g' } };
 
 describe('calling them', () => {
+  it.each(['https://api.minimax.io', 'https://api.minimaxi.com'])('creates and downloads H3 video at %s', async (origin) => {
+    const baseUrl = origin + '/v1';
+    const headers = { Authorization: 'Bearer test' };
+    const ep = { baseUrl, headers };
+    const src = { name: 'configured', baseUrl, endpoint: async () => ep };
+    const fake = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ data: [{ id: 'MiniMax-H3' }] }))
+      .mockResolvedValueOnce(json({ task_id: 'task/test' }))
+      .mockResolvedValueOnce(json({ task: { status: 'succeeded', content: { url: 'https://cdn.example/clip.mp4' } } }))
+      .mockResolvedValueOnce(new Response(MP4));
+    const models = await listVideoModels(src, fake);
+    expect(models).toHaveLength(1);
+    const selected = models![0];
+    expect(selected.backend).toBe('minimax-video');
+    expect(selected.canEdit).toBe(false);
+    const out = await generateVideoWith(selected, ep, { prompt: 'a river', seconds: 2, aspect: 'portrait' }, fake);
+    expect(out.bytes.equals(MP4)).toBe(true);
+    expect(fake.mock.calls.map(([url]) => url)).toEqual([
+      baseUrl + '/models', origin + '/v2/video_generation', origin + '/v2/query/video_generation/task%2Ftest', 'https://cdn.example/clip.mp4',
+    ]);
+    const create = fake.mock.calls[1][1];
+    expect(create?.method).toBe('POST');
+    expect(JSON.parse(String(create?.body))).toEqual({
+      model: 'MiniMax-H3', content: [{ type: 'text', text: 'a river' }], resolution: '2K', duration: 4, ratio: '9:16',
+    });
+    expect(fake.mock.calls[2][1]?.headers).toEqual(headers);
+    expect(fake.mock.calls[3][1]?.headers).toBeUndefined();
+  });
+
+  it('resolves an explicit H3 video model absent from discovery', async () => {
+    const baseUrl = 'https://api.minimax.io/v1';
+    const src = { name: 'regional', baseUrl, endpoint: async () => ({ baseUrl, headers: {} }) };
+    const media = new MediaService({ sources: () => [src], currentProvider: () => src.name }, async () => json({ data: [] }));
+    expect(await media.chain('video', 'regional::MiniMax-H3')).toMatchObject([{ backend: 'minimax-video', canEdit: false }]);
+  });
+
+  it('reports a failed H3 task without downloading content', async () => {
+    const fake = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(json({ task_id: '123' }))
+      .mockResolvedValueOnce(json({ task: { status: 'failed', error: { message: 'Invalid prompt' } } }));
+    await expect(generateVideoWith(model('MiniMax-H3', 'video', 'minimax-video'),
+      { baseUrl: 'https://api.minimax.io/v1', headers: {} }, { prompt: 'a river' }, fake)).rejects.toThrow('Invalid prompt');
+    expect(fake).toHaveBeenCalledTimes(2);
+  });
+
   it('Gemini Omni: Interactions with the video format; the inline MP4 is read back', async () => {
     let url = '';
     let body: Record<string, unknown> = {};
