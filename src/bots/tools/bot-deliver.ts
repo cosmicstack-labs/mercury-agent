@@ -35,7 +35,7 @@ export function createBotDeliverTool(manager: BotManager, botId: string) {
       ),
     })),
     execute: async ({ file, title, final, saveAs }: { file: string; title?: string; final?: boolean; saveAs?: string }) => {
-      const result = manager.deliver(botId, file, { title, final, saveAs });
+      const result = await manager.deliver(botId, file, { title, final, saveAs });
       if (!result.accepted) {
         if (result.reasonCode === 'outside_sandbox') {
           return `Error: ${file} is not a readable file inside your sandbox or the fleet-shared folder.`;

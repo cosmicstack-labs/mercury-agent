@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,6 +13,32 @@ import { join } from 'node:path';
 vi.mock('ai', async (importOriginal) => {
   const actual = await importOriginal<typeof import('ai')>();
   return { ...actual, generateText: vi.fn(), streamText: vi.fn() };
+});
+
+/**
+ * A deliverables folder can be slow to answer: a network mount, or ~/Documents
+ * on macOS while the daemon waits on a TCC grant. `slowFolder.delayMs` makes
+ * every async fs call wait that long so a test can show the event loop keeps
+ * turning during a delivery; at 0 (the default) the wrappers are transparent.
+ */
+const slowFolder = { delayMs: 0 };
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  const delayed = <T extends (...args: never[]) => unknown>(fn: T): T => (async (...args: Parameters<T>) => {
+    if (slowFolder.delayMs > 0) await new Promise((r) => setTimeout(r, slowFolder.delayMs));
+    return fn(...args);
+  }) as unknown as T;
+  return {
+    ...actual,
+    stat: delayed(actual.stat),
+    readdir: delayed(actual.readdir),
+    readFile: delayed(actual.readFile),
+    mkdir: delayed(actual.mkdir),
+    rename: delayed(actual.rename),
+    copyFile: delayed(actual.copyFile),
+    unlink: delayed(actual.unlink),
+    writeFile: delayed(actual.writeFile),
+  };
 });
 
 import { generateText, streamText } from 'ai';
@@ -252,18 +278,45 @@ describe('outcome', () => {
 
 
 describe('deliveries', () => {
-  it('a text file without an extension becomes .md, and the same content delivered twice stays one file', () => {
+  it('a text file without an extension becomes .md, and the same content delivered twice stays one file', async () => {
     const { manager, store } = makeManager();
     store.create({ id: 'writer', name: 'Writer' });
     const sandbox = store.sandboxDir('writer');
     mkdirSync(sandbox, { recursive: true });
     writeFileSync(join(sandbox, 'Trend Poll'), '# Poll\nresults');
-    const first = manager.deliver('writer', join(sandbox, 'Trend Poll'), { final: true });
+    const first = await manager.deliver('writer', join(sandbox, 'Trend Poll'), { final: true });
     expect(first.accepted).toBe(true);
     expect(first.path).toMatch(/\.md$/);
     writeFileSync(join(sandbox, 'again.md'), '# Poll\nresults');
-    const second = manager.deliver('writer', join(sandbox, 'again.md'), { final: true });
+    const second = await manager.deliver('writer', join(sandbox, 'again.md'), { final: true });
     expect(second.path).toBe(first.path);
+  });
+
+  it('a slow deliverables folder does not stall the event loop while a file is delivered', async () => {
+    const { manager, store } = makeManager();
+    store.create({ id: 'writer', name: 'Writer' });
+    const sandbox = store.sandboxDir('writer');
+    mkdirSync(sandbox, { recursive: true });
+    const file = join(sandbox, 'report.md');
+    writeFileSync(file, '# report');
+
+    // Every fs call on the folder now takes 25 ms to answer — far longer than
+    // the 5 ms timer, and long enough that a synchronous delivery would hold
+    // the loop for the whole of it.
+    const ticks: number[] = [];
+    const ticker = setInterval(() => ticks.push(Date.now()), 5);
+    slowFolder.delayMs = 25;
+    try {
+      const result = await manager.deliver('writer', file, { final: true });
+      expect(result.accepted).toBe(true);
+      expect(existsSync(join(store.deliverablesDir('writer'), 'README.md'))).toBe(true);
+    } finally {
+      slowFolder.delayMs = 0;
+      clearInterval(ticker);
+    }
+    // The timer fired while the delivery was waiting on the folder: the daemon's
+    // HTTP server would have kept answering too.
+    expect(ticks.length).toBeGreaterThan(1);
   });
 });
 

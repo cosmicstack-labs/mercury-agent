@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, extname, isAbsolute, relative, resolve, join } from 'node:path';
 import { writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, rmSync } from 'node:fs';
+import { copyFile as copyFileAsync, mkdir as mkdirAsync, readFile as readFileAsync, readdir as readdirAsync, rename as renameAsync, stat as statAsync, unlink as unlinkAsync } from 'node:fs/promises';
 import type { Tool } from 'ai';
 import type { ChannelAttachment } from '../types/channel.js';
 import type { MercuryConfig, ProviderConfig } from '../utils/config.js';
@@ -2382,11 +2383,11 @@ export class BotManager {
    * a README index. Only files from the bot's OWN writable roots travel
    * (containment is enforced); the source is removed on success (a move).
    */
-  deliver(
+  async deliver(
     botId: string,
     filePath: string,
     opts: string | { saveAs?: string; title?: string; final?: boolean } = {},
-  ): { accepted: boolean; path?: string; final?: boolean; reasonCode?: string } {
+  ): Promise<{ accepted: boolean; path?: string; final?: boolean; reasonCode?: string }> {
     const options = typeof opts === 'string' ? { saveAs: opts } : opts;
     const manifest = this.store.get(botId);
     if (!manifest) return { accepted: false, reasonCode: 'target_unknown' };
@@ -2402,7 +2403,7 @@ export class BotManager {
       const rel = relative(resolve(base), candidate);
       return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
     });
-    if (!inside || !existsSync(candidate) || !statSync(candidate).isFile()) {
+    if (!inside || !(await isFileAsync(candidate))) {
       return { accepted: false, reasonCode: 'outside_sandbox' };
     }
     const isCrew = Boolean(manifest.parent);
@@ -2411,39 +2412,42 @@ export class BotManager {
     // whatever the bot is called today.
     const botFolder = this.store.pinDeliverablesFolder(botId);
     const destDir = isCrew ? botFolder : final ? botFolder : join(botFolder, 'work');
-    mkdirSync(destDir, { recursive: true });
+    // Every call from here to the end touches the deliverables folder, which can be a slow
+    // filesystem (a network mount, or a macOS TCC prompt on ~/Documents). Awaiting them keeps the
+    // daemon's event loop — its HTTP server and other chats — serving while that folder answers.
+    await mkdirAsync(destDir, { recursive: true });
     // The same content delivered again (a retry, a re-run) is the file already
     // there, not "Report (2).md" next to it.
-    const same = sameContentIn(destDir, candidate);
+    const same = await sameContentIn(destDir, candidate);
     if (same) {
-      try { unlinkSync(candidate); } catch { /* the source copy is the bot's; leave it */ }
+      try { await unlinkAsync(candidate); } catch { /* the source copy is the bot's; leave it */ }
       logger.info({ botId, dest: same }, 'Bot re-delivered an artifact already in the folder');
       return { accepted: true, path: same, final };
     }
     const sourceName = options.saveAs || basename(candidate);
     // A file without an extension opens as nothing on the owner's computer: text becomes .md.
-    const ext = extname(sourceName) || extname(candidate) || (looksLikeText(candidate) ? '.md' : '');
+    const ext = extname(sourceName) || extname(candidate) || ((await looksLikeText(candidate)) ? '.md' : '');
     const stem = options.title?.trim() || basename(sourceName, ext);
     const fileName = deliverableFileName(stem, ext);
     const finalExt = extname(fileName);
     const requested = basename(fileName, finalExt);
     let dest = join(destDir, fileName);
-    for (let i = 2; existsSync(dest); i++) {
+    for (let i = 2; await pathExists(dest); i++) {
       dest = join(destDir, `${requested} (${i})${finalExt}`);
     }
     try {
-      renameSync(candidate, dest);
+      await renameAsync(candidate, dest);
     } catch {
       try {
-        copyFileSync(candidate, dest);
-        unlinkSync(candidate);
+        await copyFileAsync(candidate, dest);
+        await unlinkAsync(candidate);
       } catch {
         return { accepted: false, reasonCode: 'move_failed' };
       }
     }
     // The index lives on the fleet folder (finals on top); crew work is
     // reachable from it under work/.
-    this.store.writeDeliverablesIndex(isCrew ? this.store.deliverablesDir(manifest.parent!) : botFolder);
+    await this.store.writeDeliverablesIndexAsync(isCrew ? this.store.deliverablesDir(manifest.parent!) : botFolder);
     logger.info({ botId, dest, final }, 'Bot delivered an artifact');
     this.emitBotActivity({
       botId,
@@ -2613,24 +2617,43 @@ function describeJob(job: BotJob): string {
 export { BOT_JOURNAL_FILENAME };
 
 /** A file in `dir` with exactly the bytes of `file`, if any (size first, then content). */
-function sameContentIn(dir: string, file: string): string | undefined {
+async function sameContentIn(dir: string, file: string): Promise<string | undefined> {
   try {
-    const size = statSync(file).size;
-    const want = createHash('sha256').update(readFileSync(file)).digest('hex');
-    for (const name of readdirSync(dir)) {
+    const size = (await statAsync(file)).size;
+    const want = createHash('sha256').update(await readFileAsync(file)).digest('hex');
+    for (const name of await readdirAsync(dir)) {
       const p = join(dir, name);
-      const st = statSync(p);
+      const st = await statAsync(p);
       if (!st.isFile() || st.size !== size || name === 'README.md') continue;
-      if (createHash('sha256').update(readFileSync(p)).digest('hex') === want) return p;
+      if (createHash('sha256').update(await readFileAsync(p)).digest('hex') === want) return p;
     }
   } catch { /* no folder yet, or unreadable: deliver normally */ }
   return undefined;
 }
 
-/** No NUL bytes in the first 4 KB: text. */
-function looksLikeText(file: string): boolean {
+/** Does this path exist? `access` would throw on a mode check we don't need. */
+async function pathExists(file: string): Promise<boolean> {
   try {
-    const buf = readFileSync(file).subarray(0, 4096);
+    await statAsync(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A regular, readable file — the same test `statSync(...).isFile()` makes, off the event loop. */
+async function isFileAsync(file: string): Promise<boolean> {
+  try {
+    return (await statAsync(file)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** No NUL bytes in the first 4 KB: text. */
+async function looksLikeText(file: string): Promise<boolean> {
+  try {
+    const buf = (await readFileAsync(file)).subarray(0, 4096);
     return !buf.includes(0);
   } catch {
     return false;
