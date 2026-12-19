@@ -46,6 +46,62 @@ function isPrivateIpv4(ip: string): boolean {
   return false;
 }
 
+/**
+ * The 16 bytes of an IPv6 address (a zone id is dropped), or null when the
+ * text doesn't parse. A dotted IPv4 quad in the last group is folded in.
+ */
+function ipv6Bytes(ip: string): number[] | null {
+  let text = ip.toLowerCase();
+  const zone = text.indexOf('%');
+  if (zone !== -1) text = text.slice(0, zone);
+  if (isIP(text) !== 6) return null;
+  const halves = text.split('::');
+  if (halves.length > 2) return null;
+  const groups = (part: string): number[] | null => {
+    if (!part) return [];
+    const out: number[] = [];
+    const parts = part.split(':');
+    for (let i = 0; i < parts.length; i++) {
+      const group = parts[i]!;
+      if (group.includes('.')) {
+        if (i !== parts.length - 1) return null;
+        const v4 = group.split('.').map((n) => Number(n));
+        if (v4.length !== 4 || v4.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+        out.push(v4[0]! * 256 + v4[1]!, v4[2]! * 256 + v4[3]!);
+        continue;
+      }
+      if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
+      out.push(parseInt(group, 16));
+    }
+    return out;
+  };
+  const head = groups(halves[0] ?? '');
+  if (!head) return null;
+  const tail = halves.length === 1 ? [] : groups(halves[1] ?? '');
+  if (!tail) return null;
+  const missing = 8 - head.length - (halves.length === 1 ? 0 : tail.length);
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) return null;
+  return [...head, ...new Array<number>(missing).fill(0), ...tail]
+    .flatMap((group) => [group >> 8, group & 0xff]);
+}
+
+/**
+ * The IPv4 address an IPv4-embedded IPv6 form carries: 6to4 (2002::/16, the
+ * next 32 bits), NAT64 (64:ff9b::/96, the low 32 bits) and the deprecated
+ * IPv4-compatible ::a.b.c.d. Checking the wrapper alone misses these: a
+ * 6to4 or NAT64 address is a public-looking 2002::/64:ff9b:: whose payload is
+ * the private target, so a connection still lands on 169.254.169.254.
+ */
+function embeddedIpv4(bytes: number[]): string | undefined {
+  const quad = (offset: number) => bytes.slice(offset, offset + 4).join('.');
+  if (bytes[0] === 0x20 && bytes[1] === 0x02) return quad(2);
+  if (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && bytes.slice(4, 12).every((b) => b === 0)) {
+    return quad(12);
+  }
+  if (bytes.slice(0, 12).every((b) => b === 0)) return quad(12);
+  return undefined;
+}
+
 function isPrivateIpv6(ip: string): boolean {
   const lower = ip.toLowerCase();
   if (lower === '::' || lower === '::1') return true;
@@ -59,6 +115,12 @@ function isPrivateIpv6(ip: string): boolean {
   if (/^f[cd]/.test(head)) return true; // fc00::/7 unique local
   if (/^ff/.test(head)) return true; // ff00::/8 multicast
   if (lower.startsWith('2001:db8')) return true; // 2001:db8::/32 documentation
+  const bytes = ipv6Bytes(lower);
+  if (!bytes) return false;
+  const embedded = embeddedIpv4(bytes);
+  if (embedded && isPrivateIpv4(embedded)) return true;
+  // 64:ff9b:1::/48 is the local-use NAT64 prefix (RFC 8215): never globally routable.
+  if (bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && bytes[5] === 0x01) return true;
   return false;
 }
 
@@ -72,7 +134,12 @@ export function isLinkLocalAddress(ip: string): boolean {
   const lower = ip.toLowerCase();
   const v4 = lower.startsWith('::ffff:') ? lower.slice('::ffff:'.length) : lower;
   if (isIP(v4) === 4) return v4.startsWith('169.254.');
-  return isIP(lower) === 6 && /^fe[89ab]/.test(lower.split(':')[0] ?? '');
+  if (isIP(lower) !== 6) return false;
+  if (/^fe[89ab]/.test(lower.split(':')[0] ?? '')) return true;
+  // A 6to4/NAT64 wrapper around 169.254.169.254 is still the metadata service.
+  const bytes = ipv6Bytes(lower);
+  const embedded = bytes ? embeddedIpv4(bytes) : undefined;
+  return embedded ? embedded.startsWith('169.254.') : false;
 }
 
 const METADATA_HOSTS = new Set(['metadata.google.internal', 'metadata', 'instance-data', 'instance-data.ec2.internal']);
@@ -113,6 +180,16 @@ function lookupHost(hostname: string): Promise<string[]> {
 type PinnedAddress = { address: string; family: number };
 type ResolvedTarget = { url: URL; pinned?: PinnedAddress };
 
+/**
+ * The host a URL names, ready to validate and to pin: `URL.hostname` keeps the
+ * brackets around an IPv6 literal (`[::1]`), which `isIP` does not recognize,
+ * so every IPv6-literal target used to look like an unresolvable name — the
+ * literal checks were skipped and the connection still went to `::1`.
+ */
+function bareHost(url: URL): string {
+  return url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+}
+
 async function resolveAndValidate(rawUrl: string, allowPrivate = false, privateHint?: string): Promise<ResolvedTarget> {
   let parsed: URL;
   try {
@@ -123,9 +200,9 @@ async function resolveAndValidate(rawUrl: string, allowPrivate = false, privateH
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error(`Blocked scheme: ${parsed.protocol} — only http and https are allowed`);
   }
+  const host = bareHost(parsed);
   if (allowPrivate) {
     // Loopback and the LAN are allowed; link-local (cloud metadata) never is.
-    const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
     if (METADATA_HOSTS.has(host)) throw new Error(`Blocked: ${host} is a cloud metadata service`);
     const literal = isIP(host);
     if (literal !== 0) {
@@ -136,17 +213,17 @@ async function resolveAndValidate(rawUrl: string, allowPrivate = false, privateH
     if (resolved.some(isLinkLocalAddress)) throw new Error(`Blocked: ${host} resolves to a link-local (cloud metadata) address`);
     return { url: parsed, ...(resolved[0] ? { pinned: { address: resolved[0], family: isIP(resolved[0]) } } : {}) };
   }
-  if (urlHostIsPrivate(parsed.hostname)) {
-    throw privateBlockReason(parsed.hostname, privateHint);
+  if (urlHostIsPrivate(host)) {
+    throw privateBlockReason(host, privateHint);
   }
   if (ALLOW_PRIVATE_FETCH) {
     return { url: parsed };
   }
-  const literalFamily = isIP(parsed.hostname);
+  const literalFamily = isIP(host);
   if (literalFamily !== 0) {
-    return { url: parsed, pinned: { address: parsed.hostname, family: literalFamily } };
+    return { url: parsed, pinned: { address: host, family: literalFamily } };
   }
-  const addresses = await lookupHost(parsed.hostname);
+  const addresses = await lookupHost(host);
   if (addresses.length === 0) {
     // Nothing resolved — let the fetch fail on its own rather than guessing.
     return { url: parsed };
@@ -156,7 +233,7 @@ async function resolveAndValidate(rawUrl: string, allowPrivate = false, privateH
   // connection would have picked.
   const offending = addresses.find((ip) => isPrivateAddress(ip));
   if (offending) {
-    throw privateBlockReason(parsed.hostname, privateHint);
+    throw privateBlockReason(host, privateHint);
   }
   const chosen = addresses[0]!;
   return { url: parsed, pinned: { address: chosen, family: isIP(chosen) } };
@@ -205,7 +282,7 @@ export async function guardedFetch(rawUrl: string, signal: AbortSignal, headers?
   let target = rawUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const { url, pinned } = await resolveAndValidate(target);
-    const host = url.hostname;
+    const host = bareHost(url);
     if (pinned) pinnedByHost.set(host, pinned);
     try {
       const init: FetchInitWithDispatcher = {
@@ -275,7 +352,7 @@ export function createGuardedFetch(options: { allowPrivate?: boolean; privateHin
   return async (input, init = {}) => {
     const href = typeof input === 'string' ? input : input.href;
     const { url, pinned } = await resolveAndValidate(href, options.allowPrivate === true, options.privateHint);
-    const host = url.hostname;
+    const host = bareHost(url);
     if (pinned) guardedFetchPins.acquire(host, pinned);
     try {
       const guardedInit: FetchInitWithDispatcher = { ...init, redirect: 'manual', dispatcher: guardedFetchAgent };
