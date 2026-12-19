@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, mkdirSync, writeFileSync, rmSync, unlinkSync, renameSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, mkdirSync, writeFileSync, rmSync, unlinkSync, renameSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
@@ -38,6 +38,23 @@ const DISABLED_FILE = '.disabled';
 export function sharedSkillDirs(home = homedir()): string[] {
   if (process.env.MERCURY_SHARED_SKILLS === '0') return [];
   return [join(home, '.agents', 'skills'), join(home, '.claude', 'skills')];
+}
+
+/**
+ * A skill folder can be a symlink to a directory: skill managers (npx skills,
+ * dotfile setups) link shared skills into `~/.agents/skills` instead of
+ * copying them, and `Dirent.isDirectory()` is false for a symlink. Discovery
+ * is read-only either way, so a link to a directory is walked like a directory;
+ * a dangling link or a non-directory target is skipped.
+ */
+function isDirectoryEntry(parentDir: string, entry: import('node:fs').Dirent): boolean {
+  if (entry.isDirectory()) return true;
+  if (!entry.isSymbolicLink()) return false;
+  try {
+    return statSync(join(parentDir, entry.name)).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 /** A shared skill's description for the always-sent list: its first sentence, short. */
@@ -210,7 +227,7 @@ export class SkillLoader {
     if (!existsSync(skillsDir)) return out;
 
     for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {
-      if (!entry.isDirectory() || entry.name.startsWith('_') || entry.name.startsWith('.')) continue;
+      if (!isDirectoryEntry(skillsDir, entry) || entry.name.startsWith('_') || entry.name.startsWith('.')) continue;
       const dir = join(skillsDir, entry.name);
       if (existsSync(join(dir, DISABLED_FILE))) continue;
 
@@ -225,7 +242,7 @@ export class SkillLoader {
         children = readdirSync(dir, { withFileTypes: true });
       } catch { continue; }
       for (const child of children) {
-        if (!child.isDirectory() || child.name.startsWith('_') || child.name.startsWith('.')) continue;
+        if (!isDirectoryEntry(dir, child) || child.name.startsWith('_') || child.name.startsWith('.')) continue;
         const childDir = join(dir, child.name);
         if (existsSync(join(childDir, DISABLED_FILE))) continue;
         const nested = join(childDir, SKILL_FILE);
