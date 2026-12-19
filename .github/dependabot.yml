@@ -1,0 +1,57 @@
+# Dependabot (#227): the October 2026 security release showed how much Mercury depends on the
+# runtime and its transitive tree for decoder-level fixes. Weekly, grouped, and with security
+# updates kept separate so a routine bump cannot hold one up.
+version: 2
+updates:
+  # These are four separate installs: the root package.json declares no `workspaces`, so listing
+  # only "/" would leave ui/, website/ and apps/desktop/ unscanned. `ui/` ships inside the product
+  # through `build:ui`, so its tree is the same exposure as the root's.
+  - package-ecosystem: npm
+    directories:
+      - "/"
+      - "/ui"
+      - "/website"
+      - "/apps/desktop"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One PR per week for routine bumps: a dozen separate PRs would go stale faster than they
+      # can be reviewed.
+      minor-and-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+      # Security fixes land alone, so they never wait behind an unrelated breakage.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  # The desktop shell, the two voice crates and the companion binaries each carry their own
+  # manifest; `plugins/*/companion` cannot be globbed here, so the entries are listed.
+  - package-ecosystem: cargo
+    directories:
+      - "/apps/desktop/src-tauri"
+      - "/crates/mercury-voice"
+      - "/crates/mercury-voice-mobile"
+      - "/plugins/optimus/companion"
+      - "/plugins/whatsapp/companion"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      rust:
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - "*"
