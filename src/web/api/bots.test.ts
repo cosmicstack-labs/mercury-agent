@@ -106,7 +106,7 @@ describe('web bots API — cockpit', () => {
     const sandboxFile = join(manager.store.sandboxDir('publisher'), 'final-report.md');
     mkdirSync(manager.store.sandboxDir('publisher'), { recursive: true });
     writeFileSync(sandboxFile, '# The final report');
-    const delivered = manager.deliver('publisher', sandboxFile);
+    const delivered = await manager.deliver('publisher', sandboxFile);
     expect(delivered.accepted).toBe(true);
 
     // Fleet inbox lists it

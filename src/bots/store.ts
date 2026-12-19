@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readdir as readdirAsync, stat as statAsync, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, join, resolve, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
@@ -218,6 +219,23 @@ export function atomicWrite(filePath: string, content: string, mode: number = 0o
   renameSync(tmp, filePath);
 }
 
+/** The README body of a deliverables folder; one rendering for both writers. */
+function renderDeliverablesIndex(dir: string, files: ReadonlyArray<{ name: string; bytes: number; mtimeMs: number }>): string {
+  const lines = [
+    `# ${basename(dir)} — deliverables`,
+    '',
+    'Finished results from this Mercury bot land here, newest first. Work in progress from the crew (research, drafts, checks) is under `work/`.',
+    '',
+  ];
+  if (files.length === 0) lines.push('_Nothing delivered yet._');
+  else {
+    lines.push('| Delivered | File | Size |', '|---|---|---|');
+    for (const f of files) lines.push(`| ${new Date(f.mtimeMs).toISOString().slice(0, 16).replace('T', ' ')} | ${f.name} | ${f.bytes < 1024 ? f.bytes + ' B' : Math.round(f.bytes / 1024) + ' KB'} |`);
+  }
+  lines.push('', '_Maintained by Mercury. Delete files freely; this index is rewritten on the next delivery._');
+  return lines.join('\n') + '\n';
+}
+
 /**
  * Filesystem store for bot profiles. Fleet structure is PHYSICAL: a crew
  * bot's whole profile lives inside its lead's directory —
@@ -290,19 +308,31 @@ export class BotStore {
         .filter(e => e.isFile() && e.name !== 'README.md' && !e.name.startsWith('.'))
         .map(e => { const st = statSync(join(dir, e.name)); return { name: e.name, bytes: st.size, mtimeMs: st.mtimeMs }; })
         .sort((a, b) => b.mtimeMs - a.mtimeMs);
-      const lines = [
-        `# ${basename(dir)} — deliverables`,
-        '',
-        'Finished results from this Mercury bot land here, newest first. Work in progress from the crew (research, drafts, checks) is under `work/`.',
-        '',
-      ];
-      if (files.length === 0) lines.push('_Nothing delivered yet._');
-      else {
-        lines.push('| Delivered | File | Size |', '|---|---|---|');
-        for (const f of files) lines.push(`| ${new Date(f.mtimeMs).toISOString().slice(0, 16).replace('T', ' ')} | ${f.name} | ${f.bytes < 1024 ? f.bytes + ' B' : Math.round(f.bytes / 1024) + ' KB'} |`);
+      writeFileSync(join(dir, 'README.md'), renderDeliverablesIndex(dir, files), 'utf-8');
+    } catch { /* an index is a convenience, never a failure */ }
+  }
+
+  /**
+   * The same index written off the event loop. Deliveries land in a folder the
+   * owner chose, which can be slow to answer — a network mount, or a macOS
+   * TCC-protected folder such as ~/Documents while the daemon waits for a
+   * grant. Synchronous fs calls there stall the daemon's only thread, so its
+   * HTTP server stops accepting connections; awaiting the same calls leaves it
+   * serving while the filesystem answers.
+   */
+  async writeDeliverablesIndexAsync(dir: string): Promise<void> {
+    try {
+      const entries = await readdirAsync(dir, { withFileTypes: true });
+      const files: Array<{ name: string; bytes: number; mtimeMs: number }> = [];
+      for (const e of entries) {
+        if (!e.isFile() || e.name === 'README.md' || e.name.startsWith('.')) continue;
+        try {
+          const st = await statAsync(join(dir, e.name));
+          files.push({ name: e.name, bytes: st.size, mtimeMs: st.mtimeMs });
+        } catch { /* raced a concurrent delete */ }
       }
-      lines.push('', '_Maintained by Mercury. Delete files freely; this index is rewritten on the next delivery._');
-      writeFileSync(join(dir, 'README.md'), lines.join('\n') + '\n', 'utf-8');
+      files.sort((a, b) => b.mtimeMs - a.mtimeMs);
+      await writeFileAsync(join(dir, 'README.md'), renderDeliverablesIndex(dir, files), 'utf-8');
     } catch { /* an index is a convenience, never a failure */ }
   }
 

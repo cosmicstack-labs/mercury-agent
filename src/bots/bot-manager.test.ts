@@ -1126,9 +1126,9 @@ describe('bot_deliver — final artifact delivery', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('moves a shared-folder artifact into the owner-visible deliverables folder (work/ unless final)', () => {
+  it('moves a shared-folder artifact into the owner-visible deliverables folder (work/ unless final)', async () => {
     const sharedFile = join(root, 'bots', '_shared', 'final-report.md');
-    const result = manager.deliver('researcher', sharedFile);
+    const result = await manager.deliver('researcher', sharedFile);
     expect(result.accepted).toBe(true);
     // Custom bots root → deliverables beside it, never the developer's Documents.
     expect(result.path).toContain(join(root, 'Mercury', 'RESEARCHER', 'work'));
@@ -1138,19 +1138,19 @@ describe('bot_deliver — final artifact delivery', () => {
     expect(existsSync(result.path!)).toBe(true);
   });
 
-  it('rejects files outside the bot\'s writable roots (containment)', () => {
+  it('rejects files outside the bot\'s writable roots (containment)', async () => {
     writeFileSync(join(root, 'escape-me.md'), 'secret');
-    const result = manager.deliver('researcher', join(root, 'escape-me.md'));
+    const result = await manager.deliver('researcher', join(root, 'escape-me.md'));
     expect(result.accepted).toBe(false);
     expect(result.reasonCode).toBe('outside_sandbox');
   });
 
-  it('moves from the bot\'s private sandbox and dedupes delivered names', () => {
+  it('moves from the bot\'s private sandbox and dedupes delivered names', async () => {
     const sandboxFile = join(store.sandboxDir('researcher'), 'draft.md');
-    const first = manager.deliver('researcher', sandboxFile);
+    const first = await manager.deliver('researcher', sandboxFile);
     expect(first.accepted).toBe(true);
     writeFileSync(sandboxFile, 'second body');
-    const second = manager.deliver('researcher', sandboxFile);
+    const second = await manager.deliver('researcher', sandboxFile);
     expect(second.accepted).toBe(true);
     expect(second.path).not.toBe(first.path);
     expect(existsSync(first.path!)).toBe(true);
@@ -1279,7 +1279,7 @@ describe('bot governance (ADR-020)', () => {
     expect(manager.getStatusSummaries().find(s => s.id === 'big')?.needsYou).toBe(false);
   });
 
-  it('deliverables: human names, finals on top, crew under the lead folder, index, and legacy migration', () => {
+  it('deliverables: human names, finals on top, crew under the lead folder, index, and legacy migration', async () => {
     seedBot(store, 'lead', { fleetRole: 'lead' });
     store.update('lead', m => { m.name = 'Article Writer'; });
     manager.addCrew('lead', { id: 'fact-checker', name: 'Fact Checker' });
@@ -1287,10 +1287,10 @@ describe('bot governance (ADR-020)', () => {
     mkdirSync(shared, { recursive: true });
     writeFileSync(join(shared, 'draft-c34-oxide-v2.md'), '# Oxide');
     writeFileSync(join(shared, 'checks.md'), '# checks');
-    const final = manager.deliver('lead', join(shared, 'draft-c34-oxide-v2.md'), { title: 'Oxide Series D explained', final: true });
+    const final = await manager.deliver('lead', join(shared, 'draft-c34-oxide-v2.md'), { title: 'Oxide Series D explained', final: true });
     // Separator-agnostic: Windows runners join with backslashes.
     expect(final.path).toMatch(/Mercury[\\/]Article Writer[\\/]\d{4}-\d{2}-\d{2} Oxide Series D explained\.md$/);
-    const crew = manager.deliver('fact-checker', join(shared, 'checks.md'), { final: true });
+    const crew = await manager.deliver('fact-checker', join(shared, 'checks.md'), { final: true });
     expect(crew.final).toBe(false); // crew never produce finals
     expect(crew.path).toMatch(/Mercury[\\/]Article Writer[\\/]work[\\/]fact-checker[\\/]\d{4}-\d{2}-\d{2} checks\.md$/);
     const index = readFileSync(join(store.deliverablesDir('lead'), 'README.md'), 'utf-8');
