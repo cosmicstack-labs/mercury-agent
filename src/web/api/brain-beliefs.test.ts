@@ -22,7 +22,7 @@ const DAY = 86_400_000;
 interface BeliefJson { id: string; status: string; statement: string; confidence: number; ownerStated: boolean; evidence: Array<{ excerpt: string }> }
 interface MemoryJson { id: string; scope: string; summary: string }
 interface Body {
-  available?: boolean; success?: boolean; error?: string; total?: number; days?: number;
+  available?: boolean; success?: boolean; error?: string; total?: number; days?: number; limit?: number; offset?: number;
   beliefs: BeliefJson[]; pairs: Array<{ a: BeliefJson; b: BeliefJson | null }>; memories: MemoryJson[];
   counts: Record<string, number>; belief: BeliefJson; replaced: BeliefJson; winner: BeliefJson; loser: BeliefJson;
   forgotten: string; memory: MemoryJson | null; summary: string;
@@ -179,6 +179,44 @@ describe.skipIf(!sqliteAvailable)('web brain API — beliefs (ADR-026)', () => {
     expect(restored.memory!.id).not.toBe('legacy-junk-1');
     expect(mem.getRecent(50).some((m) => m.id === restored.memory!.id)).toBe(true);
     expect(mem.beliefs.get(restored.memory!.id)?.status).toBe('confirmed');
+  });
+
+  it('negative and non-numeric limit and offset values cannot bypass the caps', async () => {
+    held('Clampword alpha preference', 'clampword alpha');
+    held('Clampword beta preference', 'clampword beta');
+    held('Clampword gamma preference', 'clampword gamma');
+    // Two more quarantined rows next to the seeded one.
+    const side = new SecondBrainDB(join(root, 'sb.db'));
+    side.init();
+    const now = Date.now();
+    for (const id of ['legacy-junk-2', 'legacy-junk-3']) {
+      side.insert({
+        id, user_key: 'user:owner', type: 'preference', categories: '["general"]', shareable: 0,
+        summary: `Junk row ${id}`, detail: null, scope: 'quarantine',
+        evidence_kind: 'inferred', source: 'conversation', confidence: 0.5, importance: 0.5, durability: 0.5,
+        evidence_count: 1, provenance: null, dismissed: 0, superseded_by: null,
+        created_at: now, updated_at: now, last_seen_at: now, last_used_at: null, last_used_query: null,
+      });
+    }
+    side.close();
+
+    // SQLite reads LIMIT -1 as no limit at all, so -1 must clamp to 1, not pass through.
+    const memory = await jreq(await app.request('/api/brain/memory?limit=-1'));
+    expect(memory.limit).toBe(1);
+    expect(memory.memories).toHaveLength(1);
+    const paged = await jreq(await app.request('/api/brain/memory?limit=2&offset=-100'));
+    expect(paged.offset).toBe(0);
+    expect(paged.memories).toHaveLength(2);
+    expect((await jreq(await app.request('/api/brain/memory/search?q=clampword&limit=-1'))).memories).toHaveLength(1);
+    expect((await jreq(await app.request('/api/brain/beliefs?limit=-1'))).beliefs).toHaveLength(1);
+    expect((await jreq(await app.request('/api/brain/beliefs/learned?limit=-1'))).beliefs).toHaveLength(1);
+    expect((await jreq(await app.request('/api/brain/quarantine?limit=-1'))).memories).toHaveLength(1);
+
+    // A non-numeric limit falls back to the endpoint default instead of reaching SQLite as NaN.
+    const fallback = await app.request('/api/brain/memory?limit=abc');
+    expect(fallback.status).toBe(200);
+    expect((await jreq(fallback)).limit).toBe(50);
+    expect((await jreq(await app.request('/api/brain/beliefs?limit=abc'))).beliefs.length).toBeGreaterThanOrEqual(3);
   });
 
   it('GET /api/brain/memory/:id looks the row up by id, not by text search', async () => {

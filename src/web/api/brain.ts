@@ -83,6 +83,22 @@ function personToJson(p: any) {
   };
 }
 
+/**
+ * A page size from the query string, clamped to [1, cap]. The floor matters:
+ * SQLite reads a negative LIMIT as no limit at all, so `?limit=-1` would
+ * otherwise bypass the cap and return every row. Non-numeric values fall
+ * back to the endpoint default instead of reaching SQLite as NaN.
+ */
+function parseLimit(raw: string | undefined, fallback: number, cap: number): number {
+  const parsed = parseInt(raw || '', 10);
+  return Math.min(Math.max(Number.isFinite(parsed) ? parsed : fallback, 1), cap);
+}
+
+function parseOffset(raw: string | undefined): number {
+  const parsed = parseInt(raw || '', 10);
+  return Number.isFinite(parsed) ? Math.max(parsed, 0) : 0;
+}
+
 const brain = new Hono();
 
 brain.get('/api/brain/status', async (c) => {
@@ -122,8 +138,8 @@ brain.get('/api/brain/shared-learning', async (c) => {
 brain.get('/api/brain/memory', async (c) => {
   const mem = ensureMemory();
   if (mem) {
-    const limit = Math.min(parseInt(c.req.query('limit') || '50'), 200);
-    const offset = parseInt(c.req.query('offset') || '0');
+    const limit = parseLimit(c.req.query('limit'), 50, 200);
+    const offset = parseOffset(c.req.query('offset'));
     const type = c.req.query('type');
     const query = c.req.query('q');
     const scope = c.req.query('scope') || 'conscious';
@@ -151,7 +167,7 @@ brain.get('/api/brain/memory/search', async (c) => {
   const mem = ensureMemory();
   if (mem) {
     const q = c.req.query('q') || '';
-    const limit = Math.min(parseInt(c.req.query('limit') || '20'), 100);
+    const limit = parseLimit(c.req.query('limit'), 20, 100);
     const scope = c.req.query('scope') || 'all';
     const records = scope === 'all' ? mem.searchAll(q, limit) : mem.search(q, limit);
     return c.json({ memories: records.map(memToJson), total: records.length, available: true });
@@ -421,7 +437,7 @@ brain.get('/api/brain/beliefs', async (c) => {
   const statuses = parseList(c.req.query('status'), BELIEF_STATUSES);
   const kinds = parseList(c.req.query('kind'), BELIEF_KINDS);
   const dimension = c.req.query('dimension') || undefined;
-  const limit = Math.min(parseInt(c.req.query('limit') || '200'), 1000);
+  const limit = parseLimit(c.req.query('limit'), 200, 1000);
   const now = Date.now();
   const beliefs = store.list({ statuses, kinds, dimension, limit }).map((b) => beliefToJson(store, b, now));
   return c.json({ beliefs, total: beliefs.length, counts: store.counts(), available: true });
@@ -432,7 +448,7 @@ brain.get('/api/brain/beliefs/learned', async (c) => {
   if (!mem) return c.json({ beliefs: [], total: 0, available: false, error: SQLITE_DEPENDENCY_ERROR }, 503);
   const store = mem.beliefs;
   const days = Math.min(Math.max(parseInt(c.req.query('days') || '7') || 7, 1), 365);
-  const limit = Math.min(parseInt(c.req.query('limit') || '50'), 500);
+  const limit = parseLimit(c.req.query('limit'), 50, 500);
   const now = Date.now();
   const beliefs = store.recentlyLearned(now - days * 86_400_000, limit).map((b) => ({
     ...beliefToJson(store, b, now),
@@ -513,7 +529,7 @@ brain.post('/api/brain/beliefs/:id/correct', async (c) => {
 brain.get('/api/brain/quarantine', async (c) => {
   const mem = ensureMemory();
   if (!mem) return c.json({ memories: [], total: 0, available: false, error: SQLITE_DEPENDENCY_ERROR }, 503);
-  const limit = Math.min(parseInt(c.req.query('limit') || '200'), 1000);
+  const limit = parseLimit(c.req.query('limit'), 200, 1000);
   const memories = mem.listQuarantined(limit).map(memToJson);
   return c.json({ memories, total: memories.length, available: true });
 });
