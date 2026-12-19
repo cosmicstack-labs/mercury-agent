@@ -22,6 +22,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } fr
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { splitShellSegments } from '../capabilities/permissions.js';
+import { blocklistWords } from '../capabilities/shell/normalize.js';
 
 export type BotApprovalMode = 'auto' | 'ask';
 
@@ -154,10 +155,69 @@ function words(segment: string): string[] {
   return segment.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, ' ').split(/\s+/).filter(Boolean);
 }
 
-/** The argument after -c / -e for an interpreter, unquoted. */
-function inlineCode(segment: string): string | null {
-  const m = /^\s*(?:\S*\/)?(python3?|node|deno|bun|perl|ruby|php|bash|sh|zsh|osascript)\b.*?\s-(?:c|e|-eval)\s+(['"])([\s\S]*)\2\s*$/.exec(segment);
-  return m ? m[3] : null;
+/** The argument after -c / -e for an interpreter, unquoted — or null when it runs a file. */
+type InlineCode = { program: string; code: string };
+
+/** Told apart from a shell's `-c` because only a shell's script is read again as a command line. */
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'mksh', 'ash']);
+
+/** The short flag that makes these interpreters run their next word instead of a script file. */
+const INLINE_FLAG: Readonly<Record<string, string>> = {
+  bash: 'c', sh: 'c', zsh: 'c', dash: 'c', ksh: 'c', mksh: 'c', ash: 'c',
+  python: 'c', python3: 'c', perl: 'c', ruby: 'c', php: 'r',
+  node: 'e', nodejs: 'e', deno: 'e', bun: 'e', osascript: 'e',
+};
+
+/** Prefixes that run the words after them as the command; their own options are not the program. */
+const PREFIXES = new Set(['env', 'command', 'exec', 'nohup', 'time', 'nice', 'doas', 'sudo', 'caffeinate', 'stdbuf', 'setsid']);
+const PREFIX_VALUE_FLAGS: Readonly<Record<string, readonly string[]>> = {
+  env: ['-u', '--unset', '-C', '--chdir', '-S', '--split-string'],
+  sudo: ['-u', '-g', '-C', '-p', '-U', '-h', '-r', '-t', '-D', '-R'],
+  nice: ['-n', '--adjustment'],
+  stdbuf: ['-i', '-o', '-e'],
+  caffeinate: ['-t', '-w'],
+};
+
+/**
+ * The code an interpreter runs inline, read the way the shell reads it: quotes already resolved,
+ * `FOO=1` and `env -u X` in front, clustered flags (`bash -lc`, `sh -ec`) and a value glued to its
+ * flag (`python3 -c'…'`) included. A regex over the raw text missed all of those, so
+ * `bash -lc 'git clean -fdx'` was approved as if it were a bare `bash`. Null when the command runs
+ * a script file (or nothing inline), i.e. when there is no inline code to inspect.
+ */
+function inlineCode(segment: string): InlineCode | null {
+  const w = blocklistWords(segment).map((word) => word.text);
+  let i = 0;
+  for (; i < w.length;) {
+    const word = w[i] ?? '';
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) { i++; continue; } // FOO=1 bash -lc '…'
+    const program = word.replace(/^.*\//, '');
+    if (!PREFIXES.has(program)) break;
+    i++;
+    const valueFlags = PREFIX_VALUE_FLAGS[program];
+    while (i < w.length && (w[i] ?? '').startsWith('-')) {
+      const flag = w[i] ?? '';
+      i++;
+      if (valueFlags?.includes(flag)) i++; // env -u NAME bash -lc '…'
+    }
+  }
+  const program = (w[i] ?? '').replace(/^.*\//, '');
+  const flagLetter = INLINE_FLAG[program];
+  if (!flagLetter) return null;
+  const clustered = new RegExp(`^-[a-zA-Z]*${flagLetter}[a-zA-Z]*$`);
+  const glued = new RegExp(`^-[a-zA-Z]*${flagLetter}(.+)$`, 's');
+  for (let j = i + 1; j < w.length; j++) {
+    const word = w[j] ?? '';
+    const m = glued.exec(word);
+    if (clustered.test(word)) return { program, code: w[j + 1] ?? '' };
+    if (m) return { program, code: m[1] ?? '' };
+    const long = flagLetter === 'e' ? /^--(?:eval|print)=([\s\S]+)$/.exec(word) : null;
+    if (long) return { program, code: long[1] ?? '' };
+    if (program === 'node' || program === 'nodejs' || program === 'bun' || program === 'deno') {
+      if (word === '--eval' || word === '--print') return { program, code: w[j + 1] ?? '' };
+    }
+  }
+  return null;
 }
 
 const VERBS_NEVER = /^(sudo|doas|su|rm|rmdir|unlink|shred|srm|wipe|dd|mkfs(\..*)?|fdisk|diskutil|kill|pkill|killall|launchctl|crontab|chflags|sendmail|mail|mailx|mutt|passwd|chsh|visudo|security|csrutil|nvram|systemctl|service)$/;
@@ -195,10 +255,10 @@ function irreversibleSegment(segment: string, ctx: AutoContext): string | null {
   if (w.slice(1).some((x) => SUBCOMMANDS_NEVER.test(x))) return `"${w.slice(1).find((x) => SUBCOMMANDS_NEVER.test(x))}" deletes or destroys`;
   if (/\b(DROP\s+(TABLE|DATABASE|SCHEMA|INDEX|USER)|TRUNCATE\s+TABLE|DELETE\s+FROM|ALTER\s+TABLE\s+\S+\s+DROP)\b/i.test(segment)) return 'it deletes database data';
   if ((verb === 'chmod' || verb === 'chown' || verb === 'chgrp') && w.some((x) => /^-[a-zA-Z]*R/.test(x))) return 'recursive permission changes';
-  const code = inlineCode(segment);
-  if (code !== null) {
-    if (/^(bash|sh|zsh)$/.test(verb)) return irreversibleCommand(code, ctx);
-    if (DESTRUCTIVE_CODE.test(code)) return 'inline code that deletes files or runs other commands';
+  const inline = inlineCode(segment);
+  if (inline) {
+    if (SHELLS.has(inline.program)) return irreversibleCommand(inline.code, ctx);
+    if (DESTRUCTIVE_CODE.test(inline.code)) return 'inline code that deletes files or runs other commands';
   }
   // Overwrites: a `>` redirect, or mv/cp onto a file that already exists, lose
   // its contents — back the file up first so it can be restored.
