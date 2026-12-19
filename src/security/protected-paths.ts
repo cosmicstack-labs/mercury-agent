@@ -60,8 +60,19 @@ export function protectedReason(path: string, remote: boolean): string | null {
   return null;
 }
 
-/** Mercury's login credentials: never touched by its own tools (a prompt-injected agent can't read or plant a token). */
-const AGENT_DENIED = ['devices.json', 'web-config.json', 'web-sessions.json', 'attach-token', 'remote.json', 'security'];
+/**
+ * Mercury's login credentials: never touched by its own tools (a prompt-injected
+ * agent can't read or plant a token).
+ *
+ * Derived from MERCURY_SECRETS rather than copied, minus the two config files:
+ * changing mercury.yaml or .env still asks the owner (confirmConfigWrite), so
+ * the owner may hand those over deliberately. Every other entry holds a token.
+ * The copy this used to be is how chatgpt-session.json and github-session.json —
+ * an access token, plus a refresh token for ChatGPT — stayed readable by
+ * read_file after the web file endpoints already refused them.
+ */
+const CONFIG_FILES_THE_OWNER_MAY_EDIT = new Set(['mercury.yaml', '.env']);
+const AGENT_DENIED = MERCURY_SECRETS.filter((name) => !CONFIG_FILES_THE_OWNER_MAY_EDIT.has(name));
 
 export function isMercuryCredentialPath(path: string): boolean {
   const real = realPathOf(path);
