@@ -4,6 +4,7 @@ import { guardedFetch } from '../../utils/ssrf.js';
 import { formatResults, searchQueryFromUrl, webSearch } from './web-search.js';
 
 const MAX_CONTENT_LENGTH = 15000;
+const FETCH_TIMEOUT_MS = 30000;
 
 // Decoded bytes we are willing to hold for one page. A small gzip body can expand thousands of
 // times its size, so this cap has to apply to what arrives, not to what is finally shown: reading
@@ -155,13 +156,12 @@ export function createFetchUrlTool(opts: { isResearchMode: () => boolean } = { i
         }
       }
 
+      // The timer has to outlive the body read: a server that sends headers and then stalls
+      // would otherwise hold the turn open forever.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
       try {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 30000);
-
         const resp = await guardedFetch(url, controller.signal, FETCH_HEADERS);
-
-        clearTimeout(timeout);
 
         if (!resp.ok) {
           return `HTTP ${resp.status} ${resp.statusText} for ${url}`;
@@ -194,9 +194,11 @@ export function createFetchUrlTool(opts: { isResearchMode: () => boolean } = { i
           : body;
       } catch (err: any) {
         if (err.name === 'AbortError') {
-          return `Request to ${url} timed out after 30 seconds.`;
+          return `Request to ${url} timed out after ${FETCH_TIMEOUT_MS / 1000} seconds.`;
         }
         return `Error fetching ${url}: ${err.message}`;
+      } finally {
+        clearTimeout(timeout);
       }
     },
   });
