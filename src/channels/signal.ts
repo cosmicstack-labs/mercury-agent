@@ -376,9 +376,12 @@ export class SignalChannel extends BaseChannel {
         this.sendToTarget('Permission settings are admin-only.', source);
         return;
       }
-      this.askPermissionMode(`signal:${source}`).then((mode) => {
+      const permTarget = this.config.channels.signal.mode === 'group' && this.config.channels.signal.groupId
+        ? `signal:${this.config.channels.signal.groupId}`
+        : `signal:${source}`;
+      this.askPermissionMode(permTarget).then((mode) => {
         this.permissionModes.set(source, mode);
-        if (this.onPermissionMode) this.onPermissionMode(mode, `signal:${source}`);
+        if (this.onPermissionMode) this.onPermissionMode(mode, permTarget);
       }).catch(logFailure('signal', 'asking for the permission mode', 'warn'));
       return;
     }
@@ -402,12 +405,19 @@ export class SignalChannel extends BaseChannel {
       this.permissionModes.set(source, 'ask-me');
     }
 
-    const pending = this.pendingReplies.get(source);
+    const pendingKey = this.pendingReplies.has(effectiveSource)
+      ? effectiveSource
+      : (this.pendingReplies.has(source)
+        ? source
+        : (groupId && this.isAdmin(effectiveSource) && this.pendingReplies.has(groupId)
+          ? groupId
+          : undefined));
+    const pending = pendingKey ? this.pendingReplies.get(pendingKey) : undefined;
     if (pending && text) {
       const normalized = normalizeReply(text);
-      if (AFFIRMATIVE.has(normalized) || ALWAYS_WORDS.has(normalized) || NEGATIVE.has(normalized)) {
+      if (AFFIRMATIVE.has(normalized) || ALWAYS_WORDS.has(normalized) || NEGATIVE.has(normalized) || normalized === 'ask-me') {
         clearTimeout(pending.timeout);
-        this.pendingReplies.delete(source);
+        this.pendingReplies.delete(pendingKey!);
         pending.resolve(normalized);
         return;
       }

@@ -172,4 +172,51 @@ describe('Signal group mode — only the configured group is processed', () => {
     (ch as any).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'wrong place', groupId: 'group-xyz' }));
     expect(emitted).toHaveLength(0);
   });
+
+  it('resolves group-scoped pending approval when admin replies yes or always', async () => {
+    const { ch, emitted } = makeChannel(makeConfig('group'));
+    (ch as any).rpc = { sendMessage: async () => true };
+
+    const p1 = ch.askPermission('Write file?', `signal:${GROUP_ID}`);
+    await new Promise((r) => setTimeout(r, 0));
+    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'yes', groupId: GROUP_ID }));
+    expect(await p1).toBe('yes');
+    expect(emitted).toHaveLength(0);
+
+    const p2 = ch.askPermission('Write file?', `signal:${GROUP_ID}`);
+    await new Promise((r) => setTimeout(r, 0));
+    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'always', groupId: GROUP_ID }));
+    expect(await p2).toBe('always');
+    expect(emitted).toHaveLength(0);
+  });
+
+  it('resolves group-scoped /permissions prompt when admin replies ask-me or allow-all', async () => {
+    const { ch, emitted } = makeChannel(makeConfig('group'));
+    (ch as any).rpc = { sendMessage: async () => true };
+
+    const p1 = ch.askPermissionMode(`signal:${GROUP_ID}`);
+    await new Promise((r) => setTimeout(r, 0));
+    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'ask-me', groupId: GROUP_ID }));
+    expect(await p1).toBe('ask-me');
+    expect(emitted).toHaveLength(0);
+
+    const p2 = ch.askPermissionMode(`signal:${GROUP_ID}`);
+    await new Promise((r) => setTimeout(r, 0));
+    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'allow-all', groupId: GROUP_ID }));
+    expect(await p2).toBe('allow-all');
+    expect(emitted).toHaveLength(0);
+  });
+
+  it('does not allow a non-admin member to resolve a group-scoped permission prompt', async () => {
+    const { ch, emitted } = makeChannel(makeConfig('group'));
+    (ch as any).rpc = { sendMessage: async () => true };
+
+    const p = ch.askPermission('Write file?', `signal:${GROUP_ID}`);
+    await new Promise((r) => setTimeout(r, 0));
+    (ch as any).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'yes', groupId: GROUP_ID }));
+    expect(emitted).toHaveLength(1);
+
+    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'no', groupId: GROUP_ID }));
+    expect(await p).toBe('no');
+  });
 });
