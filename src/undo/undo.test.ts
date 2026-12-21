@@ -20,7 +20,7 @@ const root = await vi.hoisted(async () => {
 import { vi } from 'vitest';
 const journal = await import('./journal.js');
 const { beginTaskJournal, finishTaskJournal, listTasks, noteUndoable, recordBeforeChange, recordCreation, recordGitHead } = journal;
-const { planUndo, undoTask, describeUndo } = await import('./undo.js');
+const { planUndo, undoTask, describeUndo, describePlan } = await import('./undo.js');
 const { commandTargets, recordCommand } = await import('./shell-targets.js');
 const { splitShellSegments } = await import('../capabilities/permissions.js');
 const { runInTurnScope } = await import('../utils/turn-scope.js');
@@ -367,6 +367,25 @@ describe('robustness', () => {
     expect(t('rsync -a photos/ backup')).toEqual([join(d, 'backup')]);
     expect(t('rsync a.txt b.txt')).toEqual([join(d, 'b.txt')]);
     expect(commandTargets('rsync -a photos user@host:/srv', d, splitShellSegments).opaque.length).toBe(1);
+  });
+});
+
+describe('the plan and report as text', () => {
+  it('shows control characters in a path instead of starting a line with them', () => {
+    const dir = join(root, 'odd names');
+    const task = { id: 'mx0-000000', title: 'tidy', channelType: 'web', channelId: 'chat-1', startedAt: 0, paths: [], git: [], notes: [] };
+    const skipped = [{ path: join(dir, 'd\ne'), why: 'changed again after the task' }];
+    const plan = describePlan({ task, restore: [join(dir, 'a\nPut back: everything')], remove: [join(dir, 'b\r\x1b[2Kc')], skipped, git: ['commits in /repo\nx stay: already pushed'], notes: [] });
+    const report = describeUndo({ task, restored: [join(dir, 'a\nPut back: everything')], removed: [], skipped, git: [], notes: [] });
+
+    expect(plan.split('\n')).toHaveLength(5);
+    expect(plan).toContain('a\\x0aPut back: everything');
+    expect(plan).toContain('b\\x0d\\x1b[2Kc');
+    expect(plan).toContain('Commits in /repo\\x0ax stay: already pushed.');
+    expect(plan).toContain('d\\x0ae (changed again after the task)');
+    expect(report.split('\n')).toHaveLength(3);
+    expect(`${plan}${report}`).not.toContain('\r');
+    expect(`${plan}${report}`).not.toContain('\x1b');
   });
 });
 

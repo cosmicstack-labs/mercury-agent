@@ -151,8 +151,8 @@ export function describeUndo(r: UndoReport): string {
   const lines = [`Undid "${r.task.title.slice(0, 80)}".`];
   if (r.restored.length) lines.push(`Put back: ${list(r.restored)}`);
   if (r.removed.length) lines.push(`Removed what it created: ${list(r.removed)}`);
-  for (const g of r.git) lines.push(g.charAt(0).toUpperCase() + g.slice(1) + '.');
-  for (const s of r.skipped) lines.push(`Left as is: ${s.path} (${s.why})`);
+  for (const g of r.git) lines.push(visible(g.charAt(0).toUpperCase() + g.slice(1)) + '.');
+  for (const s of r.skipped) lines.push(`Left as is: ${visible(s.path)} (${visible(s.why)})`);
   if (r.notes.length) lines.push(`Can't be undone: ${r.notes.join('; ')}`);
   if (!r.restored.length && !r.removed.length && !r.git.some((g) => g.startsWith('took back'))) lines[0] = `Nothing could be undone for "${r.task.title.slice(0, 80)}".`;
   return lines.join('\n');
@@ -163,8 +163,8 @@ export function describePlan(p: UndoPlan): string {
   const lines = [`Undo "${p.task.title.slice(0, 80)}"?`];
   if (p.restore.length) lines.push(`Put back: ${list(p.restore)}`);
   if (p.remove.length) lines.push(`Remove what it created: ${list(p.remove)}`);
-  for (const g of p.git) lines.push(g.charAt(0).toUpperCase() + g.slice(1) + '.');
-  for (const s of p.skipped) lines.push(`Left as is: ${s.path} (${s.why})`);
+  for (const g of p.git) lines.push(visible(g.charAt(0).toUpperCase() + g.slice(1)) + '.');
+  for (const s of p.skipped) lines.push(`Left as is: ${visible(s.path)} (${visible(s.why)})`);
   if (p.notes.length) lines.push(`Can't be undone: ${p.notes.join('; ')}`);
   return lines.join('\n');
 }
@@ -174,7 +174,11 @@ function list(paths: string[]): string {
   const home = homedir();
   const tidy = (p: string) => (p === home || p.startsWith(home + sep) ? `~${p.slice(home.length)}` : p);
   const folders = new Set(paths.map((p) => dirname(p)));
-  const names = folders.size === 1 ? paths.map((p) => basename(p)) : paths.map(tidy);
+  const names = (folders.size === 1 ? paths.map((p) => basename(p)) : paths.map(tidy)).map(visible);
   const shown = names.slice(0, 8).join(', ') + (names.length > 8 ? ` and ${names.length - 8} more` : '');
-  return folders.size === 1 ? `${shown} (in ${tidy([...folders][0])})` : shown;
+  return folders.size === 1 ? `${shown} (in ${visible(tidy([...folders][0]))})` : shown;
+}
+
+function visible(text: string): string {
+  return text.replace(/\p{Cc}/gu, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
 }
