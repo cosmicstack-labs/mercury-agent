@@ -4,11 +4,30 @@
         <title>Mercury Blog</title>
         <link>https://mercuryagent.sh/blog</link>
         <description>News, engineering notes and field reports from the team building Mercury.</description>
-        <lastBuildDate>Wed, 16 Dec 2026 00:00:00 GMT</lastBuildDate>
+        <lastBuildDate>Mon, 21 Dec 2026 00:00:00 GMT</lastBuildDate>
         <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
         <generator>https://github.com/jpmonette/feed</generator>
         <language>en</language>
         <copyright>© 2026 Cosmic Stack</copyright>
+        <item>
+            <title><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
+            <link>https://mercuryagent.sh/blog/mercury-agent-features</link>
+            <guid>https://mercuryagent.sh/blog/mercury-agent-features</guid>
+            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></description>
+            <category>Product</category>
+            <category>AI Agents</category>
+            <category>Self-Hosted AI</category>
+        </item>
+        <item>
+            <title><![CDATA[What Is Mercury Code? How Mercury Handles Coding Tasks]]></title>
+            <link>https://mercuryagent.sh/blog/what-is-mercury-code</link>
+            <guid>https://mercuryagent.sh/blog/what-is-mercury-code</guid>
+            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Mercury Code is Mercury Agent's coding environment. See how its workspace, planning, execution, verification, Git, sub-agents and Undo work together.]]></description>
+            <category>Engineering</category>
+            <category>Product</category>
+        </item>
         <item>
             <title><![CDATA[What is a soul-driven AI agent?]]></title>
             <link>https://mercuryagent.sh/blog/soul-driven-ai-agent</link>

@@ -2,12 +2,39 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://mercuryagent.sh/blog</id>
     <title>Mercury Blog</title>
-    <updated>2026-12-16T00:00:00.000Z</updated>
+    <updated>2026-12-21T00:00:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://mercuryagent.sh/blog"/>
     <subtitle>News, engineering notes and field reports from the team building Mercury.</subtitle>
     <icon>https://mercuryagent.sh/img/logo-light.png</icon>
     <rights>© 2026 Cosmic Stack</rights>
+    <entry>
+        <title type="html"><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
+        <id>https://mercuryagent.sh/blog/mercury-agent-features</id>
+        <link href="https://mercuryagent.sh/blog/mercury-agent-features"/>
+        <updated>2026-12-21T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="AI Agents" term="AI Agents"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[What Is Mercury Code? How Mercury Handles Coding Tasks]]></title>
+        <id>https://mercuryagent.sh/blog/what-is-mercury-code</id>
+        <link href="https://mercuryagent.sh/blog/what-is-mercury-code"/>
+        <updated>2026-12-21T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Mercury Code is Mercury Agent's coding environment. See how its workspace, planning, execution, verification, Git, sub-agents and Undo work together.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Engineering" term="Engineering"/>
+        <category label="Product" term="Product"/>
+    </entry>
     <entry>
         <title type="html"><![CDATA[What is a soul-driven AI agent?]]></title>
         <id>https://mercuryagent.sh/blog/soul-driven-ai-agent</id>
