@@ -33,7 +33,7 @@ import { createProvider } from '../providers/registry.js';
 import type { BaseProvider } from '../providers/base.js';
 import { Lifecycle } from './lifecycle.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { beginTaskJournal, describeTask, finishTaskJournal } from '../undo/journal.js';
+import { beginTaskJournal, describeTask, finishTaskJournal, recoverJournals } from '../undo/journal.js';
 import { BlockCounter, autoSteps, claimAutoStepsForTurn, currentAutoCall, noteAutoBlock, reviewAction, triageAction } from '../security/auto-mode.js';
 import { runInTurnScope } from '../utils/turn-scope.js';
 import { claimToolImagesForTurn } from '../capabilities/tool-images.js';
@@ -3565,6 +3565,7 @@ export class Agent {
     this.governor.start(() => this.governedTurns());
 
     if (!this.terminalOnly) {
+      try { recoverJournals(); } catch (err) { logger.debug({ err }, 'Undo: could not finish tasks cut short by a crash'); }
       const recovered = this.workLedger.recoverInterrupted();
       for (const entry of recovered) this.queueMessage(entry.message, entry.key);
       await this.replayUndeliveredResponses();
