@@ -389,6 +389,90 @@ describe('the plan and report as text', () => {
   });
 });
 
+describe('undoing a task again', () => {
+  it('lets a task be undone again when nothing was put back', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'a.txt'), 'v1');
+    const m = await task(() => {
+      recordBeforeChange(join(d, 'a.txt'));
+      writeFileSync(join(d, 'a.txt'), 'v2 by Mercury');
+    });
+    writeFileSync(join(d, 'a.txt'), 'v3 by the owner');
+    const first = undoTask(m!.id);
+    if ('error' in first) throw new Error(first.error);
+    expect(describeUndo(first)).toMatch(/^Nothing could be undone/);
+    expect(journal.loadTask(m!.id)!.undoResult).toBe('nothing');
+    expect(journal.undoneLabel(journal.loadTask(m!.id)!)).toBe('nothing could be undone');
+
+    writeFileSync(join(d, 'a.txt'), 'v2 by Mercury');
+    const second = undoTask(m!.id);
+    if ('error' in second) throw new Error(second.error);
+    expect(second.restored).toEqual([join(d, 'a.txt')]);
+    expect(readFileSync(join(d, 'a.txt'), 'utf8')).toBe('v1');
+    expect(journal.undoneLabel(journal.loadTask(m!.id)!)).toBe('undone');
+    expect(undoTask(m!.id)).toEqual({ error: 'This task was already undone.' });
+  });
+
+  it('keeps the copies the first attempt made', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'a.txt'), 'a v1');
+    writeFileSync(join(d, 'b.txt'), 'b v1');
+    const m = await task(() => {
+      recordBeforeChange(join(d, 'b.txt'));
+      writeFileSync(join(d, 'b.txt'), 'b v2');
+      recordBeforeChange(join(d, 'a.txt'));
+      writeFileSync(join(d, 'a.txt'), 'a v2');
+    });
+    const taskDir = join(journal.undoRoot(), m!.id);
+    rmSync(join(taskDir, m!.paths.find((e) => e.path === join(d, 'a.txt'))!.snapshot!));
+    writeFileSync(join(d, 'b.txt'), 'b v3 by the owner');
+    const first = undoTask(m!.id);
+    if ('error' in first) throw new Error(first.error);
+    expect(first.skipped.map((s) => s.path)).toEqual([join(d, 'b.txt'), join(d, 'a.txt')]);
+    expect(readFileSync(join(taskDir, 'undone', '0'), 'utf8')).toBe('a v2');
+
+    writeFileSync(join(d, 'b.txt'), 'b v2');
+    const second = undoTask(m!.id);
+    if ('error' in second) throw new Error(second.error);
+    expect(readFileSync(join(d, 'b.txt'), 'utf8')).toBe('b v1');
+    expect(readFileSync(join(taskDir, 'undone', '0'), 'utf8')).toBe('a v2');
+    expect(journal.undoneLabel(journal.loadTask(m!.id)!)).toBe('partly undone');
+  });
+
+  it('a task partly undone stays undone', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'a.txt'), 'a v1');
+    writeFileSync(join(d, 'b.txt'), 'b v1');
+    const m = await task(() => {
+      recordBeforeChange(join(d, 'a.txt'));
+      writeFileSync(join(d, 'a.txt'), 'a v2');
+      recordBeforeChange(join(d, 'b.txt'));
+      writeFileSync(join(d, 'b.txt'), 'b v2');
+    });
+    writeFileSync(join(d, 'b.txt'), 'b v3 by the owner');
+    undoTask(m!.id);
+    expect(readFileSync(join(d, 'a.txt'), 'utf8')).toBe('a v1');
+    expect(journal.undoneLabel(journal.loadTask(m!.id)!)).toBe('partly undone');
+    expect(planUndo(m!.id)).toEqual({ error: 'This task was already undone.' });
+  });
+
+  it('a task undone before the result was kept stays undone', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'a.txt'), 'v1');
+    const m = await task(() => {
+      recordBeforeChange(join(d, 'a.txt'));
+      writeFileSync(join(d, 'a.txt'), 'v2 by Mercury');
+    });
+    writeFileSync(join(d, 'a.txt'), 'v3 by the owner');
+    undoTask(m!.id);
+    const saved = journal.loadTask(m!.id)!;
+    delete saved.undoResult;
+    journal.saveTask(saved);
+    expect(journal.undoneLabel(saved)).toBe('undone');
+    expect(planUndo(m!.id)).toEqual({ error: 'This task was already undone.' });
+  });
+});
+
 function await_import() {
   return {
     recoverJournals: (now?: number) => journal.recoverJournals(now),
