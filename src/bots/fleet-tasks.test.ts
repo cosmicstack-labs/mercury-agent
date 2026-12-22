@@ -174,12 +174,12 @@ describe('fleet tasks (ADR-021)', () => {
       seen.push(last);
       if (last.includes('Research Oxide')) {
         const f = join(store.sandboxDir('alpha'), 'dossier.md'); mkdirSync(store.sandboxDir('alpha'), { recursive: true }); writeFileSync(f, '# dossier');
-        const d = manager.deliver('alpha', f, { title: 'Oxide dossier' });
+        const d = await manager.deliver('alpha', f, { title: 'Oxide dossier' });
         return reply(`Research done. Delivered ${d.path}`);
       }
       if (last.includes('Draft from')) {
         const f = join(store.sandboxDir('beta'), 'piece.md'); mkdirSync(store.sandboxDir('beta'), { recursive: true }); writeFileSync(f, '# piece');
-        const d = manager.deliver('beta', f, { title: 'Oxide explained' });
+        const d = await manager.deliver('beta', f, { title: 'Oxide explained' });
         // The delivery is reported through the trace in production; here the
         // wrapper is bypassed, so hand the path back through the journal
         // shape the task reads: the summary.
