@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
@@ -411,6 +411,23 @@ describe('undoing a task again', () => {
     expect(readFileSync(join(d, 'a.txt'), 'utf8')).toBe('v1');
     expect(journal.undoneLabel(journal.loadTask(m!.id)!)).toBe('undone');
     expect(undoTask(m!.id)).toEqual({ error: 'This task was already undone.' });
+  });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('names a file it could not read, and undoes it once it can', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'a.txt'), 'v1');
+    const m = await task(() => {
+      recordBeforeChange(join(d, 'a.txt'));
+      writeFileSync(join(d, 'a.txt'), 'v2 by Mercury');
+    });
+    chmodSync(join(d, 'a.txt'), 0o000);
+    const first = undoTask(m!.id);
+    if ('error' in first) throw new Error(first.error);
+    expect(first.skipped).toEqual([{ path: join(d, 'a.txt'), why: "couldn't read it: it may be open in another program" }]);
+    chmodSync(join(d, 'a.txt'), 0o644);
+    const second = undoTask(m!.id);
+    if ('error' in second) throw new Error(second.error);
+    expect(readFileSync(join(d, 'a.txt'), 'utf8')).toBe('v1');
   });
 
   it('keeps the copies the first attempt made', async () => {

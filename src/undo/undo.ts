@@ -40,8 +40,10 @@ const depth = (p: string) => p.split(/[\\/]/).length;
 /** Why a recorded path can't be put back, or null when it can. */
 function blocker(e: PathEntry): string | null {
   if (e.tooBig) return e.notKept ?? 'too large to have kept a copy';
-  if (e.after !== undefined && fingerprint(e.path) !== e.after) return 'changed again after the task';
-  return null;
+  if (e.after === undefined) return null;
+  const now = fingerprint(e.path);
+  if (now === e.after) return null;
+  return now === 'file:?' ? "couldn't read it: it may be open in another program" : 'changed again after the task';
 }
 
 /** Why a task's commits can't be taken back, or null. */
