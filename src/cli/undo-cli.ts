@@ -1,6 +1,6 @@
 import type { Command } from 'commander';
 import chalk from 'chalk';
-import { describeTask, KEEP_MS, listTasks, recoverJournals } from '../undo/journal.js';
+import { describeTask, KEEP_MS, listTasks, recoverJournals, undoneLabel } from '../undo/journal.js';
 import { describePlan, describeUndo, planUndo, undoTask } from '../undo/undo.js';
 import { sanitizeTerminalText } from '../ui/mercury-transcript.js';
 import { logger } from '../utils/logger.js';
@@ -42,7 +42,7 @@ export function registerUndoCli(program: Command): void {
       for (const t of tasks) {
         const title = sanitizeTerminalText(t.title).slice(0, 60);
         const ago = formatAgo(new Date(t.startedAt).toISOString());
-        console.log(`  ${chalk.white(t.id)}  ${title}` + chalk.dim(`  · ${describeTask(t)} · ${ago}${t.undoneAt ? ' · undone' : ''}`));
+        console.log(`  ${chalk.white(t.id)}  ${title}` + chalk.dim(`  · ${describeTask(t)} · ${ago}${t.undoneAt ? ` · ${undoneLabel(t)}` : ''}`));
       }
       console.log('');
       console.log(chalk.dim('  Undo one with: mercury undo <task-id>'));

@@ -5,7 +5,7 @@ import { describePlan, describeUndo, planUndo, undoTask } from '../../undo/undo.
 /**
  * Undo (ADR-054): rewind what a task changed, from Desktop and the phone apps.
  *
- *   GET  /api/undo/tasks[?channelId=…]  → { tasks: [{ id, title, summary, channelType, channelId, startedAt, undoneAt }] } newest first
+ *   GET  /api/undo/tasks[?channelId=…]  → { tasks: [{ id, title, summary, channelType, channelId, startedAt, undoneAt, undoResult }] } newest first
  *   GET  /api/undo/tasks/:id            → what undoing it would do: { text, restore, remove, skipped, git, notes }
  *   POST /api/undo/tasks/:id            → what it did: { text, restored, removed, skipped, git, notes }
  */
@@ -20,6 +20,7 @@ function row(t: TaskManifest) {
     channelId: t.channelId,
     startedAt: new Date(t.startedAt).toISOString(),
     undoneAt: t.undoneAt ? new Date(t.undoneAt).toISOString() : null,
+    undoResult: t.undoResult ?? null,
   };
 }
 

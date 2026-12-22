@@ -60,7 +60,7 @@ import { publishStatus, updateCliProviderStatus } from '../provider-status.js';
 import { whatsNewText } from '../../utils/whats-new.js';
 import { formatMcpChatStatus } from '../../capabilities/mcp/admin.js';
 import { FORGET_THAT_RE, MEMORY_SUBCOMMAND_HELP, handleBeliefCommand } from './memory-commands.js';
-import { describeTask, listTasks, type TaskManifest } from '../../undo/journal.js';
+import { describeTask, listTasks, undoneLabel, type TaskManifest } from '../../undo/journal.js';
 import { describePlan, describeUndo, planUndo, undoTask } from '../../undo/undo.js';
 
 /**
@@ -141,7 +141,7 @@ async function handleUndoCommand(agent: Agent, channel: NonNullable<ReturnType<A
   const tasks = listTasks({ channelType, channelId });
   if (arg === 'list') {
     if (!tasks.length) { await channel.send('Nothing to undo in this chat: no task here changed files in the last two weeks.', channelId); return; }
-    const lines = tasks.slice(0, 10).map((t, i) => `${i + 1}. ${t.title.slice(0, 60)} — ${describeTask(t)} · ${ago(Date.now() - t.startedAt)}${t.undoneAt ? ' · undone' : ''}`);
+    const lines = tasks.slice(0, 10).map((t, i) => `${i + 1}. ${t.title.slice(0, 60)} — ${describeTask(t)} · ${ago(Date.now() - t.startedAt)}${t.undoneAt ? ` · ${undoneLabel(t)}` : ''}`);
     await channel.send(`Tasks you can undo (newest first):\n${lines.join('\n')}\n\n/undo undoes the last one, /undo <number> another.`, channelId);
     return;
   }

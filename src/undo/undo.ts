@@ -12,7 +12,7 @@
  * undone/ folder, so the undo can itself be reversed by hand.
  */
 import { execFileSync } from 'node:child_process';
-import { chmodSync, lstatSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { cloneFile, cloneTree, fingerprint, loadTask, saveTask, undoRoot, type PathEntry, type TaskManifest } from './journal.js';
@@ -65,7 +65,7 @@ function gitBlocker(repo: string, headBefore: string, headAfter: string): string
 export function planUndo(id: string): UndoPlan | { error: string } {
   const task = loadTask(id);
   if (!task) return { error: 'No such task to undo.' };
-  if (task.undoneAt) return { error: 'This task was already undone.' };
+  if (task.undoneAt && task.undoResult !== 'nothing') return { error: 'This task was already undone.' };
   if (!task.finishedAt) return { error: 'This task is still running. Undo it once it has finished.' };
   const skipped: UndoReport['skipped'] = [];
   const restore: string[] = [];
@@ -128,7 +128,7 @@ export function undoTask(id: string, now = Date.now()): UndoReport | { error: st
 
   const skippedPaths = new Set(plan.skipped.map((s) => s.path));
   const entries = task.paths.filter((e) => !skippedPaths.has(e.path));
-  let n = 0;
+  let n = keptCount(taskDir);
   for (const e of entries) {
     try { keepCurrent(taskDir, e.path, n++); } catch { /* best effort */ }
   }
@@ -142,8 +142,17 @@ export function undoTask(id: string, now = Date.now()): UndoReport | { error: st
   }
 
   task.undoneAt = now;
+  task.undoResult = undidNothing(report) ? 'nothing' : report.skipped.length || report.git.some((g) => !g.startsWith('took back')) ? 'partial' : 'all';
   try { saveTask(task); } catch { /* the files are back either way */ }
   return report;
+}
+
+function keptCount(taskDir: string): number {
+  try { return readdirSync(join(taskDir, 'undone')).length; } catch { return 0; }
+}
+
+function undidNothing(r: UndoReport): boolean {
+  return !r.restored.length && !r.removed.length && !r.git.some((g) => g.startsWith('took back'));
 }
 
 /** The owner-facing summary of an undo. */
@@ -154,7 +163,7 @@ export function describeUndo(r: UndoReport): string {
   for (const g of r.git) lines.push(visible(g.charAt(0).toUpperCase() + g.slice(1)) + '.');
   for (const s of r.skipped) lines.push(`Left as is: ${visible(s.path)} (${visible(s.why)})`);
   if (r.notes.length) lines.push(`Can't be undone: ${r.notes.join('; ')}`);
-  if (!r.restored.length && !r.removed.length && !r.git.some((g) => g.startsWith('took back'))) lines[0] = `Nothing could be undone for "${r.task.title.slice(0, 80)}".`;
+  if (undidNothing(r)) lines[0] = `Nothing could be undone for "${r.task.title.slice(0, 80)}".`;
   return lines.join('\n');
 }
 
