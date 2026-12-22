@@ -73,7 +73,7 @@
     "better-sqlite3": "^12.9.0"
   },
   "devDependencies": {
-    "@ai-sdk/amazon-bedrock": "^4.0.107",
+    "@ai-sdk/amazon-bedrock": "^5.0.168",
     "@ai-sdk/anthropic": "^3.0.71",
     "@ai-sdk/deepseek": "^2.0.29",
     "@ai-sdk/openai": "^3.0.53",
