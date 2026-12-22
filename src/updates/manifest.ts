@@ -90,9 +90,13 @@ export function compareVersions(a: string, b: string): number {
 
 /** Does `version` satisfy every comparator in `range` ("<1.5.0", ">=1.4 <1.5", "=1.4.2")? Empty matches all. */
 export function versionMatches(version: string, range?: string | null): boolean {
-  const comparators = String(range ?? '').trim().split(/\s+/).filter(Boolean);
+  const comparators = String(range ?? '')
+    .trim()
+    .replace(/(>=|<=|>|<|=)\s+/g, '$1')
+    .split(/\s+/)
+    .filter(Boolean);
   for (const c of comparators) {
-    const m = /^(>=|<=|>|<|=)?\s*v?(\d[\w.\-+]*)$/.exec(c);
+    const m = /^(>=|<=|>|<|=)?v?(\d[\w.\-+]*)$/.exec(c);
     if (!m) return false; // a range we can't read applies to nobody
     const cmp = compareVersions(version, m[2]);
     const op = m[1] ?? '=';
@@ -197,9 +201,15 @@ export function requiredFor(manifest: UpdateManifest | null, app: UpdateApp, ver
 /** Messages for this app and version that are live now. */
 export function messagesFor(manifest: UpdateManifest | null, app: UpdateApp, version: string, now = Date.now()): ManifestMessage[] {
   return (manifest?.messages ?? []).filter((m) => {
-    if (m.apps && m.apps.length && !m.apps.includes(app)) return false;
-    if (m.startsAt && Date.parse(m.startsAt) > now) return false;
-    if (m.endsAt && Date.parse(m.endsAt) <= now) return false;
+    if (m.apps !== undefined && !m.apps.includes(app)) return false;
+    if (m.startsAt) {
+      const start = Date.parse(m.startsAt);
+      if (Number.isNaN(start) || start > now) return false;
+    }
+    if (m.endsAt) {
+      const end = Date.parse(m.endsAt);
+      if (Number.isNaN(end) || end <= now) return false;
+    }
     return versionMatches(version, m.versions);
   });
 }
