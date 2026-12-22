@@ -32,7 +32,7 @@ describe('fetch_url — peer that stalls after the headers', () => {
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const tool = createFetchUrlTool();
-    const run = (tool as any).execute({ url: `http://127.0.0.1:${port}/` }, {}) as Promise<string>;
+    const run = (tool as unknown as { execute(input: { url: string }, ctx: object): Promise<string> }).execute({ url: `http://127.0.0.1:${port}/` }, {});
     await sent;
     // Let the client observe the headers, then move past the 30s budget.
     await new Promise((resolve) => setImmediate(resolve));

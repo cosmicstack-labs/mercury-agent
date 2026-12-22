@@ -15,6 +15,14 @@ import { SignalChannel } from './signal.js';
 import type { MercuryConfig } from '../utils/config.js';
 import type { ChannelMessage } from '../types/channel.js';
 
+/** The channel's private parts these tests drive directly. */
+type SignalInternals = {
+  handleEnvelope(envelope: unknown): void;
+  reloadConfigFromDisk: () => void;
+  rpc: unknown;
+};
+const internals = (ch: SignalChannel): SignalInternals => ch as unknown as SignalInternals;
+
 const OWNER = '+10000000000';
 const ALICE = '+15555550123';
 const GROUP_ID = 'group-abc';
@@ -39,7 +47,7 @@ function makeConfig(mode: string): MercuryConfig {
 function makeChannel(config: MercuryConfig) {
   const ch = new SignalChannel(config);
   // Keep the in-memory fixture config instead of reading the real one from disk.
-  (ch as any).reloadConfigFromDisk = () => {};
+  internals(ch).reloadConfigFromDisk = () => {};
   const emitted: ChannelMessage[] = [];
   ch.onMessage((m) => emitted.push(m));
   return { ch, emitted };
@@ -88,51 +96,51 @@ function incomingEnvelope(opts: { from: string; text: string; groupId?: string }
 describe('Signal private mode — only Note to Self is processed', () => {
   it('drops a synced DM the owner sent to a third party', () => {
     const { ch, emitted } = makeChannel(makeConfig('private'));
-    (ch as any).handleEnvelope(syncSentEnvelope({ text: 'hey Alice, lunch?', destination: ALICE }));
+    internals(ch).handleEnvelope(syncSentEnvelope({ text: 'hey Alice, lunch?', destination: ALICE }));
     expect(emitted).toHaveLength(0);
   });
 
   it('drops a synced DM addressed by destinationNumber only', () => {
     const { ch, emitted } = makeChannel(makeConfig('private'));
-    (ch as any).handleEnvelope(syncSentEnvelope({ text: 'hey Alice', destinationNumber: ALICE }));
+    internals(ch).handleEnvelope(syncSentEnvelope({ text: 'hey Alice', destinationNumber: ALICE }));
     expect(emitted).toHaveLength(0);
   });
 
   it('drops a synced message the owner sent to a group', () => {
     const { ch, emitted } = makeChannel(makeConfig('private'));
-    (ch as any).handleEnvelope(syncSentEnvelope({ text: 'hi group', groupId: GROUP_ID }));
+    internals(ch).handleEnvelope(syncSentEnvelope({ text: 'hi group', groupId: GROUP_ID }));
     expect(emitted).toHaveLength(0);
   });
 
   it('processes a synced Note to Self (destination = own number)', () => {
     const { ch, emitted } = makeChannel(makeConfig('private'));
-    (ch as any).handleEnvelope(syncSentEnvelope({ text: 'remind me to buy milk', destination: OWNER }));
+    internals(ch).handleEnvelope(syncSentEnvelope({ text: 'remind me to buy milk', destination: OWNER }));
     expect(emitted).toHaveLength(1);
     expect(emitted[0].channelId).toBe(`signal:${OWNER}`);
   });
 
   it('processes a synced Note to Self addressed via destinationNumber', () => {
     const { ch, emitted } = makeChannel(makeConfig('private'));
-    (ch as any).handleEnvelope(syncSentEnvelope({ text: 'note', destinationNumber: OWNER }));
+    internals(ch).handleEnvelope(syncSentEnvelope({ text: 'note', destinationNumber: OWNER }));
     expect(emitted).toHaveLength(1);
   });
 
   it('processes a real incoming Note to Self dataMessage (source = self)', () => {
     const { ch, emitted } = makeChannel(makeConfig('private'));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'note from another device' }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'note from another device' }));
     expect(emitted).toHaveLength(1);
     expect(emitted[0].channelId).toBe(`signal:${OWNER}`);
   });
 
   it('drops an incoming DM from a third party', () => {
     const { ch, emitted } = makeChannel(makeConfig('private'));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'hi mercury' }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'hi mercury' }));
     expect(emitted).toHaveLength(0);
   });
 
   it('drops an incoming group message', () => {
     const { ch, emitted } = makeChannel(makeConfig('private'));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'hi all', groupId: GROUP_ID }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'hi all', groupId: GROUP_ID }));
     expect(emitted).toHaveLength(0);
   });
 });
@@ -140,86 +148,86 @@ describe('Signal private mode — only Note to Self is processed', () => {
 describe('Signal group mode — only the configured group is processed', () => {
   it('drops a synced DM the owner sent to a third party', () => {
     const { ch, emitted } = makeChannel(makeConfig('group'));
-    (ch as any).handleEnvelope(syncSentEnvelope({ text: 'hey Alice', destination: ALICE }));
+    internals(ch).handleEnvelope(syncSentEnvelope({ text: 'hey Alice', destination: ALICE }));
     expect(emitted).toHaveLength(0);
   });
 
   it('drops a synced message the owner sent to a DIFFERENT group', () => {
     const { ch, emitted } = makeChannel(makeConfig('group'));
-    (ch as any).handleEnvelope(syncSentEnvelope({ text: 'wrong group', groupId: 'group-xyz' }));
+    internals(ch).handleEnvelope(syncSentEnvelope({ text: 'wrong group', groupId: 'group-xyz' }));
     expect(emitted).toHaveLength(0);
   });
 
   it('processes a synced message the owner sent to the configured group', () => {
     const { ch, emitted } = makeChannel(makeConfig('group'));
-    (ch as any).handleEnvelope(syncSentEnvelope({ text: 'hello mercury group', groupId: GROUP_ID }));
+    internals(ch).handleEnvelope(syncSentEnvelope({ text: 'hello mercury group', groupId: GROUP_ID }));
     expect(emitted).toHaveLength(1);
     expect(emitted[0].channelId).toBe(`signal:${GROUP_ID}`);
   });
 
   it('processes an incoming group message from a paired member', () => {
     const { ch, emitted } = makeChannel(makeConfig('group'));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'hey mercury', groupId: GROUP_ID }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'hey mercury', groupId: GROUP_ID }));
     expect(emitted).toHaveLength(1);
     expect(emitted[0].channelId).toBe(`signal:${GROUP_ID}`);
   });
 
   it('drops an incoming 1:1 DM even from the admin', () => {
     const { ch, emitted } = makeChannel(makeConfig('group'));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'private hello' }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'private hello' }));
     expect(emitted).toHaveLength(0);
   });
 
   it('drops a message from a different group', () => {
     const { ch, emitted } = makeChannel(makeConfig('group'));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'wrong place', groupId: 'group-xyz' }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'wrong place', groupId: 'group-xyz' }));
     expect(emitted).toHaveLength(0);
   });
 
   it('resolves group-scoped pending approval when admin replies yes or always', async () => {
     const { ch, emitted } = makeChannel(makeConfig('group'));
-    (ch as any).rpc = { sendMessage: async () => true };
+    internals(ch).rpc = { sendMessage: async () => true };
 
     const p1 = ch.askPermission('Write file?', `signal:${GROUP_ID}`);
     await new Promise((r) => setTimeout(r, 0));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'yes', groupId: GROUP_ID }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'yes', groupId: GROUP_ID }));
     expect(await p1).toBe('yes');
     expect(emitted).toHaveLength(0);
 
     const p2 = ch.askPermission('Write file?', `signal:${GROUP_ID}`);
     await new Promise((r) => setTimeout(r, 0));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'always', groupId: GROUP_ID }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'always', groupId: GROUP_ID }));
     expect(await p2).toBe('always');
     expect(emitted).toHaveLength(0);
   });
 
   it('resolves group-scoped /permissions prompt when admin replies ask-me or allow-all', async () => {
     const { ch, emitted } = makeChannel(makeConfig('group'));
-    (ch as any).rpc = { sendMessage: async () => true };
+    internals(ch).rpc = { sendMessage: async () => true };
 
     const p1 = ch.askPermissionMode(`signal:${GROUP_ID}`);
     await new Promise((r) => setTimeout(r, 0));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'ask-me', groupId: GROUP_ID }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'ask-me', groupId: GROUP_ID }));
     expect(await p1).toBe('ask-me');
     expect(emitted).toHaveLength(0);
 
     const p2 = ch.askPermissionMode(`signal:${GROUP_ID}`);
     await new Promise((r) => setTimeout(r, 0));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'allow-all', groupId: GROUP_ID }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'allow-all', groupId: GROUP_ID }));
     expect(await p2).toBe('allow-all');
     expect(emitted).toHaveLength(0);
   });
 
   it('does not allow a non-admin member to resolve a group-scoped permission prompt', async () => {
     const { ch, emitted } = makeChannel(makeConfig('group'));
-    (ch as any).rpc = { sendMessage: async () => true };
+    internals(ch).rpc = { sendMessage: async () => true };
 
     const p = ch.askPermission('Write file?', `signal:${GROUP_ID}`);
     await new Promise((r) => setTimeout(r, 0));
-    (ch as any).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'yes', groupId: GROUP_ID }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'yes', groupId: GROUP_ID }));
     expect(emitted).toHaveLength(1);
 
-    (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'no', groupId: GROUP_ID }));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'no', groupId: GROUP_ID }));
     expect(await p).toBe('no');
   });
 
@@ -241,7 +249,7 @@ describe('Signal group mode — only the configured group is processed', () => {
     try {
       const { ch, emitted } = makeChannel(makeConfig('group'));
       const t = nextTs();
-      (ch as any).handleEnvelope({
+      internals(ch).handleEnvelope({
         source: OWNER,
         sourceUuid: 'owner-uuid',
         sourceName: 'Owner',
