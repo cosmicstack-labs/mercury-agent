@@ -80,6 +80,26 @@ describe('SkillLoader extra skill roots (per-bot libraries)', () => {
     expect(skill?.instructions).toContain('Do the digest thing');
   });
 
+  it('finds a skill installed as a link to a folder, flat or inside a category (#353)', () => {
+    const elsewhere = mkdtempSync(join(tmpdir(), 'mercury-skills-real-'));
+    try {
+      const real = writeSkill(elsewhere, 'demo-linked', 'demo-linked', 'x');
+      const realNested = writeSkill(join(elsewhere, 'cat'), 'nested-linked', 'nested-linked', 'x');
+      mkdirSync(root, { recursive: true });
+      mkdirSync(join(botSkills, 'category'), { recursive: true });
+      symlinkSync(real, join(botSkills, 'demo-linked'), 'dir');
+      symlinkSync(realNested, join(botSkills, 'category', 'nested-linked'), 'dir');
+      symlinkSync(join(elsewhere, 'missing'), join(botSkills, 'dangling'), 'dir');
+      const loader = new SkillLoader(root, { extraDirs: [botSkills], seedDefaults: false });
+      const names = loader.discover().map(s => s.name);
+      expect(names).toContain('demo-linked');
+      expect(names).toContain('nested-linked');
+      expect(loader.load('demo-linked')?.instructions).toContain('Do the demo-linked thing');
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true });
+    }
+  });
+
   it('seedDefaults:false never writes into the primary root (bots are read-only guests there)', () => {
     new SkillLoader(root, { extraDirs: [botSkills], seedDefaults: false }).discover();
     expect(existsSync(root)).toBe(false); // no mkdir, no default-seed writes

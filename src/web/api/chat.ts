@@ -633,10 +633,16 @@ async function listProviderModels(p: ProviderConfig, forceRefresh: boolean): Pro
   // Every other provider goes through the shared catalog: the same call Settings and the terminal
   // already make. This used to be a closed list of three names with `return []` underneath, so an
   // `openaiCompat`, `litellm` or `lmStudio` provider showed nothing but its one configured model
-  // even when the server listed dozens (#338).
+  // even when the server listed dozens (#338). A self-hosted server without /v1/models keeps its
+  // configured model quietly instead of showing an error in the picker.
   const { fetchProviderModelCatalog } = await import('../../utils/provider-models.js');
-  const catalog = await fetchProviderModelCatalog(p.name as ProviderName, p, { forceRefresh, limit: 5000 });
-  return [catalog.recommendedModel, ...catalog.models].filter(Boolean);
+  try {
+    const catalog = await fetchProviderModelCatalog(p.name as ProviderName, p, { forceRefresh, limit: 5000 });
+    return [...new Set([catalog.recommendedModel, ...catalog.models].filter(Boolean))];
+  } catch (err) {
+    if (p.name === 'openaiCompat' || p.name === 'litellm' || p.name === 'lmStudio') return [];
+    throw err;
+  }
 }
 
 /** What the picker needs to show a model in plain language. */

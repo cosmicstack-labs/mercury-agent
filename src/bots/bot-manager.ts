@@ -2,8 +2,10 @@ import { refinePersona } from './persona-template.js';
 import { resolveEmbedder } from '../memory/belief-vectors.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
+import { getMercuryHome } from '../utils/config.js';
 import { basename, extname, isAbsolute, relative, resolve, join } from 'node:path';
-import { writeFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, rmSync } from 'node:fs';
+import { writeFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, rmSync, constants as fsConstants } from 'node:fs';
+import { promises as fsp } from 'node:fs';
 import { copyFile as copyFileAsync, mkdir as mkdirAsync, readFile as readFileAsync, readdir as readdirAsync, rename as renameAsync, stat as statAsync, unlink as unlinkAsync } from 'node:fs/promises';
 import type { Tool } from 'ai';
 import type { ChannelAttachment } from '../types/channel.js';
@@ -161,6 +163,9 @@ type BotSchedulerLike = {
  * run journals, and live statuses. Bots never touch Agent.processQueue —
  * they run as independent coroutines in this manager (BOTS-ARCHITECTURE.md §2.2).
  */
+/** How long the deliverables folder may take to answer before the fallback is used (#354). */
+const DELIVERABLES_PROBE_MS = 10_000;
+
 export class BotManager {
   readonly store: BotStore;
   readonly queue: BotQueue;
@@ -206,6 +211,48 @@ export class BotManager {
     // Runtime-created toolsets gain the tool on next invalidation; simplest
     // is to refresh all bot runtimes so every bot sees the new tool.
     for (const botId of [...this.registries.keys()]) this.invalidateRuntime(botId);
+  }
+
+  /**
+   * The deliverables folder can be reached (#354). On macOS the default,
+   * ~/Documents/Mercury, is privacy-protected: for a background daemon the
+   * first access can wait on the system's decision, and the synchronous fs
+   * calls of the delivery path then froze the whole process, web server
+   * included. So the folder is checked once, with async calls on the
+   * threadpool and a time limit, before anything touches it; when it can't be
+   * created, read and written, this run uses ~/.mercury/deliverables and the
+   * owner is told how to fix it. Every path that touches the folder awaits it.
+   */
+  ensureDeliverables(timeoutMs = DELIVERABLES_PROBE_MS): Promise<void> {
+    this.deliverablesProbe ??= this.probeDeliverables(timeoutMs);
+    return this.deliverablesProbe;
+  }
+  private deliverablesProbe: Promise<void> | null = null;
+
+  private async probeDeliverables(timeoutMs: number): Promise<void> {
+    const root = this.store.deliverablesRoot();
+    const fallback = join(getMercuryHome(), 'deliverables');
+    if (resolve(root) === resolve(fallback)) return;
+    const reachable = await Promise.race([
+      (async () => {
+        await fsp.mkdir(root, { recursive: true });
+        await fsp.access(root, fsConstants.R_OK | fsConstants.W_OK);
+        await fsp.readdir(root);
+        return true;
+      })().catch(() => false),
+      new Promise<boolean>((done) => { const t = setTimeout(() => done(false), timeoutMs); t.unref?.(); }),
+    ]);
+    if (reachable) return;
+    try { await fsp.mkdir(fallback, { recursive: true }); } catch { /* the delivery reports a failure */ }
+    this.store.useDeliverablesRoot(fallback);
+    const why = process.platform === 'darwin' && root.startsWith(join(homedir(), 'Documents'))
+      ? 'macOS keeps the Documents folder private from background apps until you allow it'
+      : 'the folder could not be created, read or written';
+    logger.warn({ root, fallback }, 'Bot deliverables folder unreachable — using the fallback for this run');
+    const message = `📁 Bot results can't be saved to ${root} (${why}), so this run saves them to ${fallback}. To use the usual folder, allow Mercury access to it (System Settings → Privacy & Security → Files and Folders, or Full Disk Access), or set bots.deliverablesDir in mercury.yaml to another folder.`;
+    if (this.alert) {
+      try { await this.alert(message); } catch (e) { logger.warn({ e }, 'Deliverables alert failed'); }
+    }
   }
 
   private async alertOwner(botId: string, message: string): Promise<void> {

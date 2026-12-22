@@ -256,7 +256,7 @@ export class BotStore {
    * open journal handles and registry caches for that id are stale. */
   onRelocate: ((id: string, oldDir: string, newDir: string) => void) | null = null;
 
-  private readonly deliverablesRootDir: string;
+  private deliverablesRootDir: string;
 
   constructor(botsRoot?: string, deliverablesRoot?: string) {
     this.botsRoot = resolve(botsRoot ?? join(getMercuryHome(), 'bots'));
@@ -268,6 +268,11 @@ export class BotStore {
   /** The owner-visible deliverables root (e.g. ~/Documents/Mercury). */
   deliverablesRoot(): string {
     return this.deliverablesRootDir;
+  }
+
+  /** Use another root for this run (the configured one could not be reached, #354). */
+  useDeliverablesRoot(dir: string): void {
+    this.deliverablesRootDir = resolve(dir);
   }
 
   /**

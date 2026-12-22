@@ -270,8 +270,9 @@ app.post('/api/bots/:id/folder/open', async (c: Context) => {
 });
 
 // Fleet-wide inbox, newest first.
-app.get('/api/bots/outputs', (c: any) => {
+app.get('/api/bots/outputs', async (c: any) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
+  await botManager.ensureDeliverables();
   return c.json({ outputs: botManager.listDeliverables() });
 });
 
@@ -729,23 +730,26 @@ app.get('/api/bots/:id/runs/:runId', (c: Context) => {
 });
 
 // This bot's deliverables
-app.get('/api/bots/:id/outputs', (c: any) => {
+app.get('/api/bots/:id/outputs', async (c: any) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
+  await botManager.ensureDeliverables();
   if (!botManager.store.exists(c.req.param('id'))) return c.json({ error: 'Bot not found' }, 404);
   return c.json({ outputs: botManager.listDeliverables(c.req.param('id')) });
 });
 
 // Text preview of a deliverable (≤64KB)
-app.get('/api/bots/:id/outputs/:name/preview', (c: any) => {
+app.get('/api/bots/:id/outputs/:name/preview', async (c: any) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
+  await botManager.ensureDeliverables();
   const result = botManager.readDeliverable(c.req.param('id'), c.req.param('name'));
   if (!result.found) return c.json({ error: 'Deliverable not found' }, 404);
   return c.json({ preview: result.preview ?? '', truncated: !!result.truncated });
 });
 
 // Byte-exact download of a deliverable (content-type guessed from ext).
-app.get('/api/bots/:id/outputs/:name/download', (c: any) => {
+app.get('/api/bots/:id/outputs/:name/download', async (c: any) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
+  await botManager.ensureDeliverables();
   const id = c.req.param('id');
   const name = c.req.param('name');
   const file = botManager.deliverableFile(id, name);
@@ -766,8 +770,9 @@ app.get('/api/bots/:id/outputs/:name/download', (c: any) => {
 });
 
 // Owner curation: remove a deliverable
-app.delete('/api/bots/:id/outputs/:name', (c: any) => {
+app.delete('/api/bots/:id/outputs/:name', async (c: any) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
+  await botManager.ensureDeliverables();
   const result = botManager.deleteDeliverable(c.req.param('id'), c.req.param('name'));
   if (!result.ok) return c.json({ error: 'Deliverable not found' }, 404);
   return c.json({ ok: true });
