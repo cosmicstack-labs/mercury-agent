@@ -358,6 +358,55 @@ describe('robustness', () => {
     expect(readFileSync(big).equals(original)).toBe(true);
   });
 
+  it('a restore that fails leaves the current file as it is (copy first, swap after)', async () => {
+    const d = workdir();
+    const file = join(d, 'notes.md');
+    writeFileSync(file, 'original');
+    const m = await task(() => { recordBeforeChange(file); writeFileSync(file, 'rewritten by the task'); });
+    // The kept copy is gone (deleted, unreadable disk): putting it back must fail.
+    rmSync(join(journal.undoRoot(), m!.id, m!.paths[0].snapshot!));
+    const report = undoTask(m!.id);
+    expect('skipped' in report && report.skipped.map((s) => s.path)).toEqual([file]);
+    expect(readFileSync(file, 'utf8')).toBe('rewritten by the task');
+    expect(readdirSync(d).filter((n) => n.includes('mercury-undo'))).toEqual([]);
+  });
+
+  it('replaces a folder the task changed, and a file that became a folder', async () => {
+    const d = workdir();
+    mkdirSync(join(d, 'site'));
+    writeFileSync(join(d, 'site', 'index.html'), 'v1');
+    writeFileSync(join(d, 'config'), 'a file');
+    const m = await task(() => {
+      recordBeforeChange(join(d, 'site'));
+      rmSync(join(d, 'site'), { recursive: true });
+      mkdirSync(join(d, 'site'));
+      writeFileSync(join(d, 'site', 'other.html'), 'v2');
+      recordBeforeChange(join(d, 'config'));
+      rmSync(join(d, 'config'));
+      mkdirSync(join(d, 'config'));
+    });
+    const report = undoTask(m!.id);
+    expect('restored' in report && report.restored.sort()).toEqual([join(d, 'config'), join(d, 'site')].sort());
+    expect(readdirSync(join(d, 'site'))).toEqual(['index.html']);
+    expect(readFileSync(join(d, 'config'), 'utf8')).toBe('a file');
+    expect(readdirSync(d).filter((n) => n.includes('mercury-undo'))).toEqual([]);
+  });
+
+  it('shows control characters in the "can\'t be undone" notes as codes', async () => {
+    const d = workdir();
+    writeFileSync(join(d, 'a.txt'), 'x');
+    const m = await task(() => {
+      recordBeforeChange(join(d, 'a.txt'));
+      writeFileSync(join(d, 'a.txt'), 'y');
+      noteUndoable('sent a message to evil\u001b[2Jname');
+    });
+    const plan = planUndo(m!.id);
+    const { describePlan } = await import('./undo.js');
+    const text = describePlan(plan as never);
+    expect(text).toContain('evil\\x1b[2Jname');
+    expect(text).not.toContain('\u001b');
+  });
+
   it('reads rsync and {a,b} lists', () => {
     const d = workdir();
     mkdirSync(join(d, 'backup'));

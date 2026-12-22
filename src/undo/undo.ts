@@ -12,7 +12,8 @@
  * undone/ folder, so the undo can itself be reversed by hand.
  */
 import { execFileSync } from 'node:child_process';
-import { chmodSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { cloneFile, cloneTree, fingerprint, loadTask, saveTask, undoRoot, type PathEntry, type TaskManifest } from './journal.js';
@@ -96,16 +97,35 @@ function keepCurrent(taskDir: string, path: string, n: number): void {
   else if (st.isFile()) cloneFile(path, dest);
 }
 
+/**
+ * Put one path back. The kept version is first rebuilt next to the path
+ * under a temporary name, and only then swapped in: when the copy fails
+ * (disk full, the kept copy unreadable or gone), what is there now is left
+ * as it was. Removing first and copying second lost the file on any failure.
+ */
 function putBack(taskDir: string, e: PathEntry): void {
-  rmSync(e.path, { recursive: true, force: true });
   mkdirSync(dirname(e.path), { recursive: true });
-  if (e.kind === 'link') {
-    symlinkSync(e.target!, e.path);
-  } else if (e.kind === 'file') {
-    cloneFile(join(taskDir, e.snapshot!), e.path);
-    if (e.mode !== undefined) chmodSync(e.path, e.mode);
-  } else if (e.kind === 'dir') {
-    cloneTree(join(taskDir, e.snapshot!), e.path);
+  const tmp = join(dirname(e.path), `.${basename(e.path)}.mercury-undo-${randomBytes(4).toString('hex')}`);
+  try {
+    if (e.kind === 'link') {
+      symlinkSync(e.target!, tmp);
+    } else if (e.kind === 'file') {
+      cloneFile(join(taskDir, e.snapshot!), tmp);
+      if (e.mode !== undefined) chmodSync(tmp, e.mode);
+    } else if (e.kind === 'dir') {
+      cloneTree(join(taskDir, e.snapshot!), tmp);
+    } else {
+      return;
+    }
+    // A file or link is replaced atomically by rename; a folder (or a path
+    // whose type changed) has to go first, and the ready copy moves in at once.
+    let current: ReturnType<typeof lstatSync> | null = null;
+    try { current = lstatSync(e.path); } catch { /* nothing there now */ }
+    if (current && (current.isDirectory() || e.kind === 'dir')) rmSync(e.path, { recursive: true, force: true });
+    renameSync(tmp, e.path);
+  } catch (err) {
+    rmSync(tmp, { recursive: true, force: true });
+    throw err;
   }
 }
 
@@ -164,7 +184,7 @@ export function describeUndo(r: UndoReport): string {
   if (r.removed.length) lines.push(`Removed what it created: ${list(r.removed)}`);
   for (const g of r.git) lines.push(visible(g.charAt(0).toUpperCase() + g.slice(1)) + '.');
   for (const s of r.skipped) lines.push(`Left as is: ${visible(s.path)} (${visible(s.why)})`);
-  if (r.notes.length) lines.push(`Can't be undone: ${r.notes.join('; ')}`);
+  if (r.notes.length) lines.push(`Can't be undone: ${r.notes.map(visible).join('; ')}`);
   if (undidNothing(r)) lines[0] = `Nothing could be undone for "${r.task.title.slice(0, 80)}".`;
   return lines.join('\n');
 }
@@ -176,7 +196,7 @@ export function describePlan(p: UndoPlan): string {
   if (p.remove.length) lines.push(`Remove what it created: ${list(p.remove)}`);
   for (const g of p.git) lines.push(visible(g.charAt(0).toUpperCase() + g.slice(1)) + '.');
   for (const s of p.skipped) lines.push(`Left as is: ${visible(s.path)} (${visible(s.why)})`);
-  if (p.notes.length) lines.push(`Can't be undone: ${p.notes.join('; ')}`);
+  if (p.notes.length) lines.push(`Can't be undone: ${p.notes.map(visible).join('; ')}`);
   return lines.join('\n');
 }
 
