@@ -76,7 +76,7 @@
     "@ai-sdk/amazon-bedrock": "^4.0.107",
     "@ai-sdk/anthropic": "^3.0.71",
     "@ai-sdk/deepseek": "^2.0.29",
-    "@ai-sdk/openai": "^3.0.53",
+    "@ai-sdk/openai": "^4.0.141",
     "@aws-sdk/credential-provider-node": "^3.972.97",
     "@grammyjs/auto-retry": "^2.0.2",
     "@hono/node-server": "^2.0.0",
