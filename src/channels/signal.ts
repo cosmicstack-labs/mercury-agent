@@ -1,6 +1,7 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import type { ChannelMessage } from '../types/channel.js';
+import type { ChannelAttachment, ChannelMessage } from '../types/channel.js';
 import { BaseChannel, type PermissionMode } from './base.js';
 import type { MercuryConfig } from '../utils/config.js';
 import {
@@ -26,6 +27,64 @@ import { logFailure } from './log-failure.js';
 
 const MAX_MESSAGE_LENGTH = 4000;
 const INTER_MESSAGE_DELAY_MS = 350;
+
+const SIGNAL_EXT_BY_MIME: Record<string, string[]> = {
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/gif': ['.gif'],
+  'image/webp': ['.webp'],
+  'application/pdf': ['.pdf'],
+  'text/plain': ['.txt'],
+  'text/markdown': ['.md'],
+  'text/csv': ['.csv'],
+  'application/json': ['.json'],
+};
+
+function getSignalAttachmentsDir(): string {
+  const configDir = process.env.SIGNAL_CLI_CONFIG_DIR || path.join(os.homedir(), '.local', 'share', 'signal-cli');
+  return path.join(configDir, 'attachments');
+}
+
+function resolveSignalAttachmentPath(attachmentId: string, contentType?: string): string | null {
+  if (!attachmentId || typeof attachmentId !== 'string') return null;
+  if (
+    attachmentId.includes('/')
+    || attachmentId.includes('\\')
+    || attachmentId.includes('..')
+    || path.basename(attachmentId) !== attachmentId
+  ) {
+    return null;
+  }
+  const dir = getSignalAttachmentsDir();
+  const candidates: string[] = [path.join(dir, attachmentId)];
+  const mime = contentType?.toLowerCase().split(';')[0].trim();
+  const mimeExts = mime ? SIGNAL_EXT_BY_MIME[mime] : undefined;
+  if (mimeExts) {
+    for (const ext of mimeExts) {
+      if (!attachmentId.toLowerCase().endsWith(ext)) {
+        candidates.push(path.join(dir, `${attachmentId}${ext}`));
+      }
+    }
+  }
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return candidate;
+      }
+    } catch { /* ignore stat errors */ }
+  }
+  try {
+    if (fs.existsSync(dir)) {
+      const prefix = `${attachmentId}.`;
+      const match = fs.readdirSync(dir).find((name) => name.startsWith(prefix));
+      if (match) {
+        const candidate = path.join(dir, match);
+        if (fs.statSync(candidate).isFile()) return candidate;
+      }
+    }
+  } catch { /* ignore readdir errors */ }
+  return null;
+}
 
 const AFFIRMATIVE = new Set(['yes', 'y', 'ok', 'okay', 'sure', 'allow', 'approve', 'yeah', 'yep', 'yup']);
 const NEGATIVE = new Set(['no', 'n', 'nope', 'deny', 'stop', 'cancel', 'never']);
@@ -424,6 +483,7 @@ export class SignalChannel extends BaseChannel {
     }
 
     let content = text || '';
+    const resolvedAttachments: ChannelAttachment[] = [];
     if (hasAttachments && data.attachments) {
       const attachmentNames = data.attachments
         .map((a) => a.filename || a.contentType || 'attachment')
@@ -432,6 +492,23 @@ export class SignalChannel extends BaseChannel {
         content += `\n[Attachments: ${attachmentNames}]`;
       } else {
         content = `[Attachments: ${attachmentNames}]`;
+      }
+
+      for (const a of data.attachments) {
+        const resolvedPath = resolveSignalAttachmentPath(a.id, a.contentType);
+        if (!resolvedPath) continue;
+        const mime = a.contentType?.toLowerCase().split(';')[0].trim();
+        const ext = path.extname(resolvedPath).toLowerCase();
+        const isImage = Boolean(
+          mime?.startsWith('image/')
+          || ['.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext),
+        );
+        resolvedAttachments.push({
+          kind: isImage ? 'image' : 'document',
+          path: resolvedPath,
+          mime,
+          name: a.filename || path.basename(resolvedPath),
+        });
       }
     }
 
@@ -457,6 +534,7 @@ export class SignalChannel extends BaseChannel {
         senderRole: role,
         groupId,
         groupName,
+        ...(resolvedAttachments.length > 0 ? { attachments: resolvedAttachments } : {}),
       },
     };
     this.emit(msg);

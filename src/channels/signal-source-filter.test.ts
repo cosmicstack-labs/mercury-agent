@@ -7,6 +7,9 @@
 // so in private mode every DM the owner sent passed the "is it me?" filter and
 // got answered in Note to Self. The fix gates the sync path on the destination
 // being the account itself (Note to Self) in private mode.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { SignalChannel } from './signal.js';
 import type { MercuryConfig } from '../utils/config.js';
@@ -218,5 +221,53 @@ describe('Signal group mode — only the configured group is processed', () => {
 
     (ch as any).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'no', groupId: GROUP_ID }));
     expect(await p).toBe('no');
+  });
+
+  it('resolves signal-cli image and document attachments and rejects traversal ids', () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'mercury-sig-att-'));
+    const attDir = path.join(tmpRoot, 'attachments');
+    fs.mkdirSync(attDir, { recursive: true });
+    const imgExact = path.join(attDir, 'photo123.jpg');
+    const imgNoExt = path.join(attDir, 'bareid.png');
+    const docFile = path.join(attDir, 'notes1.txt');
+    const outsideSecret = path.join(tmpRoot, 'secret.txt');
+    fs.writeFileSync(imgExact, Buffer.from([0xff, 0xd8, 0xff]));
+    fs.writeFileSync(imgNoExt, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    fs.writeFileSync(docFile, 'hello');
+    fs.writeFileSync(outsideSecret, 'top-secret');
+
+    const prevDir = process.env.SIGNAL_CLI_CONFIG_DIR;
+    process.env.SIGNAL_CLI_CONFIG_DIR = tmpRoot;
+    try {
+      const { ch, emitted } = makeChannel(makeConfig('group'));
+      const t = nextTs();
+      (ch as any).handleEnvelope({
+        source: OWNER,
+        sourceUuid: 'owner-uuid',
+        sourceName: 'Owner',
+        timestamp: t,
+        dataMessage: {
+          timestamp: t,
+          message: 'What is in this photo?',
+          groupInfo: { groupId: GROUP_ID, groupName: 'Mercury' },
+          attachments: [
+            { id: 'photo123.jpg', contentType: 'image/jpeg' },
+            { id: 'bareid', contentType: 'image/png', filename: 'screen.png' },
+            { id: 'notes1.txt', contentType: 'text/plain', filename: 'notes.txt' },
+            { id: '../secret.txt', contentType: 'text/plain' },
+          ],
+        },
+      });
+      expect(emitted).toHaveLength(1);
+      const atts = emitted[0].metadata?.attachments as Array<{ kind: string; path: string; mime?: string; name?: string }>;
+      expect(atts).toHaveLength(3);
+      expect(atts[0]).toMatchObject({ kind: 'image', path: imgExact, mime: 'image/jpeg' });
+      expect(atts[1]).toMatchObject({ kind: 'image', path: imgNoExt, mime: 'image/png', name: 'screen.png' });
+      expect(atts[2]).toMatchObject({ kind: 'document', path: docFile, mime: 'text/plain', name: 'notes.txt' });
+    } finally {
+      if (prevDir === undefined) delete process.env.SIGNAL_CLI_CONFIG_DIR;
+      else process.env.SIGNAL_CLI_CONFIG_DIR = prevDir;
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 });
