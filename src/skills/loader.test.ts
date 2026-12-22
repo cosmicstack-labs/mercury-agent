@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, existsSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, existsSync, writeFileSync, symlinkSync } from 'node:fs';
 import { classifyGws } from '../capabilities/shell/gws.js';
 import { GOOGLE_WORKSPACE_SKILL } from '../google/skill.js';
 import { join } from 'node:path';
@@ -83,6 +83,62 @@ describe('SkillLoader extra skill roots (per-bot libraries)', () => {
   it('seedDefaults:false never writes into the primary root (bots are read-only guests there)', () => {
     new SkillLoader(root, { extraDirs: [botSkills], seedDefaults: false }).discover();
     expect(existsSync(root)).toBe(false); // no mkdir, no default-seed writes
+  });
+});
+
+describe('SkillLoader shared skills reached through a symlink', () => {
+  let work: string;
+  let skills: string;
+  let shared: string;
+
+  beforeEach(() => {
+    work = mkdtempSync(join(tmpdir(), 'mercury-skills-link-'));
+    skills = join(work, 'own-skills');
+    shared = join(work, '.agents', 'skills');
+    mkdirSync(skills, { recursive: true });
+    mkdirSync(shared, { recursive: true });
+  });
+
+  afterEach(() => {
+    rmSync(work, { recursive: true, force: true });
+  });
+
+  function writeSkill(dir: string, name: string) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: ${name} skill\n---\n\nDo the ${name} thing.\n`);
+  }
+
+  it('discovers a shared skill whose folder is a symlink to a directory', () => {
+    const real = join(work, 'checkout', 'linked-skill');
+    writeSkill(real, 'linked-skill');
+    symlinkSync(real, join(shared, 'linked-skill'), 'dir');
+
+    const loader = new SkillLoader(skills, { sharedDirs: [shared], seedDefaults: false });
+    expect(loader.discover().map(s => s.name)).toContain('linked-skill');
+    const skill = loader.load('linked-skill');
+    expect(skill?.instructions).toContain('Do the linked-skill thing');
+    expect(loader.getDiscovered().find(s => s.name === 'linked-skill')?.shared).toBe(true);
+  });
+
+  it('discovers a nested skill inside a symlinked category folder', () => {
+    const real = join(work, 'checkout', 'category', 'nested-skill');
+    writeSkill(real, 'nested-skill');
+    symlinkSync(join(work, 'checkout', 'category'), join(shared, 'category'), 'dir');
+
+    const loader = new SkillLoader(skills, { sharedDirs: [shared], seedDefaults: false });
+    expect(loader.discover().map(s => s.name)).toContain('nested-skill');
+  });
+
+  it('skips dangling links and links to files', () => {
+    writeSkill(join(work, 'checkout', 'real-skill'), 'real-skill');
+    symlinkSync(join(work, 'missing-target'), join(shared, 'dangling'), 'dir');
+    const plainFile = join(work, 'not-a-dir.txt');
+    writeFileSync(plainFile, 'x');
+    symlinkSync(plainFile, join(shared, 'file-link'));
+    symlinkSync(join(work, 'checkout', 'real-skill'), join(shared, 'real-skill'), 'dir');
+
+    const loader = new SkillLoader(skills, { sharedDirs: [shared], seedDefaults: false });
+    expect(loader.discover().map(s => s.name)).toEqual(['real-skill']);
   });
 });
 
