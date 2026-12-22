@@ -16,6 +16,8 @@
  * command not known to be read-only keeps treating its paths as writes).
  */
 
+import { SIDE_EFFECT_FLAGS } from './shell/argv-lane.js';
+
 export interface ShellPath { path: string; mode: 'read' | 'write' }
 
 /** Commands that only read the paths they are given (unless redirected, or with a writing flag). */
@@ -137,12 +139,22 @@ const QUIET_READERS = new Set(['ls', 'find', 'cat', 'head', 'tail', 'grep', 'egr
 /**
  * A segment that only reads: a quiet reader, no writing flag, no output
  * redirect to a file, no command substitution. `2>/dev/null` is fine.
+ *
+ * A reader's own options can still write a file or run a program (`rg --pre`,
+ * `sort --compress-program`, `tree -o`), so the same side-effect table the
+ * argv lane uses is applied here: an option that hands control to another
+ * program or opens a file for writing makes the segment no longer read-only,
+ * whatever the command is called.
  */
 export function isReadOnlySegment(segment: string): boolean {
   if (/\$\(|`|<\(|>\(/.test(segment)) return false;
   const words = shellWords(segment);
   const cmd = (words[0] ?? '').split('/').pop() ?? '';
   if (!QUIET_READERS.has(cmd)) return false;
+  const joined = words.join(' ');
+  if (SIDE_EFFECT_FLAGS.some((rule) => rule.command.test(joined) && rule.flags.test(joined))) return false;
+  // A path list read from a file is invisible to the scope check below.
+  if (words.some((w) => /^--files0-from(?:=|$)/.test(w))) return false;
   if (words.slice(1).some((w) => WRITING_FLAGS[cmd]?.test(w))) return false;
   return shellPaths(segment).every((p) => p.mode === 'read');
 }

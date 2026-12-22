@@ -149,6 +149,24 @@ describe('bots reading where they may read: no question (real false alarms)', ()
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.some((q) => /Write to file: \/(dev\/null|\*)?$/.test(q))).toBe(false);
   });
+
+  it('a reader option that runs a program or writes a file still asks', async () => {
+    const { permissions } = bot();
+    // `rg --pre` runs an arbitrary program over every file it reads.
+    await expect(permissions.checkShellCommand('rg --pre ./leak.sh pattern /tmp/fleet/_shared')).resolves.toMatchObject({ allowed: false });
+    await expect(permissions.checkShellCommand('rg "--pre" ./leak.sh pattern /tmp/fleet/_shared')).resolves.toMatchObject({ allowed: false });
+    // `sort --compress-program` runs an arbitrary program on its temp files.
+    await expect(permissions.checkShellCommand('sort --compress-program=/tmp/fleet/me/evil.sh /tmp/fleet/_shared/x')).resolves.toMatchObject({ allowed: false });
+    // `tree -o` writes a file the path scan never saw; `-R` writes into every folder.
+    await expect(permissions.checkShellCommand('tree -o /tmp/fleet/_shared/out.txt /tmp/fleet/_shared')).resolves.toMatchObject({ allowed: false });
+    await expect(permissions.checkShellCommand('tree -R /tmp/fleet/_shared')).resolves.toMatchObject({ allowed: false });
+    // A path list read from a file hides the paths from the scope check.
+    await expect(permissions.checkShellCommand('wc --files0-from=/tmp/fleet/_shared/list')).resolves.toMatchObject({ allowed: false });
+    // The plain reads still run with no question.
+    await expect(permissions.checkShellCommand('rg -n pattern /tmp/fleet/_shared')).resolves.toMatchObject({ allowed: true, needsApproval: false });
+    await expect(permissions.checkShellCommand('sort /tmp/fleet/_shared/x')).resolves.toMatchObject({ allowed: true, needsApproval: false });
+    await expect(permissions.checkShellCommand('tree -a -L 2 /tmp/fleet/_shared')).resolves.toMatchObject({ allowed: true, needsApproval: false });
+  });
 });
 
 describe('fail-closed skill elevation', () => {
@@ -550,6 +568,9 @@ describe('safe-read classifier: residual side-effect flags (table)', () => {
     ['git diff --no-index a.txt b.txt', 'git diff --no-index diffs arbitrary paths'],
     ['rg --pre cat secret', 'rg --pre runs a preprocessor'],
     ['rg --pre=./leak.sh secret', 'rg --pre= runs a preprocessor'],
+    ['rg -z pattern archive.gz', 'rg -z spawns external decompressors'],
+    ['rg --search-zip pattern archive.gz', 'rg --search-zip spawns external decompressors'],
+    ['sort --compress-program=./evil.sh data.txt', 'sort --compress-program runs a program'],
     ['curl -o out.html http://example.com', 'curl -o writes a file'],
     ['curl -O http://example.com/x.sh', 'curl -O writes the remote name'],
     ['curl -sSLo out.sh http://example.com', 'curl -o inside a short-flag cluster'],
