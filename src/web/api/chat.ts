@@ -16,7 +16,7 @@ import type { WebChannel } from '../../channels/web.js';
 import type { ProgrammingMode, ProgrammingModeState } from '../../core/programming-mode.js';
 import { existsSync, readFileSync, writeFileSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { join, extname, basename, relative, resolve } from 'node:path';
-import { getMercuryHome, loadConfig, getActiveProviders, type ProviderConfig } from '../../utils/config.js';
+import { getMercuryHome, loadConfig, getActiveProviders, type ProviderConfig, type ProviderName } from '../../utils/config.js';
 import { basicAuthHeaders } from '../../providers/basic-auth.js';
 import type { SessionMessage, SessionRepository } from '../../sessions/index.js';
 import { SessionTitleError } from '../../sessions/repository.js';
@@ -628,13 +628,15 @@ async function listMercuryCloudModels(): Promise<string[]> {
 /** Providers that serve many models list each one; others list their configured model. */
 async function listProviderModels(p: ProviderConfig, forceRefresh: boolean): Promise<string[]> {
   if (p.name === 'ollamaLocal') return listOllamaModels(p);
-  if (p.name === 'chatgptWeb') {
-    const { fetchProviderModelCatalog } = await import('../../utils/provider-models.js');
-    const catalog = await fetchProviderModelCatalog('chatgptWeb', p, { forceRefresh });
-    return [catalog.recommendedModel, ...catalog.models];
-  }
+  // Mercury Cloud answers through its own authenticated endpoint and keeps a short-lived cache.
   if (p.name === 'mercuryCloud') return listMercuryCloudModels();
-  return [];
+  // Every other provider goes through the shared catalog: the same call Settings and the terminal
+  // already make. This used to be a closed list of three names with `return []` underneath, so an
+  // `openaiCompat`, `litellm` or `lmStudio` provider showed nothing but its one configured model
+  // even when the server listed dozens (#338).
+  const { fetchProviderModelCatalog } = await import('../../utils/provider-models.js');
+  const catalog = await fetchProviderModelCatalog(p.name as ProviderName, p, { forceRefresh, limit: 5000 });
+  return [catalog.recommendedModel, ...catalog.models].filter(Boolean);
 }
 
 /** What the picker needs to show a model in plain language. */
