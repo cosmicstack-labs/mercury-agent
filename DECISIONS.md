@@ -984,6 +984,7 @@
     - **Private:** `~/.mercury/undo` and each task folder are 0700, manifests 0600: a copy of a `.env` is never readable by another account.
     - **Bounded by the disk, not only by caps:** copies are clones (`COPYFILE_FICLONE`: free on APFS, btrfs and XFS until the original changes). A task copies at most 500 MB or a tenth of the free space; all journals at most 2 GB or a tenth of the free space; below 2 GB free nothing is copied. Whatever wasn't kept is listed with why ("low disk space", "this task's copies reached their limit"), and what needs no copy (removing what the task created) is still undone.
     - Shell coverage adds `rsync` and `{a,b}` lists.
+  - **Undoing again (amended 2026-12-22):** an undo records what it managed (`undoResult`: `all`, `partial` or `nothing`), and the lists say "undone", "partly undone" or "nothing could be undone". A task where nothing could be put back, for example because a file was locked, can be undone again; a retry keeps the first attempt's `undone/` copies. `undoneAt` is still set after every attempt, so `/undo`, Desktop and the phones move on to the next task as before.
 - **Consequences:**
   - A copy of every file Mercury changes is kept for two weeks (bounded by the caps above).
   - Each `run_command` gains a parse and, for commands that write, a copy of their targets before they run.

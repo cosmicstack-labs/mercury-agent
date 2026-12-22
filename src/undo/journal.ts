@@ -96,6 +96,7 @@ export interface TaskManifest {
   /** What the task did that Undo can't reverse: sent messages, pushes, commands it couldn't read. */
   notes: string[];
   undoneAt?: number;
+  undoResult?: 'all' | 'partial' | 'nothing';
 }
 
 interface Live {
@@ -551,4 +552,8 @@ export function describeTask(m: TaskManifest): string {
     commits ? `${commits === 1 ? 'a commit' : `commits in ${commits} repositories`}` : '',
   ].filter(Boolean);
   return parts.join(', ') || 'no changes';
+}
+
+export function undoneLabel(m: TaskManifest): string {
+  return m.undoResult === 'nothing' ? 'nothing could be undone' : m.undoResult === 'partial' ? 'partly undone' : 'undone';
 }

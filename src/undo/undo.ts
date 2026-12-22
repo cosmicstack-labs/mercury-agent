@@ -12,7 +12,7 @@
  * undone/ folder, so the undo can itself be reversed by hand.
  */
 import { execFileSync } from 'node:child_process';
-import { chmodSync, lstatSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
 import { cloneFile, cloneTree, fingerprint, loadTask, saveTask, undoRoot, type PathEntry, type TaskManifest } from './journal.js';
@@ -40,8 +40,10 @@ const depth = (p: string) => p.split(/[\\/]/).length;
 /** Why a recorded path can't be put back, or null when it can. */
 function blocker(e: PathEntry): string | null {
   if (e.tooBig) return e.notKept ?? 'too large to have kept a copy';
-  if (e.after !== undefined && fingerprint(e.path) !== e.after) return 'changed again after the task';
-  return null;
+  if (e.after === undefined) return null;
+  const now = fingerprint(e.path);
+  if (now === e.after) return null;
+  return now === 'file:?' ? "couldn't read it: it may be open in another program" : 'changed again after the task';
 }
 
 /** Why a task's commits can't be taken back, or null. */
@@ -65,7 +67,7 @@ function gitBlocker(repo: string, headBefore: string, headAfter: string): string
 export function planUndo(id: string): UndoPlan | { error: string } {
   const task = loadTask(id);
   if (!task) return { error: 'No such task to undo.' };
-  if (task.undoneAt) return { error: 'This task was already undone.' };
+  if (task.undoneAt && task.undoResult !== 'nothing') return { error: 'This task was already undone.' };
   if (!task.finishedAt) return { error: 'This task is still running. Undo it once it has finished.' };
   const skipped: UndoReport['skipped'] = [];
   const restore: string[] = [];
@@ -128,7 +130,7 @@ export function undoTask(id: string, now = Date.now()): UndoReport | { error: st
 
   const skippedPaths = new Set(plan.skipped.map((s) => s.path));
   const entries = task.paths.filter((e) => !skippedPaths.has(e.path));
-  let n = 0;
+  let n = keptCount(taskDir);
   for (const e of entries) {
     try { keepCurrent(taskDir, e.path, n++); } catch { /* best effort */ }
   }
@@ -142,8 +144,17 @@ export function undoTask(id: string, now = Date.now()): UndoReport | { error: st
   }
 
   task.undoneAt = now;
+  task.undoResult = undidNothing(report) ? 'nothing' : report.skipped.length || report.git.some((g) => !g.startsWith('took back')) ? 'partial' : 'all';
   try { saveTask(task); } catch { /* the files are back either way */ }
   return report;
+}
+
+function keptCount(taskDir: string): number {
+  try { return readdirSync(join(taskDir, 'undone')).length; } catch { return 0; }
+}
+
+function undidNothing(r: UndoReport): boolean {
+  return !r.restored.length && !r.removed.length && !r.git.some((g) => g.startsWith('took back'));
 }
 
 /** The owner-facing summary of an undo. */
@@ -151,10 +162,10 @@ export function describeUndo(r: UndoReport): string {
   const lines = [`Undid "${r.task.title.slice(0, 80)}".`];
   if (r.restored.length) lines.push(`Put back: ${list(r.restored)}`);
   if (r.removed.length) lines.push(`Removed what it created: ${list(r.removed)}`);
-  for (const g of r.git) lines.push(g.charAt(0).toUpperCase() + g.slice(1) + '.');
-  for (const s of r.skipped) lines.push(`Left as is: ${s.path} (${s.why})`);
+  for (const g of r.git) lines.push(visible(g.charAt(0).toUpperCase() + g.slice(1)) + '.');
+  for (const s of r.skipped) lines.push(`Left as is: ${visible(s.path)} (${visible(s.why)})`);
   if (r.notes.length) lines.push(`Can't be undone: ${r.notes.join('; ')}`);
-  if (!r.restored.length && !r.removed.length && !r.git.some((g) => g.startsWith('took back'))) lines[0] = `Nothing could be undone for "${r.task.title.slice(0, 80)}".`;
+  if (undidNothing(r)) lines[0] = `Nothing could be undone for "${r.task.title.slice(0, 80)}".`;
   return lines.join('\n');
 }
 
@@ -163,8 +174,8 @@ export function describePlan(p: UndoPlan): string {
   const lines = [`Undo "${p.task.title.slice(0, 80)}"?`];
   if (p.restore.length) lines.push(`Put back: ${list(p.restore)}`);
   if (p.remove.length) lines.push(`Remove what it created: ${list(p.remove)}`);
-  for (const g of p.git) lines.push(g.charAt(0).toUpperCase() + g.slice(1) + '.');
-  for (const s of p.skipped) lines.push(`Left as is: ${s.path} (${s.why})`);
+  for (const g of p.git) lines.push(visible(g.charAt(0).toUpperCase() + g.slice(1)) + '.');
+  for (const s of p.skipped) lines.push(`Left as is: ${visible(s.path)} (${visible(s.why)})`);
   if (p.notes.length) lines.push(`Can't be undone: ${p.notes.join('; ')}`);
   return lines.join('\n');
 }
@@ -174,7 +185,11 @@ function list(paths: string[]): string {
   const home = homedir();
   const tidy = (p: string) => (p === home || p.startsWith(home + sep) ? `~${p.slice(home.length)}` : p);
   const folders = new Set(paths.map((p) => dirname(p)));
-  const names = folders.size === 1 ? paths.map((p) => basename(p)) : paths.map(tidy);
+  const names = (folders.size === 1 ? paths.map((p) => basename(p)) : paths.map(tidy)).map(visible);
   const shown = names.slice(0, 8).join(', ') + (names.length > 8 ? ` and ${names.length - 8} more` : '');
-  return folders.size === 1 ? `${shown} (in ${tidy([...folders][0])})` : shown;
+  return folders.size === 1 ? `${shown} (in ${visible(tidy([...folders][0]))})` : shown;
+}
+
+function visible(text: string): string {
+  return text.replace(/\p{Cc}/gu, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
 }

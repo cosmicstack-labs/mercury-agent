@@ -38,6 +38,18 @@ Mercury updates itself safely: it waits for running work, downloads the new vers
 | `mercury update` | Is there a newer Mercury, and what's in it |
 | `mercury update check` | Ask again now instead of using the last check |
 
+## Undo
+
+Mercury keeps a copy of what each task changes, so you can undo a whole task for two weeks: it puts changed and deleted files back, removes what the task created and takes back its local commits that weren't pushed. In a chat, `/undo` does this for the last task there. These commands do it from a shell, whether or not Mercury is running. See [how Undo works](/blog/undo-every-task).
+
+| Command | Description |
+|---------|-------------|
+| `mercury undo list` | Tasks of the last two weeks that changed files, newest first, with their IDs |
+| `mercury undo <task-id>` | Show what it would put back, ask, then undo the task |
+| `mercury undo <task-id> --yes` | Undo without asking, for scripts. Shorthand: `-y` |
+
+A file you changed after the task is left as it is, and the plan says so. What left your computer, such as a sent message or a push, can't be undone; the plan lists it. If nothing could be put back, for example because a file was locked, `mercury undo <task-id>` can try again once the cause is gone.
+
 ## Remote access and security
 
 `mercury server` (and `/server` in a chat on this computer) controls who can reach this Mercury from other devices. See [Remote access & security](../desktop/remote-access).
