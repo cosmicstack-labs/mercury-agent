@@ -4,11 +4,60 @@
         <title>Mercury Blog</title>
         <link>https://mercuryagent.sh/blog</link>
         <description>News, engineering notes and field reports from the team building Mercury.</description>
-        <lastBuildDate>Wed, 16 Dec 2026 00:00:00 GMT</lastBuildDate>
+        <lastBuildDate>Tue, 22 Dec 2026 00:00:00 GMT</lastBuildDate>
         <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
         <generator>https://github.com/jpmonette/feed</generator>
         <language>en</language>
         <copyright>© 2026 Cosmic Stack</copyright>
+        <item>
+            <title><![CDATA[How Mercury Agent Memory Works: Inside the Second Brain]]></title>
+            <link>https://mercuryagent.sh/blog/how-mercury-agent-memory-works</link>
+            <guid>https://mercuryagent.sh/blog/how-mercury-agent-memory-works</guid>
+            <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[How Mercury stores what it learns about you as beliefs with evidence, in a local SQLite file, and how you read, correct or forget any of it.]]></description>
+            <category>Product</category>
+            <category>AI Agent Memory</category>
+            <category>Self-Hosted AI</category>
+            <category>AI Agents</category>
+        </item>
+        <item>
+            <title><![CDATA[How Mercury Cloud Gives Your Agent Remote Access]]></title>
+            <link>https://mercuryagent.sh/blog/how-mercury-cloud-gives-your-local-agent-remote-access</link>
+            <guid>https://mercuryagent.sh/blog/how-mercury-cloud-gives-your-local-agent-remote-access</guid>
+            <pubDate>Tue, 22 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Mercury Cloud lets you remotely reach a Mercury Agent running on your own machine without opening ports, configuring a reverse proxy, or managing certificates.]]></description>
+            <category>Mercury Cloud</category>
+            <category>Self-Hosted AI</category>
+        </item>
+        <item>
+            <title><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
+            <link>https://mercuryagent.sh/blog/mercury-agent-features</link>
+            <guid>https://mercuryagent.sh/blog/mercury-agent-features</guid>
+            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></description>
+            <category>Product</category>
+            <category>AI Agents</category>
+            <category>Self-Hosted AI</category>
+        </item>
+        <item>
+            <title><![CDATA[Mercury Weekly #5: Agents Leave the Chat Window]]></title>
+            <link>https://mercuryagent.sh/blog/mercury-weekly-5</link>
+            <guid>https://mercuryagent.sh/blog/mercury-weekly-5</guid>
+            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[The week of 14 to 20 December 2026: OpenAI's Skydive controls the desktop, Meta's Muse reaches India, Anthropic and Arm extend agents to physical devices, and coding agents become a platform race.]]></description>
+            <category>Mercury Weekly</category>
+            <category>News</category>
+            <category>AI Agents</category>
+        </item>
+        <item>
+            <title><![CDATA[What Is Mercury Code? How Mercury Handles Coding Tasks]]></title>
+            <link>https://mercuryagent.sh/blog/what-is-mercury-code</link>
+            <guid>https://mercuryagent.sh/blog/what-is-mercury-code</guid>
+            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Mercury Code is Mercury Agent's coding environment. See how its workspace, planning, execution, verification, Git, sub-agents and Undo work together.]]></description>
+            <category>Engineering</category>
+            <category>Product</category>
+        </item>
         <item>
             <title><![CDATA[What is a soul-driven AI agent?]]></title>
             <link>https://mercuryagent.sh/blog/soul-driven-ai-agent</link>

@@ -5,6 +5,90 @@
     "description": "News, engineering notes and field reports from the team building Mercury.",
     "items": [
         {
+            "id": "https://mercuryagent.sh/blog/how-mercury-agent-memory-works",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/how-mercury-agent-memory-works",
+            "title": "How Mercury Agent Memory Works: Inside the Second Brain",
+            "summary": "How Mercury stores what it learns about you as beliefs with evidence, in a local SQLite file, and how you read, correct or forget any of it.",
+            "date_modified": "2026-12-22T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Product",
+                "AI Agent Memory",
+                "Self-Hosted AI",
+                "AI Agents"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/how-mercury-cloud-gives-your-local-agent-remote-access",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/how-mercury-cloud-gives-your-local-agent-remote-access",
+            "title": "How Mercury Cloud Gives Your Agent Remote Access",
+            "summary": "Mercury Cloud lets you remotely reach a Mercury Agent running on your own machine without opening ports, configuring a reverse proxy, or managing certificates.",
+            "date_modified": "2026-12-22T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Mercury Cloud",
+                "Self-Hosted AI"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/mercury-agent-features",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/mercury-agent-features",
+            "title": "Mercury Agent Features: Everything You Can Do With Mercury",
+            "summary": "Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.",
+            "date_modified": "2026-12-21T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Product",
+                "AI Agents",
+                "Self-Hosted AI"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/mercury-weekly-5",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/mercury-weekly-5",
+            "title": "Mercury Weekly #5: Agents Leave the Chat Window",
+            "summary": "The week of 14 to 20 December 2026: OpenAI's Skydive controls the desktop, Meta's Muse reaches India, Anthropic and Arm extend agents to physical devices, and coding agents become a platform race.",
+            "date_modified": "2026-12-21T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Mercury Weekly",
+                "News",
+                "AI Agents"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/what-is-mercury-code",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/what-is-mercury-code",
+            "title": "What Is Mercury Code? How Mercury Handles Coding Tasks",
+            "summary": "Mercury Code is Mercury Agent's coding environment. See how its workspace, planning, execution, verification, Git, sub-agents and Undo work together.",
+            "date_modified": "2026-12-21T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Engineering",
+                "Product"
+            ]
+        },
+        {
             "id": "https://mercuryagent.sh/blog/soul-driven-ai-agent",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/soul-driven-ai-agent",
