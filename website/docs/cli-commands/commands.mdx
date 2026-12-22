@@ -48,7 +48,7 @@ Mercury keeps a copy of what each task changes, so you can undo a whole task for
 | `mercury undo <task-id>` | Show what it would put back, ask, then undo the task |
 | `mercury undo <task-id> --yes` | Undo without asking, for scripts. Shorthand: `-y` |
 
-A file you changed after the task is left as it is, and the plan says so. What left your computer, such as a sent message or a push, can't be undone; the plan lists it.
+A file you changed after the task is left as it is, and the plan says so. What left your computer, such as a sent message or a push, can't be undone; the plan lists it. If nothing could be put back, for example because a file was locked, `mercury undo <task-id>` can try again once the cause is gone.
 
 ## Remote access and security
 
