@@ -51,7 +51,7 @@ Optimus is Mercury's optional computer-use plugin. It lets Mercury see the scree
 
 ## Control what Mercury is allowed to do
 
-You choose one of three permission modes: Auto, Ask Me or Allow All. In Ask Me mode, Mercury asks before it writes files, runs shell commands or pushes code. Some commands never run in any mode, such as `sudo` and `rm -rf /`. File access is limited to the folders you allow. Mercury is not sandboxed at the operating system level, so approvals, the blocklist and folder scopes are its protection. Read the [permissions post](/blog/agent-permissions-least-privilege).
+You choose a permission mode: Ask Me or Allow All, and from the next release Auto, where a separate reviewer decides the steps Mercury would otherwise ask you about. In Ask Me mode, Mercury asks before it writes files, runs shell commands or pushes code. Some commands never run in any mode, such as `sudo` and `rm -rf /`. File access is limited to the folders you allow. Mercury is not sandboxed at the operating system level, so approvals, the blocklist and folder scopes are its protection. Read the [permissions post](/blog/agent-permissions-least-privilege).
 
 ## Extend Mercury with skills and plugins
 
@@ -72,7 +72,7 @@ For access from outside your network, a new device must be approved with a short
 
 ## Choose the model
 
-Mercury is not tied to one provider. It supports Anthropic, OpenAI, DeepSeek, Grok, OpenRouter, Ollama (local and cloud), LM Studio, Atomic Chat, Rapid-MLX, GitHub Copilot, ChatGPT Plus or Pro, and any OpenAI-compatible endpoint. During a session, use `/models` to see your configured providers and `/models use <provider>` to switch. The switch is saved across restarts. If a provider fails during a task, Mercury can fall back to another and tells you it did.
+Mercury is not tied to one provider. It supports Anthropic, OpenAI, DeepSeek, Grok, OpenRouter, Ollama (local and cloud), LM Studio, Atomic Chat, Rapid-MLX (from the next release), GitHub Copilot, ChatGPT Plus or Pro, and any OpenAI-compatible endpoint. During a session, use `/models` to see your configured providers and `/models use <provider>` to switch. The switch is saved across restarts. If a provider fails during a task, Mercury can fall back to another and tells you it did.
 
 ## Install it
 
@@ -97,7 +97,7 @@ It remembers across sessions, works on code in your repositories with verificati
 Yes. The agent runs on your machine and keeps its memory on your disk. Hosted models receive the prompts you send them. With Ollama local, inference stays on your machine. Mercury Cloud is a separate service. It provides remote access, Cloud models and the shared memory pool, and your agent does not need it to run.
 
 **Which AI models does Mercury Agent support?**
-Anthropic, OpenAI, DeepSeek, Grok, OpenRouter, Ollama (local and cloud), LM Studio, Atomic Chat, Rapid-MLX, GitHub Copilot, ChatGPT Plus or Pro, and OpenAI-compatible endpoints.
+Anthropic, OpenAI, DeepSeek, Grok, OpenRouter, Ollama (local and cloud), LM Studio, Atomic Chat, Rapid-MLX (from the next release), GitHub Copilot, ChatGPT Plus or Pro, and OpenAI-compatible endpoints.
 
 **Can Mercury Agent control my computer?**
 Yes, through the optional Optimus plugin. It can see the screen, move the pointer, type and open apps, and every action follows your permission mode. Support varies by operating system.

@@ -67,7 +67,7 @@ Sub-agent work runs in the background, so you can keep using the workspace while
 
 ## Undo
 
-For supported chat tasks, Mercury keeps a write-ahead journal, so the changes from that turn can be undone as one unit with `/undo`. Background work outside a chat turn does not record a task journal, so it cannot be undone that way. Read [Undo for every task](/blog/undo-every-task) for how the journal works.
+From the next release (it is already in `main`), Mercury keeps a write-ahead journal for supported chat tasks, so the changes from that turn can be undone as one unit with `/undo`. Background work outside a chat turn does not record a task journal, so it cannot be undone that way. Read [Undo for every task](/blog/undo-every-task) for how the journal works.
 
 ## When to use which mode
 

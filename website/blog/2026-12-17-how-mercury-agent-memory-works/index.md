@@ -105,6 +105,8 @@ In Mercury Desktop, the Brain view has five tabs: **Mind map**, **Themes**, **Gr
 
 ## How it finds the right memory
 
+*Recall by meaning, the budget-based count and `mercury doctor --memory` are in `main` and arrive with the next release. Mercury 1.5.5 recalls by keyword, up to 5 beliefs.*
+
 Before each message, Mercury picks up to 8 beliefs that match it and puts them in the prompt, with their confidence and context. Beliefs that are only candidates are labelled as unverified. The number drops as your daily token budget fills: 8 while less than half is used, 5 from 50% to 85%, and 2 above 85%. With no daily budget set, it stays at 8. When you ask Mercury about yourself, it pulls up to 12 instead.
 
 Matching uses keywords and, when embeddings are available, meaning. Meaning matching is what lets a question like "what was my deployment preference?" find a belief that says "prefers Docker over Kubernetes".

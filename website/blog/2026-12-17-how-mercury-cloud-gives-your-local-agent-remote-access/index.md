@@ -80,7 +80,7 @@ The work still happens on your paired Mercury. The dashboard talks to it over th
 
 ## Cloud models
 
-Mercury Cloud also provides models. You choose one when you pair, and you can switch later. Run `/cloud models` to list the models your plan includes, and `/cloud use <model-id>` to switch. For the full picture of which providers and models Mercury supports, read the Mercury Agent model guide, "Which AI models does Mercury Agent support?"
+Mercury Cloud also provides models. You choose one when you pair, and you can switch later. Run `/cloud models` to list the models your plan includes, and `/cloud use <model-id>` to switch. For every provider Mercury supports and how it falls back between them, see the [provider reference](/docs/reference/provider-fallback).
 
 ## Cloud memory is separate from your local Second Brain
 
