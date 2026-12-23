@@ -1,3 +1,626 @@
+# How to Connect MCP Servers to Mercury Agent
+
+> Connect local or remote MCP servers to Mercury Agent, choose which tools it can use, protect secrets, and control which actions require approval.
+
+Published 2026-12-23 by Tashir Khan. Tags: product, security, self-hosted-ai, ai-agents.
+Canonical: https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent
+
+MCP, or Model Context Protocol, lets Mercury Agent connect to external tools and data sources without those integrations being built directly into Mercury. An MCP server might expose files, a database, internal company tools, or a browser. For everything else Mercury can do, see our [Mercury Agent features guide](/blog/mercury-agent-features).
+
+Mercury keeps those capabilities opt-in: a server's tools are hidden until you explicitly allow them, and MCP calls have their own approval rules.
+
+This guide covers setup. For the rules that decide when Mercury asks before it acts, read [Mercury Asks Before It Acts](/blog/asks-before-it-acts).
+
+## What you need
+
+- Mercury Agent installed and working.
+- An MCP server. It runs in one of two ways:
+  - **Local (stdio):** Mercury starts a command on your computer and talks to it directly.
+  - **Remote (HTTP):** Mercury connects to a Streamable HTTP address that someone else runs.
+
+## Step 1: Add the server
+
+For a local server, give Mercury the command that starts it:
+
+```bash
+mercury mcp add notes --stdio npx -- -y @modelcontextprotocol/server-filesystem ~/notes
+```
+
+For a remote server, give it the address:
+
+```bash
+mercury mcp add docs --http https://mcp.example.com/mcp
+```
+
+Mercury shows the exact command it will start, and asks before it saves a local server. Then it tests the connection. If the test fails, Mercury asks whether to save the server anyway. You can answer no and check the command.
+
+To save a server without starting it, add `--disabled`. Turn it on later with `mercury mcp enable <id>`.
+
+## Step 2: Choose which tools the agent can see
+
+A server can offer many tools. Mercury hides them all until you allow some. Check what the server offers. In a chat, run:
+
+```text
+/mcp tools notes
+```
+
+It lists each tool as allowed, hidden, or skipped. Then allow the ones you want:
+
+```bash
+mercury mcp allow notes list_directory search_files
+```
+
+Use `'*'` to allow every tool, or `mercury mcp disallow <id> <tools...>` to hide one again. Start with a short list. You can always add more.
+
+### MCP servers can also expose resources
+
+Some MCP servers expose reference material, such as documents or database schemas, in addition to tools. Mercury supports opt-in text resources, controlled separately with `resources.allow`, `resources.deny` and `resources.autoApprove`.
+
+Allowing a server's tools does not automatically allow its resources. See the [MCP docs](https://mercuryagent.sh/docs/integrations/mcp) for the resource settings.
+
+## Step 3: Decide what runs without asking
+
+Every MCP tool call asks you first by default. Mercury shows the server, the tool and the arguments, and you answer yes, always, or no. "Always" lets that tool run for the rest of that chat while Mercury keeps running. It is not saved to `mercury.yaml`.
+
+If you trust a tool completely, list it under auto-approve when you add the server with `--auto-approve`, or edit `mercury.yaml`. Only tools explicitly listed in `autoApprove` run without a prompt. It accepts exact tool names, not wildcards, so newly added tools cannot silently become auto-approved. Keep the list short. A tool that can change files or send messages is a poor choice for auto-approve.
+
+Two rules apply to every MCP call:
+
+- **Allow All does not mean "allow every MCP tool."** Allow All mode does not skip the MCP prompt. Only tools named in `autoApprove` run without asking.
+- A shell command that changes the MCP setup (`mercury mcp add`, `enable`, `allow` and similar) or names `mercury.yaml` also asks, even under Allow All.
+
+## Step 4: Keep secrets out of the config
+
+Some servers need a key. Do not paste the key into the command or the config. Put the token in `~/.mercury/.env` and refer to it by name:
+
+```bash
+# ~/.mercury/.env
+SEARCH_MCP_TOKEN=your-token-here
+```
+
+Then reference it in the command, using single quotes so your shell does not expand it before Mercury sees it:
+
+```bash
+mercury mcp add search --http https://mcp.example.com/mcp \
+  --header 'Authorization: Bearer ${env:SEARCH_MCP_TOKEN}'
+```
+
+Mercury loads `.env` at startup and resolves the reference only when it connects, so the value never goes into `mercury.yaml`. If it sees a literal secret in the config, it warns you. If you give a server one of Mercury's own keys, such as an AI provider key, Mercury warns you too, because that server will see the key.
+
+## Step 5: Check that it works
+
+```bash
+mercury mcp list
+mercury doctor --mcp
+```
+
+`mercury mcp list` shows each server, whether it is enabled, and which tools are allowed. Secrets are masked. `mercury doctor --mcp` connects to every enabled server and reports its status.
+
+In a chat, `/mcp` shows which servers are connected, and `/mcp tools <server>` shows the tools for one server.
+
+## Common problems
+
+- **The server connects, but the agent cannot use a tool.** The tool is probably not allowed. Run `mercury mcp allow` for it.
+- **The test fails on a local server.** Run the command yourself in a terminal to see the error. Check that the program is installed and on your path.
+- **A remote server refuses the connection.** Check the address. If it is on your own network, Mercury blocks private addresses unless you pass `--allow-private`. That opens trusted loopback and LAN addresses. It does not disable all of Mercury's network protections: link-local addresses such as cloud metadata endpoints stay blocked.
+
+## Compatibility note
+
+Mercury currently supports stdio and Streamable HTTP MCP servers, with MCP tools and opt-in text resources. Legacy SSE servers are not supported yet.
+
+## Mercury Bots
+
+MCP tools are available to Mercury's main agent, but Mercury Bots do not receive MCP tools or resources.
+
+## Where to go next
+
+- [Mercury Asks Before It Acts](/blog/asks-before-it-acts) explains the approval rules in more detail.
+- [Agent Permissions: Least Privilege](/blog/agent-permissions-least-privilege) shows how to limit what the agent can touch.
+- [What Is Mercury Code?](/blog/what-is-mercury-code) explains Mercury's coding mode.
+
+## Sources
+
+- Mercury Agent source: `src/capabilities/mcp/` (configuration, admin commands, manager, resources), `src/index.ts` (`mercury mcp` commands), `src/capabilities/permissions.ts` (`checkMcpTool`), `src/bots/registry-factory.ts` (Bots exclude MCP tools), and `src/utils/ssrf-guarded-fetch.test.ts` (link-local blocking).
+- Mercury Agent MCP documentation: `website/docs/integrations/mcp.mdx`, also at [mercuryagent.sh/docs/integrations/mcp](https://mercuryagent.sh/docs/integrations/mcp).
+- [Mercury Asks Before It Acts](/blog/asks-before-it-acts).
+
+
+---
+
+# How to Use Mercury Agent With Ollama: Run Your AI Agent Locally
+
+> Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.
+
+Published 2026-12-23 by Tashir Khan. Tags: product, self-hosted-ai.
+Canonical: https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama
+
+Ollama runs open models on your own computer. Mercury Agent can use them as its brain. When Mercury uses Ollama Local for model inference, your prompts don't go to a hosted model provider, and there are no per-token API charges. Mercury can still reach the network when you ask it to use a web or API tool, so the privacy claim covers the model, not every action. For the whole product, see our [Mercury Agent features guide](/blog/mercury-agent-features).
+
+## How the setup works
+
+With Ollama Local, the model runs on your machine:
+
+```text
+You → Mercury Agent → Ollama → local model (your computer)
+```
+
+With a hosted provider, the model runs in the cloud:
+
+```text
+You → Mercury Agent → hosted provider → cloud model
+```
+
+Here is how to set it up in about five minutes.
+
+## What you need
+
+- Ollama, installed and running on the same computer as Mercury
+- Mercury Agent installed
+- Enough disk space and memory for the model you choose. Smaller models run on modest hardware. Larger ones need more.
+
+## Step 1: Install a model in Ollama
+
+Install Ollama from [ollama.com](https://ollama.com). Then download a model. This example uses `llama3.2`:
+
+```bash
+ollama pull llama3.2
+ollama list
+```
+
+`ollama list` should show the model. Ollama serves its API at `http://127.0.0.1:11434` by default.
+
+## Step 2: Connect Mercury to Ollama
+
+You can do this in the setup wizard or with environment variables.
+
+**In the wizard:** choose **Ollama Local**. Accept the default base URL, `http://127.0.0.1:11434/v1`. Then pick the model you pulled from the list.
+
+**With environment variables:** add these to your Mercury config:
+
+```bash
+OLLAMA_LOCAL_ENABLED=true
+OLLAMA_LOCAL_MODEL=llama3.2
+```
+
+Ollama Local needs no API key.
+
+## Step 3: Chat
+
+Start Mercury and send a message. It now answers with your local model.
+
+To see your configured providers and their models, type `/models` in chat. To switch the default provider, use `/models use <provider>`. The switch is saved and survives a restart.
+
+```text
+/models
+/models use ollamaLocal
+```
+
+## Ollama Local vs Ollama Cloud
+
+Ollama also hosts larger models in the cloud. That is a separate provider in Mercury, called **Ollama Cloud**.
+
+| | Ollama Local | Ollama Cloud |
+|---|---|---|
+| Model runs | Your computer | Ollama's servers |
+| API key | No | Yes, `OLLAMA_CLOUD_API_KEY`, created in your Ollama account settings |
+| Mercury provider | Ollama Local | Ollama Cloud |
+| Prompts leave your computer | No | Yes |
+
+Use Ollama Local if privacy is the reason you chose Ollama.
+
+## If Mercury cannot find your models
+
+If Mercury says it could not fetch models for Ollama Local, check these three things:
+
+1. **Is Ollama running?** Run `ollama list`. If it fails, start Ollama.
+2. **Is the base URL right?** The default is `http://127.0.0.1:11434/v1`. Older installs may use `/api`. Mercury switches the default local `/api` address to `/v1` automatically.
+3. **Did you pull a model?** An empty Ollama has nothing to list.
+
+Then run `mercury doctor` to check the setup.
+
+## Other local options
+
+Ollama is not the only local option. Mercury also works with LM Studio, Atomic Chat and Rapid-MLX. For the full list, see [which AI models Mercury Agent supports](/blog/which-ai-models-does-mercury-agent-support).
+
+## Sources
+
+- [Ollama](https://ollama.com): installation and the model library.
+- Ollama account settings: where the API key for Ollama Cloud is created.
+- Mercury source: `src/utils/config.ts` (`OLLAMA_LOCAL_ENABLED`, `OLLAMA_LOCAL_MODEL`, `OLLAMA_CLOUD_API_KEY`, the default local base URL, and the `/api` to `/v1` switch) and `src/index.ts` (setup wizard).
+- [Which AI models Mercury Agent supports](/blog/which-ai-models-does-mercury-agent-support).
+
+
+---
+
+# Which AI Models Does Mercury Agent Support?
+
+> Mercury supports Claude, OpenAI, DeepSeek, Grok, Ollama and more. See supported providers, local models, subscriptions and how to switch between them.
+
+Published 2026-12-23 by Tashir Khan. Tags: product, self-hosted-ai.
+Canonical: https://mercuryagent.sh/blog/which-ai-models-does-mercury-agent-support
+
+Mercury is not tied to one model. You pick a provider, add its key or sign in, and switch models whenever you want. Here is what is supported today, how each option connects, and what happens when a provider fails. For the whole product, see our [Mercury Agent features guide](/blog/mercury-agent-features).
+
+## Supported Mercury providers at a glance
+
+| Type | Current documented options |
+| --- | --- |
+| API key | OpenAI, Anthropic, DeepSeek, Grok (xAI), Ollama Cloud |
+| Local | Ollama Local, LM Studio, Atomic Chat, Rapid-MLX |
+| Compatible endpoint | OpenAI Compatible (any server with a custom base URL) |
+| Subscription or sign-in | ChatGPT Plus or Pro, GitHub Copilot |
+| Mercury service | Mercury Cloud |
+| Other providers | OpenRouter, LiteLLM, AWS Bedrock, MiMo, Atlas Cloud, RunCrate, CloudGPU |
+
+The table is not a complete list. The "other providers" row names the ones found in Mercury's source, and `mercury doctor` shows every option available in your install.
+
+## How to add a provider
+
+Run `mercury doctor` and pick the providers you want from the numbered list. For each one, the next step depends on its type:
+
+| Provider type | What you enter in `mercury doctor` | Then |
+| --- | --- | --- |
+| API key (OpenAI, Anthropic, DeepSeek, Grok, Ollama Cloud) | Your API key, or press Enter to skip | Pick a model from the list Mercury fetches for your key |
+| Subscription (ChatGPT Plus or Pro, GitHub Copilot) | Sign in when prompted, with no key | Pick a model from the list your account can use |
+| Ollama Local | The base URL of your Ollama server | Pick a model that Ollama reports |
+| LM Studio, Atomic Chat or Rapid-MLX | The base URL, or press Enter for the default (`http://127.0.0.1:1234/v1` for LM Studio, `http://127.0.0.1:1337/v1` for Atomic Chat, `http://127.0.0.1:8000/v1` for Rapid-MLX) | Pick a model from the list |
+| OpenAI Compatible | The server's base URL, then an optional API key | Pick a model from the list, or type its name |
+
+When more than one provider is set up, `mercury doctor` also asks which one to use first.
+
+## Hosted models, with your key
+
+- **OpenAI** gives you GPT models. The same key also powers voice calls.
+- **Anthropic** gives you Claude models.
+- **DeepSeek** gives you DeepSeek chat and reasoning models.
+- **Grok (xAI)** gives you Grok models.
+- **Ollama Cloud** gives you large open models hosted by Ollama.
+
+Add a key during `mercury doctor`. Mercury then fetches the models that key can use, so the list matches your account.
+
+## Local models
+
+- **Ollama Local** runs models you download yourself. Model inference stays on your machine and no provider API key is required. Connected tools such as web search can still contact external services when you use them. Setup is in our [Ollama guide](/blog/how-to-use-mercury-agent-with-ollama).
+- **LM Studio** serves models you load in LM Studio, through its local Developer API. Turn that API on before you run `mercury doctor`.
+- **Atomic Chat** also serves models on this computer.
+- **Rapid-MLX** serves models from a local server on your computer.
+
+## Subscriptions and sign-in
+
+**ChatGPT Plus or Pro** and **GitHub Copilot** sign in when prompted, so you don't paste an API key. Mercury then lists the models your account can use. Run `mercury doctor` to sign in.
+
+## Mercury Cloud
+
+Mercury Cloud is a hosted backend that pairs with your local Mercury install. It gives you remote access and Cloud models. In setup, it is offered as the quick start with no API keys.
+
+## Compatible endpoints
+
+If a server speaks the OpenAI API, Mercury can connect to it. This is the route for OpenAI-compatible providers and self-hosted servers. In `mercury doctor`, choose OpenAI Compatible and answer the prompts:
+
+```text
+Server base URL: http://localhost:8080/v1
+API key (optional, press Enter to skip):
+```
+
+Mercury then fetches the models the server lists, and you pick one.
+
+## Can Mercury use Claude, GPT and local models?
+
+Yes, through different access paths. Claude and GPT models use your Anthropic and OpenAI keys. Local models run on your computer through Ollama Local, LM Studio, Atomic Chat or Rapid-MLX, with no key needed. If you already pay for ChatGPT Plus or Pro, or GitHub Copilot, you can sign in instead of adding a key. You can set up more than one of these at the same time.
+
+## Can you switch models without restarting Mercury?
+
+Yes. In chat, type `/models` to see your configured providers and the current one:
+
+```text
+/models                  see configured providers and the current one
+/models use openai       switch to OpenAI (use a provider name from /models)
+```
+
+The change applies to your next message and is saved as the default, so it survives a restart. To add a key or change a model, run `mercury doctor`.
+
+## What happens when a provider goes down?
+
+Mercury tries your default provider first. If it fails, Mercury moves to the next usable provider in order and skips any provider whose key was rejected. You get a short notice that names the provider that failed and the one the task continues on. When your default is not Mercury Cloud, Mercury Cloud is tried last. The backup does not become the new default: your next message starts again from your configured default.
+
+## Which one should you pick?
+
+- **Want to start now?** Use Mercury Cloud. Setup offers it with no API keys.
+- **Already have API access to OpenAI, Anthropic, DeepSeek or Grok?** Use your existing provider key.
+- **Already pay for ChatGPT Plus, ChatGPT Pro or GitHub Copilot?** Sign in and skip the key.
+- **Want privacy or no per-token cost?** Run Ollama Local on your computer.
+
+Provider names and setup steps can change between releases. If a provider is missing here, check the Mercury docs or run `mercury doctor`.
+
+## Sources
+
+- [Provider reference](https://mercuryagent.sh/docs/reference/provider-fallback): provider list and fallback behaviour. This page still says Mercury remembers the last successful provider. The current source does not, so this article follows the source.
+- [In-chat commands](https://mercuryagent.sh/docs/cli-commands/in-chat-commands): `/models` and `/models use <provider>`.
+- [Mercury Cloud docs](https://mercuryagent.sh/docs/cloud/mercury-cloud): the Mercury Cloud service.
+- Mercury source: `src/index.ts` (provider setup prompts and default local addresses), `src/providers/registry.ts` (default provider, fallback order, rejected keys), `src/core/agent.ts` (provider fallback notice).
+- [How to use Mercury Agent with Ollama](/blog/how-to-use-mercury-agent-with-ollama).
+
+
+---
+
+# How Mercury Agent Memory Works: Inside the Second Brain
+
+> How Mercury stores what it learns about you as beliefs with evidence, in a local SQLite file, and how you read, correct or forget any of it.
+
+Published 2026-12-22 by Tashir Khan. Tags: product, ai-agent-memory, self-hosted-ai, ai-agents.
+Canonical: https://mercuryagent.sh/blog/how-mercury-agent-memory-works
+
+Mercury remembers you as a set of beliefs. Each belief is one claim about you, the evidence for and against it, and how sure Mercury is. All of it lives in a local SQLite file on your machine, and you can read, correct or forget any of it. For the wider picture, see our [Mercury Agent features guide](/blog/mercury-agent-features).
+
+## Where it lives
+
+Everything is stored in `~/.mercury/memory/second-brain/second-brain.db`.
+
+The database stays on your machine. What does leave it is the context in each prompt: before a message, Mercury sends the beliefs relevant to that message to the model provider you chat with, as it would send any other context.
+
+Mercury Cloud is a separate service. Nothing from your Second Brain reaches its shared memory pool unless you turn on Shared Learning, which is off by default. When it is on, the memories you save explicitly, and any belief you mark as shareable, are offered to the pool. Paired Cloud agents can then search it.
+
+To turn the Second Brain off, set `SECOND_BRAIN_ENABLED=false`, or `memory.secondBrain.enabled: false` in `~/.mercury/mercury.yaml`. With it off, Mercury stops learning new beliefs and stops adding them to prompts.
+
+## Beliefs, not a pile of facts
+
+A belief has five parts:
+
+- **The claim**, for example "prefers one command over many manual steps".
+- **Evidence** for and against it.
+- **Confidence**, which fades unless the belief keeps being true.
+- **Context**: everywhere, one project, one channel or one domain.
+- **Status**, covered below.
+
+What you state yourself is confirmed straight away and does not fade. What Mercury infers from your behaviour starts as a candidate and fades unless it keeps being supported.
+
+## Statuses
+
+A belief moves through these statuses as evidence builds up:
+
+| Status | Meaning |
+|---|---|
+| `candidate` | Inferred, and seen in only one session so far. Mercury is not sure yet. |
+| `held` | Seen across two sessions. |
+| `confirmed` | You stated it, or you confirmed it with `/memory confirm`. |
+| `contested` | Disputed. Not used in prompts until you settle it. See "When two beliefs disagree". |
+| `retired` | Confidence has faded below 0.35, and the belief was either contradicted or not seen for two half-lives. Also set when a correction replaces it, when it is merged into a duplicate, or when you settle a contest against it. Kept in the database, no longer used in prompts. |
+| `forgotten` | You asked Mercury to forget it. No longer used. |
+
+## How it learns
+
+Learning runs at two speeds.
+
+1. **After each turn.** A small extractor reads your message and what you did. It creates a new belief, adds evidence to an existing one, or does nothing.
+2. **Every 60 minutes, and at shutdown.** When at least one session has new messages from you, a reflection pass reads your messages and simple statistics about how you work. It merges duplicates, flags contradictions and rewrites the short brief Mercury keeps about you.
+
+Mercury's own replies are never a source for beliefs about you. At most, they can record what Mercury did.
+
+## Confidence fades at different speeds
+
+Each kind of belief has its own half-life: the time for its confidence to halve if nothing supports it again.
+
+| Kind | Half-life |
+|---|---|
+| Fact, relationship | 1 year |
+| Preference | 120 days |
+| Goal, project | 90 days |
+| Trait | 60 days |
+
+Situations, such as what you are doing right now, have a half-life of about half a day. Episodes have a half-life of 30 days. Anything you state yourself or confirm does not fade.
+
+A fact about where you work lasts far longer than a preference about this week's project.
+
+## When two beliefs disagree
+
+Mercury marks a belief `contested` in two cases:
+
+- Two `held` beliefs on the same trait and context reach different levels, such as "wants terse replies" and "wants thorough replies".
+- A `held` belief collects enough evidence against it. Mercury then asks whether it is still right.
+
+Mercury asks about a contested belief at most once every 24 hours. Your answer settles it: `/memory settle <n> a` or `b` keeps one belief as confirmed and retires the other. `/memory contested` lists the disputed beliefs.
+
+## What you see
+
+When Mercury learns something that changes how it behaves, the reply ends with one line:
+
+```text
+☿ Noted: you'd rather I just run things here without asking. Say "forget that" to undo.
+```
+
+The main commands are:
+
+| Command | What it does |
+|---|---|
+| `/memory learned` | What Mercury learned recently |
+| `/memory beliefs` | What Mercury believes about you |
+| `/memory contested` | Beliefs the evidence disputes |
+| `/memory confirm <n>` | Mark a belief as true |
+| `/memory correct <n> <what is true>` | Replace a belief with the correct statement |
+| `/memory forget <n>` | Stop using a belief |
+| `/forget <text>` or "forget that" | Forget the best match, or the belief in the last `☿ Noted` line |
+
+In Mercury Desktop, the Brain view has five tabs: **Mind map**, **Themes**, **Graph**, **Memories** and **People**. The graph groups memories into people and topics, such as Goals and Projects.
+
+## How it finds the right memory
+
+Before each message, Mercury picks up to 8 beliefs that match it and puts them in the prompt, with their confidence and context. Beliefs that are only candidates are labelled as unverified. The number drops as your daily token budget fills: 8 while less than half is used, 5 from 50% to 85%, and 2 above 85%. With no daily budget set, it stays at 8. When you ask Mercury about yourself, it pulls up to 12 instead.
+
+Matching uses keywords and, when embeddings are available, meaning. Meaning matching is what lets a question like "what was my deployment preference?" find a belief that says "prefers Docker over Kubernetes".
+
+Mercury chooses an embedding provider in this order:
+
+1. The provider named in `memory.embeddings.provider`, if you set one. It needs a base URL. Set `memory.embeddings.model` as well, unless the provider is OpenAI, OpenRouter or Gemini, which have default models.
+2. Otherwise your chat provider, if it is OpenAI, OpenRouter or Gemini, matched by its address.
+3. Otherwise a local Ollama you have turned on, using `nomic-embed-text` unless you set another model.
+
+If you name a provider in `memory.embeddings.provider` and it cannot be used, recall stays keyword-only. Mercury does not fall back to the other options. Anthropic and DeepSeek have no embeddings of their own, so they use local Ollama when it is on. If none of these applies, recall is keyword-only. Embedding requests send belief text to that provider. With local Ollama, nothing leaves your machine.
+
+Run `mercury doctor --memory` to see which mode your install is using.
+
+## Second Brain isn't Mercury's personality
+
+Mercury keeps identity and memory separate. The files in `~/.mercury/soul/`, such as `soul.md` and `persona.md`, define how Mercury behaves. The Second Brain stores what Mercury has learned about you. Switching models changes neither. For the idea behind this, read [the soul-driven AI agent](/blog/soul-driven-ai-agent).
+
+## Staying in control
+
+- `/memory forget <n>` stops Mercury using a belief.
+- Pause and resume learning with the ⏸ Pause and ▶ Resume buttons in Telegram.
+- Shared Learning, which is off by default, decides whether anything reaches the Cloud pool.
+- Mercury never stores passwords, codes, API keys, tokens, or card and account numbers, even if you paste them.
+- Mercury never infers personality type, health, religion, politics or sexuality. If you state one of these yourself, it is stored in your own words, never generalised.
+
+## FAQ
+
+**Where does Mercury store its memory?**
+In `~/.mercury/memory/second-brain/second-brain.db`, a local SQLite file.
+
+**Can I see what Mercury remembers?**
+Yes. Use `/memory beliefs`, or the Memories tab in Mercury Desktop's Brain view.
+
+**Can I stop Mercury using something it remembers?**
+Yes. Use `/memory forget <n>`, or say "forget that" right after a `☿ Noted` line.
+
+**Can I delete all of Mercury's memories?**
+Yes. In Telegram's memory menu, the "Clear everything" button deletes every belief and its evidence.
+
+**Does Mercury's memory stay local?**
+The database does. The context of each prompt goes to your model provider as usual. Mercury Cloud is a separate service, and it only receives memories if you turn on Shared Learning.
+
+**Does Mercury keep its memory when I change models?**
+Yes. The database is not tied to a model. Changing the model changes what the model sees, not what is stored.
+
+For every setting and command, see the [Second Brain reference](/docs/reference/second-brain). For how memory fits into the desktop app, see the [Mercury Desktop tour](/blog/mercury-desktop-tour).
+
+## Sources
+
+- [Mercury Cloud](https://mercuryagent.sh/docs/cloud/mercury-cloud): the shared memory pool.
+- [The soul-driven AI agent](https://mercuryagent.sh/blog/soul-driven-ai-agent): identity kept separate from what Mercury learns about its owner.
+- [Second Brain reference](https://mercuryagent.sh/docs/reference/second-brain): the database location and local SQLite storage.
+- [Mercury Agent source code](https://github.com/cosmicstack-labs/mercury-agent): the belief rules, recall, embeddings and reflection behind this article, in `src/memory/beliefs.ts`, `src/memory/belief-budget.ts`, `src/memory/belief-vectors.ts`, `src/learning/extract.ts`, `src/learning/reflection.ts` and `src/learning/announce.ts`.
+
+
+---
+
+# How Mercury Cloud Gives Your Agent Remote Access
+
+> Mercury Cloud lets you remotely reach a Mercury Agent running on your own machine without opening ports, configuring a reverse proxy, or managing certificates.
+
+Published 2026-12-22 by Tashir Khan. Tags: cloud, self-hosted-ai.
+Canonical: https://mercuryagent.sh/blog/how-mercury-cloud-gives-your-local-agent-remote-access
+
+Your Mercury Agent can run on your own computer. That keeps your files and prompts close to you. The catch is reaching it from somewhere else. Mercury Cloud solves that without opening ports on your router. For the whole product, see our [Mercury Agent features guide](/blog/mercury-agent-features).
+
+## The short version
+
+Mercury Cloud is a hosted backend. Your local Mercury connects to it, and the connection starts from your machine. You never point the internet at your home network.
+
+```text
+Your phone or browser
+        |
+        v
+Mercury Cloud
+        ^  secure WebSocket, opened by your Mercury
+        |
+Mercury Agent on your machine
+        |
+        v
+Your local files, tools and memory
+
+No inbound port required
+```
+
+## What Mercury Cloud does not do
+
+Mercury Cloud does not move your agent into the cloud. The agent still runs on the machine where Mercury is installed. If that machine sleeps, the agent sleeps too. Cloud gives you a way in, not a new place to run.
+
+That is why Cloud suits an agent on a home server, a small VPS, a Termux device, or a computer that stays awake while you are away.
+
+## How the connection works
+
+Mercury listens only on your own machine, so nothing outside can reach it directly. Mercury Cloud works the other way around:
+
+1. Your Mercury opens a secure WebSocket connection to Mercury Cloud.
+2. It sends a heartbeat every 30 seconds to show it is alive.
+3. If the connection drops, Mercury reconnects on its own. It retries with increasing delays between attempts, backing off to about one minute, and keeps trying after that.
+
+Because the connection starts from your computer, you need no port forwarding, reverse proxy, DNS record or certificate.
+
+## Pair your agent once
+
+Pairing takes one command:
+
+```bash
+mercury cloud connect
+```
+
+Mercury prints a pairing URL and a short code, and opens the URL in your browser. Sign in there and approve the pairing. Mercury waits up to five minutes for approval. If that runs out, run the command again.
+
+Once paired, Mercury saves its credentials and starts a background daemon. The daemon keeps the connection alive after you close the terminal.
+
+If your plan has no free agent slot, Mercury shows how many slots are in use. It then gives you an upgrade link, or tells you to remove an existing agent from Mercury Cloud and run the command again.
+
+To disconnect, run `mercury cloud disconnect`. It clears the Cloud credentials and switches back to your own provider keys.
+
+## What Mercury stores
+
+Mercury Cloud uses three credentials. You do not need to manage them by hand:
+
+- **JWT.** A short-lived token that Mercury rotates before it expires.
+- **Refresh token.** It is single-use. Each renewal issues a new one.
+- **Agent API key.** It is long-lived. If the refresh token ever fails, Mercury uses this key to get fresh credentials, so it recovers without browser pairing.
+
+## What you can do remotely
+
+Once paired, the Mercury Cloud dashboard at [cloud.mercuryagent.sh](https://cloud.mercuryagent.sh) gives you a remote interface to the Mercury on your machine. From it you can send messages, install skills, view memory, and monitor agent status and WebSocket health.
+
+The work still happens on your paired Mercury. The dashboard talks to it over the Cloud WebSocket.
+
+## Cloud models
+
+Mercury Cloud also provides models. You choose one when you pair, and you can switch later. Run `/cloud models` to list the models your plan includes, and `/cloud use <model-id>` to switch. For the full picture of which providers and models Mercury supports, read the Mercury Agent model guide, [Which AI models does Mercury Agent support?](/blog/which-ai-models-does-mercury-agent-support)
+
+## Cloud memory is separate from your local Second Brain
+
+Your local Second Brain is stored on your machine. A paired Cloud agent can also search the shared memory pool for context from your other agents. That search runs after local recall, has a short timeout, and fails open: if Cloud is slow or unreachable, the chat turn goes ahead with local context only. Results are cached for five minutes per query.
+
+Shared Learning is the other direction, and it is off by default. When you turn it on, memories you save explicitly and memories extracted from bot conversations are marked shareable. Beliefs Mercury learns on its own stay private unless you mark them shareable. For how the local memory works, read [How Mercury Agent memory works](/blog/how-mercury-agent-memory-works).
+
+## Mercury Cloud vs direct remote access
+
+These two solve related problems in different ways.
+
+**Mercury Cloud:** your local Mercury makes an outbound connection to Mercury Cloud. No tunnel or inbound port is required.
+
+**Direct remote access:** Mercury Desktop connects to another Mercury that is reachable, commonly through a private tunnel such as Tailscale or Cloudflare Tunnel. New devices need your approval, and sensitive actions from a remote device can ask for approval each time. The details are in [Remote access and security](https://mercuryagent.sh/docs/desktop/remote-access) and in the [Mercury 1.5](/blog/mercury-1-5) and [Mercury Desktop tour](/blog/mercury-desktop-tour) posts.
+
+## Without Mercury Cloud
+
+Mercury Cloud is a separate service. Your Mercury can run on your machine without it, using your own provider keys. Without Cloud, you do not get the Cloud connection, the remote dashboard, Cloud models, or the shared memory pool.
+
+If you want your Mercury to stay on your machine and nothing else, you do not need Mercury Cloud.
+
+## Next steps
+
+- Run `mercury cloud connect` to pair your agent.
+- Read [how Mercury asks before it acts](/blog/asks-before-it-acts) to see which actions wait for your approval.
+- Read the [Mercury Desktop tour](/blog/mercury-desktop-tour) to connect the app to a Mercury on another machine.
+
+## Sources
+
+- [Mercury Cloud docs](https://mercuryagent.sh/docs/cloud/mercury-cloud)
+- [Mercury Cloud](https://mercuryagent.sh/cloud)
+- [Mercury Cloud dashboard](https://cloud.mercuryagent.sh)
+- [Mercury Bots](https://mercuryagent.sh/blog/mercury-bots)
+- [Remote access and security (Mercury Desktop docs)](https://mercuryagent.sh/docs/desktop/remote-access)
+- [How Mercury Agent memory works](/blog/how-mercury-agent-memory-works)
+- [Mercury 1.5](/blog/mercury-1-5)
+- [Mercury Desktop tour](/blog/mercury-desktop-tour)
+- [How Mercury asks before it acts](/blog/asks-before-it-acts)
+
+
+---
+
 # Mercury Agent Features: Everything You Can Do With Mercury
 
 > Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.
@@ -25,7 +648,7 @@ Mercury Agent is an open source AI agent that runs on your own machine. It keeps
 
 ## Remember what matters
 
-Mercury keeps a Second Brain: a local SQLite database in `~/.mercury`. It saves facts, preferences, goals, projects and relationships as you work, and uses them in later tasks. You can search that memory, pause learning, or clear it at any time.
+Mercury keeps a Second Brain: a local SQLite database in `~/.mercury`. It saves facts, preferences, goals, projects and relationships as you work, and uses them in later tasks. You can search that memory, pause learning, or clear it at any time. Read [how Mercury's memory works](/blog/how-mercury-agent-memory-works).
 
 ## Code in your repository
 
@@ -56,17 +679,17 @@ Mercury has two ways to grow:
 
 ## Connect tools with MCP
 
-Mercury can use tools from Model Context Protocol (MCP) servers. Add one with `mercury mcp add`, allow the tools you want, and the agent can call them next to its built-in tools. Every MCP call asks first by default.
+Mercury can use tools from Model Context Protocol (MCP) servers. Add one with `mercury mcp add`, allow the tools you want, and the agent can call them next to its built-in tools. Every MCP call asks first by default. Read [how to connect MCP servers to Mercury Agent](/blog/how-to-connect-mcp-servers-to-mercury-agent).
 
 ## Talk to it from anywhere
 
 Mercury works through the terminal, a local web dashboard, and the chat apps Telegram, Discord, Slack and Signal. These are built in. An optional WhatsApp plugin adds WhatsApp chat and voice calls. All of these share one tool set, one permission system and one memory, so you can start a task in the terminal and check on it from Telegram. Read the [Mercury 1.5 announcement](/blog/mercury-1-5) and the [Desktop tour](/blog/mercury-desktop-tour).
 
-For access from outside your network, a new device must be approved with a short code before it can connect. Mercury Cloud is a separate hosted service. It keeps your agent reachable without port forwarding or certificates, and your Mercury can run without it.
+For access from outside your network, a new device must be approved with a short code before it can connect. Mercury Cloud is a separate hosted service. It keeps your agent reachable without port forwarding or certificates, and your Mercury can run without it. Read [how Mercury Cloud gives your local agent remote access](/blog/how-mercury-cloud-gives-your-local-agent-remote-access).
 
 ## Choose the model
 
-Mercury is not tied to one provider. It supports Anthropic, OpenAI, DeepSeek, Grok, OpenRouter, Ollama (local and cloud), LM Studio, Atomic Chat, Rapid-MLX, GitHub Copilot, ChatGPT Plus or Pro, and any OpenAI-compatible endpoint. During a session, use `/models` to see your configured providers and `/models use <provider>` to switch. The switch is saved across restarts. If a provider fails during a task, Mercury can fall back to another and tells you it did.
+Mercury is not tied to one provider. It supports Anthropic, OpenAI, DeepSeek, Grok, OpenRouter, Ollama (local and cloud), LM Studio, Atomic Chat, Rapid-MLX, GitHub Copilot, ChatGPT Plus or Pro, and any OpenAI-compatible endpoint. During a session, use `/models` to see your configured providers and `/models use <provider>` to switch. The switch is saved across restarts. If a provider fails during a task, Mercury can fall back to another and tells you it did. For the full list, read [which AI models Mercury Agent supports](/blog/which-ai-models-does-mercury-agent-support). To run fully on your own computer, read [how to use Mercury Agent with Ollama](/blog/how-to-use-mercury-agent-with-ollama).
 
 ## Install it
 
@@ -195,6 +818,85 @@ Mercury Code is a tool for getting a change finished and checked. Review the dif
 - Mercury source code (`src/core/programming-mode.ts`, `src/core/execute-guard.ts`, `src/core/completion-verdict.ts`), for the verify-after-change rule, the bounded verification rounds, and the step-budget "paused" verdict.
 - [Undo for every task](https://mercuryagent.sh/blog/undo-every-task).
 - Internal links: [AI coding's bottleneck is verification](/blog/ai-coding-verification-bottleneck), [agent permissions](/blog/agent-permissions-least-privilege), [Undo for every task](/blog/undo-every-task).
+
+
+---
+
+# Mercury Weekly #5: Agents Leave the Chat Window
+
+> The week of 14 to 20 December 2026: OpenAI's Skydive controls the desktop, Meta's Muse reaches India, Anthropic and Arm extend agents to physical devices, and coding agents become a platform race.
+
+Published 2026-12-21 by Tashir Khan. Tags: weekly, news, ai-agents.
+Canonical: https://mercuryagent.sh/blog/mercury-weekly-5
+
+This week, AI agents moved out of the chat window. OpenAI put a computer-use agent on the ChatGPT desktop app. Meta brought its personal agent Muse to India through WhatsApp. Anthropic and Arm extended agents to physical devices. Coding agents became a platform race. This is Mercury Weekly #5, covering 14 to 20 December 2026.
+
+## OpenAI's Skydive controls the desktop
+
+On 14 December, OpenAI began rolling out Skydive, a computer-use interface in the ChatGPT desktop app for macOS. It can see the screen, click, type and move through apps and browsers, and it takes voice instructions. It runs on OpenAI's GPT-6.1 Terra model, which receives a live video feed of the screen rather than a series of screenshots.
+
+OpenAI says Skydive is over 10 times faster overall than its previous computer-use setup. Reported testing puts it at 17 times faster on the Default setting and 26 times faster on Fastest. On OSWorld 2.1, a benchmark for tasks in desktop software, tasks took about 2 minutes, compared with 11 minutes before. Users can watch it work, give feedback, and stop it at any time.
+
+Access starts with Pro users outside the European Economic Area, Switzerland and the UK, and with Business Premium users. OpenAI added Windows support on 18 December.
+
+## Meta brings Muse to India
+
+This week, Meta launched Muse, its personal AI agent, in India. It runs on iOS and WhatsApp, with Android support to follow. Mint reports that it connects to nearly 20 brands for ordering food, groceries, movie tickets and travel.
+
+Muse keeps working after the app is closed. It returns when something changes or when it needs approval, such as before it sends an email or makes a purchase.
+
+## Anthropic and Arm extend agents to physical devices
+
+On 16 December, Anthropic announced work with Arm and HHMI Janelia to expand the range of physical devices AI agents can operate through the Model Hardware Standard. MHS is currently in research preview. It gives agents a common interface for operating different devices, with safety limits set per device.
+
+## Google adds controls for Workspace agents
+
+On 18 December, Google added new Tasks and Chat actions to its Workspace MCP and CLI. It also gave users more visibility and control over third-party agents, with approval controls in Workspace Studio. The direction is the same as the interoperable context letter in #4: agents reach business tools through standard interfaces, and the people who run those tools can see and limit what the agents do.
+
+## Anthropic's Claude Conjectures
+
+Anthropic introduced Claude Conjectures: an open catalog of promising ideas in biology that its scientists found with Claude, along with up to $100 million in grants for scientists to test them. Anthropic presents these as ideas to pursue, not confirmed discoveries. The catalog is the start of a research test, not a result.
+
+## Coding agents become a platform race
+
+Two launches on 17 December pushed the same idea. Cohere launched North Code, a coding platform where agents write and review code on the models a company chooses. Perplexity launched Perplexity for Engineering. It lets developers switch frontier models without losing task history, run work locally or remotely, and hand long-running jobs to persistent Teammates that can continue after the laptop closes.
+
+On 18 December, Siemens Mendix also released its Mendix CLI in public beta, so AI coding agents can change Mendix apps without Studio Pro while deployment stays under the company's control.
+
+## Also this week
+
+**Gemini Decision 2** launched on 15 December. Google says it scores 79 on the Artificial Analysis Decision Index and is faster than Gemini Decision 1, at the same price of $0.10 per million input tokens. It handles text, image, audio, video and PDF input. It is a model aimed at routing and decision steps inside agents.
+
+**Gemini Helium** launched on 18 December as a faster, lower-cost model aimed at high-volume workloads. Google says it reaches Hydrogen's top score with more than 40% fewer output tokens. One independent test found it faster but not shorter in output, so the token saving may depend on the task.
+
+**GitHub Copilot and Microsoft IQ.** On 14 December, Microsoft said Copilot sessions can now pull requirements, conversations and decisions from Microsoft 365 into a coding session, using Work IQ, with the security controls of Microsoft 365.
+
+## The signal
+
+Last week, agent context started becoming more portable. This week, agents moved outward: onto desktops, into WhatsApp, onto physical devices, into business software and into research. The question is changing from "what can the model say?" to "what systems can the agent actually operate, and who sees it when it does?" Skydive and Muse both ask for approval before actions that matter. That habit will decide which agents people trust with real work.
+
+## Sources
+
+- OpenAI, Meet Skydive: https://openai.com/index/meet-skydive/
+- The Verge, OpenAI claims ChatGPT will use your computer faster than you can with Skydive, 14 Dec 2026: https://www.theverge.com/ai-artificial-intelligence/1055846/openai-skydive-chatgpt-computer-use
+- CNBC, OpenAI rolls out Skydive lets users control computer by talking to it, 14 Dec 2026: https://www.cnbc.com/2026/12/14/openai-rolls-out-skydive-lets-users-control-computer-by-talking-to-it.html
+- Bloomberg, OpenAI's Skydive Will Let Users Control Computers by Voice At Human Speed, 14 Dec 2026: https://www.bloomberg.com/news/articles/2026-12-14/openai-s-skydive-will-let-users-control-computers-by-voice-at-human-speed
+- About Facebook, Muse is now available in India, 2026: https://about.fb.com/news/2026/12/muse-is-now-available-in-india-the-worlds-first-personal-ai-agent-built-for-everyone/
+- Mint, Meta launches Muse AI in India: How to order food, book tickets and plan holidays on WhatsApp, 16 Dec 2026: https://www.livemint.com/ai/meta-launches-muse-ai-in-india-how-to-order-food-book-tickets-and-plan-holidays-on-whatsapp-11797401215278.html
+- The Hindu BusinessLine, Meta launches Muse in India, 16 Dec 2026: https://www.thehindubusinessline.com/info-tech/meta-launches-muse-in-india/article71821131.ece
+- Anthropic, Advancing the Model Hardware Standard with Arm, 16 Dec 2026: https://www.anthropic.com/news/model-hardware-standard-arm
+- Google Workspace Updates, New Workspace MCP and CLI updates and Workspace Studio approval controls, 2026: https://workspaceupdates.googleblog.com/2026/12/new-workspace-mcp-and-cli-updates-and-workspace-studio-approval-controls.html
+- Google Workspace release notes, 18 Dec 2026: https://developers.google.com/workspace/release-notes.html
+- Anthropic, Introducing Claude Conjectures, 2026: https://www.anthropic.com/conjectures
+- Cohere, Introducing North Code, 17 Dec 2026: https://cohere.com/blog/introducing-north-code
+- Perplexity, Introducing Perplexity for Engineering, 17 Dec 2026: https://www.perplexity.ai/hub/blog/introducing-perplexity-for-engineering
+- Siemens Mendix, Mendix Is Going Headless: Build With Any Agent, From Anywhere, 18 Dec 2026: https://www.mendix.com/blog/mendix-is-going-headless-build-with-any-agent-from-anywhere/
+- Google, Gemini Decision 2: A frontier decision model, 15 Dec 2026: https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2/
+- Artificial Analysis, Gemini Decision 2: https://artificialanalysis.ai/decision-models/gemini-decision-2
+- Google, Introducing Gemini Helium, 18 Dec 2026: https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/
+- Economic Times, Google Gemini Helium launched, 18 Dec 2026: https://economictimes.indiatimes.com/news/new-updates/google-gemini-helium-launched-new-ai-model-promises-2x-faster-coding-40-fewer-tokens/articleshow/136858447.cms
+- Token Times, Google replaces Gemini 4 Hydrogen with Helium after five weeks, 19 Dec 2026: https://readtokentimes.com/en/story/gemini-helium-replaces-hydrogen-lab-test/
+- Microsoft 365 Developer Blog, GitHub Copilot meets Microsoft IQ, 14 Dec 2026: https://devblogs.microsoft.com/microsoft365dev/github-copilot-meets-microsoft-iq/
 
 
 ---

@@ -5,6 +5,90 @@
     "description": "News, engineering notes and field reports from the team building Mercury.",
     "items": [
         {
+            "id": "https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama",
+            "title": "How to Use Mercury Agent With Ollama: Run Your AI Agent Locally",
+            "summary": "Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.",
+            "date_modified": "2026-12-23T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Product",
+                "Self-Hosted AI"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent",
+            "title": "How to Connect MCP Servers to Mercury Agent",
+            "summary": "Connect local or remote MCP servers to Mercury Agent, choose which tools it can use, protect secrets, and control which actions require approval.",
+            "date_modified": "2026-12-23T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Product",
+                "Security",
+                "Self-Hosted AI",
+                "AI Agents"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/which-ai-models-does-mercury-agent-support",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/which-ai-models-does-mercury-agent-support",
+            "title": "Which AI Models Does Mercury Agent Support?",
+            "summary": "Mercury supports Claude, OpenAI, DeepSeek, Grok, Ollama and more. See supported providers, local models, subscriptions and how to switch between them.",
+            "date_modified": "2026-12-23T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Product",
+                "Self-Hosted AI"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/how-mercury-agent-memory-works",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/how-mercury-agent-memory-works",
+            "title": "How Mercury Agent Memory Works: Inside the Second Brain",
+            "summary": "How Mercury stores what it learns about you as beliefs with evidence, in a local SQLite file, and how you read, correct or forget any of it.",
+            "date_modified": "2026-12-22T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Product",
+                "AI Agent Memory",
+                "Self-Hosted AI",
+                "AI Agents"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/how-mercury-cloud-gives-your-local-agent-remote-access",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/how-mercury-cloud-gives-your-local-agent-remote-access",
+            "title": "How Mercury Cloud Gives Your Agent Remote Access",
+            "summary": "Mercury Cloud lets you remotely reach a Mercury Agent running on your own machine without opening ports, configuring a reverse proxy, or managing certificates.",
+            "date_modified": "2026-12-22T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Mercury Cloud",
+                "Self-Hosted AI"
+            ]
+        },
+        {
             "id": "https://mercuryagent.sh/blog/mercury-agent-features",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/mercury-agent-features",
@@ -35,6 +119,23 @@
             "tags": [
                 "Engineering",
                 "Product"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/mercury-weekly-5",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/mercury-weekly-5",
+            "title": "Mercury Weekly #5: Agents Leave the Chat Window",
+            "summary": "The week of 14 to 20 December 2026: OpenAI's Skydive controls the desktop, Meta's Muse reaches India, Anthropic and Arm extend agents to physical devices, and coding agents become a platform race.",
+            "date_modified": "2026-12-21T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Mercury Weekly",
+                "News",
+                "AI Agents"
             ]
         },
         {

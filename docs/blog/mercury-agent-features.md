@@ -25,7 +25,7 @@ Mercury Agent is an open source AI agent that runs on your own machine. It keeps
 
 ## Remember what matters
 
-Mercury keeps a Second Brain: a local SQLite database in `~/.mercury`. It saves facts, preferences, goals, projects and relationships as you work, and uses them in later tasks. You can search that memory, pause learning, or clear it at any time.
+Mercury keeps a Second Brain: a local SQLite database in `~/.mercury`. It saves facts, preferences, goals, projects and relationships as you work, and uses them in later tasks. You can search that memory, pause learning, or clear it at any time. Read [how Mercury's memory works](/blog/how-mercury-agent-memory-works).
 
 ## Code in your repository
 
@@ -56,17 +56,17 @@ Mercury has two ways to grow:
 
 ## Connect tools with MCP
 
-Mercury can use tools from Model Context Protocol (MCP) servers. Add one with `mercury mcp add`, allow the tools you want, and the agent can call them next to its built-in tools. Every MCP call asks first by default.
+Mercury can use tools from Model Context Protocol (MCP) servers. Add one with `mercury mcp add`, allow the tools you want, and the agent can call them next to its built-in tools. Every MCP call asks first by default. Read [how to connect MCP servers to Mercury Agent](/blog/how-to-connect-mcp-servers-to-mercury-agent).
 
 ## Talk to it from anywhere
 
 Mercury works through the terminal, a local web dashboard, and the chat apps Telegram, Discord, Slack and Signal. These are built in. An optional WhatsApp plugin adds WhatsApp chat and voice calls. All of these share one tool set, one permission system and one memory, so you can start a task in the terminal and check on it from Telegram. Read the [Mercury 1.5 announcement](/blog/mercury-1-5) and the [Desktop tour](/blog/mercury-desktop-tour).
 
-For access from outside your network, a new device must be approved with a short code before it can connect. Mercury Cloud is a separate hosted service. It keeps your agent reachable without port forwarding or certificates, and your Mercury can run without it.
+For access from outside your network, a new device must be approved with a short code before it can connect. Mercury Cloud is a separate hosted service. It keeps your agent reachable without port forwarding or certificates, and your Mercury can run without it. Read [how Mercury Cloud gives your local agent remote access](/blog/how-mercury-cloud-gives-your-local-agent-remote-access).
 
 ## Choose the model
 
-Mercury is not tied to one provider. It supports Anthropic, OpenAI, DeepSeek, Grok, OpenRouter, Ollama (local and cloud), LM Studio, Atomic Chat, Rapid-MLX, GitHub Copilot, ChatGPT Plus or Pro, and any OpenAI-compatible endpoint. During a session, use `/models` to see your configured providers and `/models use <provider>` to switch. The switch is saved across restarts. If a provider fails during a task, Mercury can fall back to another and tells you it did.
+Mercury is not tied to one provider. It supports Anthropic, OpenAI, DeepSeek, Grok, OpenRouter, Ollama (local and cloud), LM Studio, Atomic Chat, Rapid-MLX, GitHub Copilot, ChatGPT Plus or Pro, and any OpenAI-compatible endpoint. During a session, use `/models` to see your configured providers and `/models use <provider>` to switch. The switch is saved across restarts. If a provider fails during a task, Mercury can fall back to another and tells you it did. For the full list, read [which AI models Mercury Agent supports](/blog/which-ai-models-does-mercury-agent-support). To run fully on your own computer, read [how to use Mercury Agent with Ollama](/blog/how-to-use-mercury-agent-with-ollama).
 
 ## Install it
 

@@ -2,12 +2,81 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://mercuryagent.sh/blog</id>
     <title>Mercury Blog</title>
-    <updated>2026-12-21T00:00:00.000Z</updated>
+    <updated>2026-12-23T00:00:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://mercuryagent.sh/blog"/>
     <subtitle>News, engineering notes and field reports from the team building Mercury.</subtitle>
     <icon>https://mercuryagent.sh/img/logo-light.png</icon>
     <rights>© 2026 Cosmic Stack</rights>
+    <entry>
+        <title type="html"><![CDATA[How to Use Mercury Agent With Ollama: Run Your AI Agent Locally]]></title>
+        <id>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</id>
+        <link href="https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama"/>
+        <updated>2026-12-23T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[How to Connect MCP Servers to Mercury Agent]]></title>
+        <id>https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent</id>
+        <link href="https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent"/>
+        <updated>2026-12-23T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Connect local or remote MCP servers to Mercury Agent, choose which tools it can use, protect secrets, and control which actions require approval.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="Security" term="Security"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+        <category label="AI Agents" term="AI Agents"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Which AI Models Does Mercury Agent Support?]]></title>
+        <id>https://mercuryagent.sh/blog/which-ai-models-does-mercury-agent-support</id>
+        <link href="https://mercuryagent.sh/blog/which-ai-models-does-mercury-agent-support"/>
+        <updated>2026-12-23T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Mercury supports Claude, OpenAI, DeepSeek, Grok, Ollama and more. See supported providers, local models, subscriptions and how to switch between them.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[How Mercury Agent Memory Works: Inside the Second Brain]]></title>
+        <id>https://mercuryagent.sh/blog/how-mercury-agent-memory-works</id>
+        <link href="https://mercuryagent.sh/blog/how-mercury-agent-memory-works"/>
+        <updated>2026-12-22T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[How Mercury stores what it learns about you as beliefs with evidence, in a local SQLite file, and how you read, correct or forget any of it.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="AI Agent Memory" term="AI Agent Memory"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+        <category label="AI Agents" term="AI Agents"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[How Mercury Cloud Gives Your Agent Remote Access]]></title>
+        <id>https://mercuryagent.sh/blog/how-mercury-cloud-gives-your-local-agent-remote-access</id>
+        <link href="https://mercuryagent.sh/blog/how-mercury-cloud-gives-your-local-agent-remote-access"/>
+        <updated>2026-12-22T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Mercury Cloud lets you remotely reach a Mercury Agent running on your own machine without opening ports, configuring a reverse proxy, or managing certificates.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Mercury Cloud" term="Mercury Cloud"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
     <entry>
         <title type="html"><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
         <id>https://mercuryagent.sh/blog/mercury-agent-features</id>
@@ -34,6 +103,20 @@
         </author>
         <category label="Engineering" term="Engineering"/>
         <category label="Product" term="Product"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Mercury Weekly #5: Agents Leave the Chat Window]]></title>
+        <id>https://mercuryagent.sh/blog/mercury-weekly-5</id>
+        <link href="https://mercuryagent.sh/blog/mercury-weekly-5"/>
+        <updated>2026-12-21T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[The week of 14 to 20 December 2026: OpenAI's Skydive controls the desktop, Meta's Muse reaches India, Anthropic and Arm extend agents to physical devices, and coding agents become a platform race.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Mercury Weekly" term="Mercury Weekly"/>
+        <category label="News" term="News"/>
+        <category label="AI Agents" term="AI Agents"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[What is a soul-driven AI agent?]]></title>
