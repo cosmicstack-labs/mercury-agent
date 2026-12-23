@@ -23,7 +23,7 @@ import { redactPhone } from '../utils/redact.js';
 import { JsonRpcClient } from '../signal/jsonrpc.js';
 import type { JsonRpcEnvelope } from '../signal/process.js';
 import { ensureSignalCli, getSignalCliCommand } from '../signal/binary.js';
-import { logFailure } from './log-failure.js';
+import { logFailure } from '../utils/log-failure.js';
 
 const MAX_MESSAGE_LENGTH = 4000;
 const INTER_MESSAGE_DELAY_MS = 350;
