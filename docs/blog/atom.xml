@@ -9,19 +9,6 @@
     <icon>https://mercuryagent.sh/img/logo-light.png</icon>
     <rights>© 2026 Cosmic Stack</rights>
     <entry>
-        <title type="html"><![CDATA[How to Use Mercury Agent With Ollama: Run Your AI Agent Locally]]></title>
-        <id>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</id>
-        <link href="https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama"/>
-        <updated>2026-12-23T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.]]></summary>
-        <author>
-            <name>Tashir Khan</name>
-            <uri>https://github.com/tashiriskhan</uri>
-        </author>
-        <category label="Product" term="Product"/>
-        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
-    </entry>
-    <entry>
         <title type="html"><![CDATA[How to Connect MCP Servers to Mercury Agent]]></title>
         <id>https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent</id>
         <link href="https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent"/>
@@ -35,6 +22,19 @@
         <category label="Security" term="Security"/>
         <category label="Self-Hosted AI" term="Self-Hosted AI"/>
         <category label="AI Agents" term="AI Agents"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[How to Use Mercury Agent With Ollama: Run Your AI Agent Locally]]></title>
+        <id>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</id>
+        <link href="https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama"/>
+        <updated>2026-12-23T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[Which AI Models Does Mercury Agent Support?]]></title>

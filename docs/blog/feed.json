@@ -5,22 +5,6 @@
     "description": "News, engineering notes and field reports from the team building Mercury.",
     "items": [
         {
-            "id": "https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama",
-            "title": "How to Use Mercury Agent With Ollama: Run Your AI Agent Locally",
-            "summary": "Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.",
-            "date_modified": "2026-12-23T00:00:00.000Z",
-            "author": {
-                "name": "Tashir Khan",
-                "url": "https://github.com/tashiriskhan"
-            },
-            "tags": [
-                "Product",
-                "Self-Hosted AI"
-            ]
-        },
-        {
             "id": "https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent",
@@ -36,6 +20,22 @@
                 "Security",
                 "Self-Hosted AI",
                 "AI Agents"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama",
+            "title": "How to Use Mercury Agent With Ollama: Run Your AI Agent Locally",
+            "summary": "Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.",
+            "date_modified": "2026-12-23T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Product",
+                "Self-Hosted AI"
             ]
         },
         {

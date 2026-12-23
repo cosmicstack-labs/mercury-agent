@@ -10,15 +10,6 @@
         <language>en</language>
         <copyright>© 2026 Cosmic Stack</copyright>
         <item>
-            <title><![CDATA[How to Use Mercury Agent With Ollama: Run Your AI Agent Locally]]></title>
-            <link>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</link>
-            <guid>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</guid>
-            <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.]]></description>
-            <category>Product</category>
-            <category>Self-Hosted AI</category>
-        </item>
-        <item>
             <title><![CDATA[How to Connect MCP Servers to Mercury Agent]]></title>
             <link>https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent</link>
             <guid>https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent</guid>
@@ -28,6 +19,15 @@
             <category>Security</category>
             <category>Self-Hosted AI</category>
             <category>AI Agents</category>
+        </item>
+        <item>
+            <title><![CDATA[How to Use Mercury Agent With Ollama: Run Your AI Agent Locally]]></title>
+            <link>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</link>
+            <guid>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</guid>
+            <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.]]></description>
+            <category>Product</category>
+            <category>Self-Hosted AI</category>
         </item>
         <item>
             <title><![CDATA[Which AI Models Does Mercury Agent Support?]]></title>
