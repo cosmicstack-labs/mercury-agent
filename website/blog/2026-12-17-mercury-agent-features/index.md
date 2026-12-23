@@ -62,7 +62,7 @@ Mercury has two ways to grow:
 
 ## Connect tools with MCP
 
-Mercury can use tools from Model Context Protocol (MCP) servers. Add one with `mercury mcp add`, allow the tools you want, and the agent can call them next to its built-in tools. Every MCP call asks first by default.
+Mercury can use tools from Model Context Protocol (MCP) servers. Add one with `mercury mcp add`, allow the tools you want, and the agent can call them next to its built-in tools. Every MCP call asks first by default. Read [how to connect MCP servers to Mercury Agent](/blog/how-to-connect-mcp-servers-to-mercury-agent).
 
 ## Talk to it from anywhere
 
@@ -72,7 +72,7 @@ For access from outside your network, a new device must be approved with a short
 
 ## Choose the model
 
-Mercury is not tied to one provider. It supports Anthropic, OpenAI, DeepSeek, Grok, OpenRouter, Ollama (local and cloud), LM Studio, Atomic Chat, Rapid-MLX, GitHub Copilot, ChatGPT Plus or Pro, and any OpenAI-compatible endpoint. During a session, use `/models` to see your configured providers and `/models use <provider>` to switch. The switch is saved across restarts. If a provider fails during a task, Mercury can fall back to another and tells you it did.
+Mercury is not tied to one provider. It supports Anthropic, OpenAI, DeepSeek, Grok, OpenRouter, Ollama (local and cloud), LM Studio, Atomic Chat, Rapid-MLX, GitHub Copilot, ChatGPT Plus or Pro, and any OpenAI-compatible endpoint. During a session, use `/models` to see your configured providers and `/models use <provider>` to switch. The switch is saved across restarts. If a provider fails during a task, Mercury can fall back to another and tells you it did. For the full list, read [which AI models Mercury Agent supports](/blog/which-ai-models-does-mercury-agent-support). To run fully on your own computer, read [how to use Mercury Agent with Ollama](/blog/how-to-use-mercury-agent-with-ollama).
 
 ## Install it
 
