@@ -230,6 +230,7 @@ const PROVIDER_OPTIONS: Array<{ key: ProviderName; label: string }> = [
   { key: 'mimo', label: 'MiMo (Xiaomi)' },
   { key: 'mimoTokenPlan', label: 'MiMo Token Plan (Xiaomi)' },
   { key: 'lmStudio', label: 'LM Studio' },
+  { key: 'codex', label: 'Codex (use existing ChatGPT login)' },
 ];
 
 function getConfiguredProviderNames(config: MercuryConfig): ProviderName[] {
@@ -1363,6 +1364,21 @@ async function configure(existingConfig?: MercuryConfig): Promise<void> {
           config.providers.deepseek.apiKey = result.apiKey;
           config.providers.deepseek.model = result.model;
           config.providers.deepseek.enabled = true;
+        }
+        continue;
+      }
+
+      if (provider === 'codex') {
+        console.log(chalk.dim('  Uses the local Codex CLI, including its ChatGPT account and global instructions.'));
+        console.log(chalk.dim('  Mercury handles tools. Codex starts a temporary thread for each model step.'));
+        const pc = config.providers.codex;
+        try {
+          const catalog = await fetchProviderModelCatalog('codex', { ...pc, enabled: true });
+          pc.model = await chooseProviderModel('Codex', catalog.recommendedModel, catalog.models);
+          pc.enabled = true;
+          console.log(chalk.green(`  ✓ Codex configured with model: ${pc.model}`));
+        } catch (err) {
+          console.log(chalk.yellow(`  Could not load Codex models. ${err instanceof Error ? err.message : 'Check the Codex CLI.'}`));
         }
         continue;
       }
