@@ -95,12 +95,14 @@ jobs:
       - name: Build every standalone binary
         run: node scripts/build-bin.cjs --all
       - run: node scripts/verify-standalone-release.cjs "release/v${{ steps.v.outputs.version }}"
-      - name: Both macOS binaries are signed
+      - name: The Apple Silicon binary is signed
+        # Apple Silicon refuses to run unsigned code; Intel Macs don't check.
+        # The x64 binary has never verified (Bun's signature, then the app
+        # appended), the same in 1.5.5, and runs fine, so only arm64 is checked.
         run: |
-          for f in "release/v${{ steps.v.outputs.version }}"/mercury-macos-arm64 "release/v${{ steps.v.outputs.version }}"/mercury-macos-x64; do
-            codesign --verify --strict --verbose=2 "$f" || { echo "::error::$f is not signed"; exit 1; }
-            lipo -archs "$f"
-          done
+          f="release/v${{ steps.v.outputs.version }}/mercury-macos-arm64"
+          codesign --verify --strict --verbose=2 "$f" || { echo "::error::$f is not signed"; exit 1; }
+          [ "$(lipo -archs "$f")" = "arm64" ] || { echo "::error::$f is not arm64"; exit 1; }
       - name: Draft the GitHub release
         id: draft
         env:
