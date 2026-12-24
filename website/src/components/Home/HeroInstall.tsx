@@ -32,7 +32,7 @@ export default function HeroInstall({ className }: { className?: string }): Reac
         </div>
         <p className="mx-hero-install__version">
           <span className="mx-hero-install__badge">v{DESKTOP.version}</span>
-          {releaseDate()} · <Link to={`/docs/releases/${DESKTOP.version}`}>What's new</Link>
+          {releaseDate()} · <Link to={DESKTOP.notesUrl}>What's new</Link>
         </p>
       </div>
 

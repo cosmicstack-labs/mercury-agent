@@ -3,7 +3,7 @@
  * Point the website at a published release (run by .github/workflows/release.yml
  * after the GitHub release is public; can be run by hand the same way):
  *
- *   node scripts/release-site.mjs 1.5.0 [--no-desktop] [--feeds-only] [--notes RELEASE.md]
+ *   node scripts/release-site.mjs 1.5.0 [--no-desktop] [--downloads-only] [--notes RELEASE.md]
  *
  *  1. reads the release's assets from GitHub;
  *  2. desktop: checks latest.json (every platform has a url and a signature —
@@ -13,9 +13,13 @@
  *  3. records the release in the signed update manifest (server, and desktop
  *     unless --no-desktop) and re-signs it.
  *
- * --feeds-only (patch releases): only what installed apps read, the update
- * manifest and desktop/latest.json; the download page and hero keep pointing
- * at the release they show (a fresh install then updates itself).
+ * The download page always moves to the release being published, patch
+ * releases included: a fresh install must be the newest version, not one the
+ * owner has to update right after installing. (--feeds-only, which left the
+ * download page on an older release, is gone; it is ignored if passed.)
+ *
+ * --downloads-only: only the download page's file, for pointing the site at a
+ * release that is already in the update manifest. Nothing is signed.
  *
  * It changes files only; the website goes live when docs/ is rebuilt and pushed.
  * GITHUB_TOKEN is used when set (higher API limits); the release must be public.
@@ -30,7 +34,8 @@ const REPO = 'cosmicstack-labs/mercury-agent';
 const args = process.argv.slice(2);
 const version = args[0];
 const withDesktop = !args.includes('--no-desktop');
-const feedsOnly = args.includes('--feeds-only');
+const downloadsOnly = args.includes('--downloads-only');
+if (args.includes('--feeds-only')) console.log('Note: --feeds-only is gone; the download page now always follows the release.');
 const notesAt = args.indexOf('--notes');
 const notesFile = notesAt > 0 ? args[notesAt + 1] : join(ROOT, 'RELEASE.md');
 
@@ -63,12 +68,14 @@ if (withDesktop) {
   if (!platforms.length) die('latest.json lists no platforms.');
   for (const [name, p] of platforms) if (!p?.url || !p?.signature) die(`latest.json: ${name} has no url or signature.`);
   latest.notes = release.body || latest.notes || '';
-  const out = join(ROOT, 'website/static/desktop/latest.json');
-  mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, `${JSON.stringify(latest, null, 2)}\n`);
-  console.log(`✓ website/static/desktop/latest.json: ${platforms.map(([n]) => n).join(', ')}`);
+  if (!downloadsOnly) {
+    const out = join(ROOT, 'website/static/desktop/latest.json');
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, `${JSON.stringify(latest, null, 2)}\n`);
+    console.log(`✓ website/static/desktop/latest.json: ${platforms.map(([n]) => n).join(', ')}`);
+  }
 
-  if (!feedsOnly) {
+  {
   // The download page: one file per platform, found by the names tauri-action gives them.
   const find = (re) => {
     const a = assets.find((x) => re.test(x.name));
@@ -113,6 +120,10 @@ if (withDesktop) {
   }
 }
 
+if (downloadsOnly) {
+  console.log(`Download page points at v${version}. Rebuild docs/ (cd website && npm run build:prod) and push to deploy.`);
+  process.exit(0);
+}
 run('update-manifest.mjs', ['release', 'server', version, '--notes', notesFile, '--url', release.html_url]);
 if (withDesktop) run('update-manifest.mjs', ['release', 'desktop', version, '--notes', notesFile, '--url', release.html_url]);
 run('update-manifest.mjs', ['verify']);

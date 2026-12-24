@@ -18,7 +18,7 @@ export default function ReleaseDownloads(): React.ReactElement {
     <div className="mx-release-dl">
       <p>
         <strong>Latest: v{DESKTOP.version}</strong>, released {releaseDate()}.{' '}
-        <Link to={`/docs/releases/${DESKTOP.version}`}>Release notes</Link> ·{' '}
+        <Link to={DESKTOP.notesUrl}>Release notes</Link> ·{' '}
         <a href={DESKTOP.notesUrl} target="_blank" rel="noopener noreferrer">GitHub release</a> ·{' '}
         <Link to="/download">Download page</Link>
       </p>
