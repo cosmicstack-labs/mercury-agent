@@ -2,7 +2,7 @@
 
 ## ☿ Mercury Agent v1.5.7
 
-Undo any task in one step, Auto mode that stops interrupting, memory that recalls by meaning, and Windows that works like macOS. 1.5.7 includes everything planned for 1.5.6, which was not published on its own.
+Undo any task in one step, Auto mode that stops interrupting, memory that recalls by meaning, and Windows that works like macOS.
 
 ### Before you update: no more passwords
 - **Mercury has no password any more.** Connect phones and Mercury Desktop on another computer with a QR code (`/server pair`, or "Pair a phone" in Desktop's Settings) or a device token (`/server token <name>`). Open the dashboard on this computer with `mercury web`.
@@ -31,7 +31,7 @@ Undo any task in one step, Auto mode that stops interrupting, memory that recall
 
 Thanks to @SeashoreShi, @asyfdzakycosmic, @tournierjc, @sheawinkler, @rolandasr, @parz1val-t, @raullenchai, @alialrikabi313, @sivasaiboggu, @junwen-lu, @shaikn6, @jihtsan, @cc-bb-aa and @AyhamJo7.
 
-Full notes: [1.5.7](https://mercuryagent.sh/docs/releases/1.5.7) and [1.5.6](https://mercuryagent.sh/docs/releases/1.5.6) · [changelog](https://github.com/cosmicstack-labs/mercury-agent/blob/main/CHANGELOG.md)
+Full notes: [mercuryagent.sh/docs/releases/1.5.7](https://mercuryagent.sh/docs/releases/1.5.7) · [changelog](https://github.com/cosmicstack-labs/mercury-agent/blob/main/CHANGELOG.md)
 
 ### Install
 - **Desktop:** [mercuryagent.sh/download](https://mercuryagent.sh/download) · Mac: `curl -fsSL https://mercuryagent.sh/install-desktop.sh | sh`
