@@ -15,7 +15,7 @@ import { getMercuryHome } from '../utils/config.js';
  */
 
 const MERCURY_SECRETS = ['devices.json', 'web-config.json', 'web-sessions.json', 'attach-token', 'remote.json', 'security', 'mercury.yaml', '.env', 'keys', 'github-session.json', 'chatgpt-session.json'];
-const AGENT_DENIED_HOME = ['.config/gws', 'Library/Application Support/gws', 'AppData/Roaming/gws', '.google_workspace_mcp'];
+const AGENT_DENIED_HOME = ['.config/gws', 'Library/Application Support/gws', 'AppData/Roaming/gws', '.google_workspace_mcp', '.codex/auth.json'];
 const HOME_SECRETS = ['.ssh', '.gnupg', '.aws', '.azure', '.config/gcloud', '.kube', '.docker/config.json', '.netrc', '.npmrc', '.pypirc', '.git-credentials', '.zshrc', '.bashrc', '.bash_profile', '.profile', '.zprofile', '.config/fish', 'Library/Keychains', ...AGENT_DENIED_HOME];
 
 /** The real path, following symlinks; for a file that doesn't exist yet, its nearest existing parent's. */
@@ -53,6 +53,7 @@ export function protectedReason(path: string, remote: boolean): string | null {
     if (within(real, join(mercury, name))) return "Mercury's credentials can't be read or changed this way.";
   }
   if (remote) {
+    if (isCustomCodexLogin(real)) return 'Keys can only be opened on the computer itself.';
     for (const name of HOME_SECRETS) {
       if (within(real, join(home, name))) return 'Keys and shell start-up files can only be opened on the computer itself.';
     }
@@ -101,8 +102,15 @@ export function commandTouchesMercuryPrograms(command: string): boolean {
   return mentionsMercuryHome(command) && MERCURY_PROGRAMS.some((name) => command.includes(name));
 }
 
+// A non-default Codex home can be outside the user's home directory.
+function isCustomCodexLogin(real: string): boolean {
+  const home = process.env.CODEX_HOME;
+  return !!home && real === realPathOf(join(home, 'auth.json'));
+}
+
 export function isOtherAppCredentialPath(path: string): boolean {
   const real = realPathOf(path);
+  if (isCustomCodexLogin(real)) return true;
   const home = realPathOf(homedir());
   return AGENT_DENIED_HOME.some((name) => within(real, join(home, name)) || within(resolve(path), join(resolve(homedir()), name)));
 }
@@ -110,5 +118,7 @@ export function isOtherAppCredentialPath(path: string): boolean {
 const OTHER_APP_CREDENTIALS = /(?:\.config[\\/]+gws|Application\\? Support[\\/]+gws|AppData[\\/]+Roaming[\\/]+gws|APPDATA%?[\\/]+gws|\.google_workspace_mcp|\.encryption_key)(?![\w.-])/i;
 
 export function commandTouchesOtherAppCredentials(command: string): boolean {
-  return OTHER_APP_CREDENTIALS.test(command);
+  if (/(?:\.codex|\$CODEX_HOME|\$\{CODEX_HOME\}|%CODEX_HOME%)[\\/]+auth\.json\b/i.test(command)) return true;
+  const home = process.env.CODEX_HOME;
+  return (!!home && command.includes(join(home, 'auth.json'))) || OTHER_APP_CREDENTIALS.test(command);
 }
