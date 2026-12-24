@@ -45,7 +45,7 @@ export function executeCommand(command: string, cwd: string, timeoutMs: number, 
   return superviseChild(() => spawn(command, [], {
     cwd,
     env: withMercuryGwsOnPath(env) ?? env,
-    // Git Bash on Windows when installed (see windows-shell.ts), else the platform shell.
+    // The platform shell: cmd.exe on Windows (see windows-shell.ts for why not Git Bash).
     shell: commandShell(),
     stdio: ['pipe', 'pipe', 'pipe'],
     // Windows: no console window per command. Mercury usually runs without
