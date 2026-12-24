@@ -7,6 +7,8 @@ keywords: [mercury, mercury-agent, release, 1.5.7]
 
 # v1.5.7 — Windows starts quietly, and bot results always have somewhere to go
 
+> **Coming from 1.5.5?** 1.5.7 also brings everything in [1.5.6](/docs/releases/1.5.6), which was not published on its own: Undo, Auto mode, recall by meaning and sign-in without passwords. Read its sign-in note before you update.
+
 ## Windows
 - **Mercury starts at sign-in with no window.** The login task started Mercury in a console window that stayed open for as long as it ran, with its log scrolling in it. It now starts hidden, the log goes to `daemon.log` (`mercury logs`), and Mercury is still restarted after a crash. An existing install switches over by itself: the first time 1.5.7 starts, it updates the login task, and from the next sign-in there is no window.
 - **A login service left by an older install is recognised on Windows.** Mercury read the saved task file in the wrong encoding, so `mercury setup` and `mercury doctor` never noticed a task that pointed at an old copy.
