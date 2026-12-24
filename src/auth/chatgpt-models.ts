@@ -1,5 +1,5 @@
 import type { ProviderModelCatalog } from '../utils/provider-models.js';
-import { CHATGPT_BACKEND_API, fetchWithChatGPTSession, type ChatGPTSession } from './chatgpt-session.js';
+import { CHATGPT_BACKEND_API, ChatGPTRefreshError, fetchWithChatGPTSession, type ChatGPTSession } from './chatgpt-session.js';
 
 const CATALOG_TTL_MS = 10 * 60_000;
 const RETRY_MS = 30_000;
@@ -7,6 +7,7 @@ const RETRY_MS = 30_000;
 interface CatalogLookup {
   sessionKey: string;
   expiresAt: number;
+  failedTokenExpiry?: string;
   result: Promise<ProviderModelCatalog>;
 }
 
@@ -18,6 +19,7 @@ export function fetchChatGPTModels(
 ): Promise<ProviderModelCatalog> {
   const sessionKey = JSON.stringify([session.accountId, session.authenticatedAt]);
   if (lastLookup?.sessionKey === sessionKey &&
+      (lastLookup.failedTokenExpiry === undefined || lastLookup.failedTokenExpiry === session.expiresAt) &&
       (lastLookup.expiresAt === Infinity || (!forceRefresh && Date.now() < lastLookup.expiresAt))) {
     return lastLookup.result;
   }
@@ -30,7 +32,11 @@ export function fetchChatGPTModels(
   lastLookup = lookup;
   void lookup.result.then(
     () => { lookup.expiresAt = Date.now() + CATALOG_TTL_MS; },
-    () => { lookup.expiresAt = Date.now() + RETRY_MS; },
+    (err) => {
+      // Chat or another client can renew the session during the cooldown.
+      if (err instanceof ChatGPTRefreshError) lookup.failedTokenExpiry = session.expiresAt;
+      lookup.expiresAt = Date.now() + RETRY_MS;
+    },
   );
   return lookup.result;
 }
@@ -57,7 +63,8 @@ async function requestCatalog(session: ChatGPTSession): Promise<ProviderModelCat
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     }));
-  } catch {
+  } catch (err) {
+    if (err instanceof ChatGPTRefreshError) throw err;
     throw new Error('Could not reach the ChatGPT model catalog.');
   }
   if (response.status === 401 || response.status === 403) {

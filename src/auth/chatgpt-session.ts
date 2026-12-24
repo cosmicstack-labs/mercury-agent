@@ -163,7 +163,20 @@ function sameTokens(a: ChatGPTSession, b: ChatGPTSession): boolean {
   return a.accessToken === b.accessToken && a.refreshToken === b.refreshToken;
 }
 
-export async function refreshChatGPTToken(session: ChatGPTSession): Promise<ChatGPTSession | null> {
+export class ChatGPTRefreshError extends Error {
+  constructor(status?: number) {
+    super(status === 400 || status === 401 || status === 403
+      ? 'ChatGPT rejected session renewal. Sign in again with `mercury doctor`.'
+      : `ChatGPT could not renew this session${status ? ` (HTTP ${status})` : ''}. Try again or sign in with \`mercury doctor\`.`);
+  }
+}
+
+// Preserve the nullable result expected by setup and local expiry checks.
+export function refreshChatGPTToken(session: ChatGPTSession): Promise<ChatGPTSession | null> {
+  return renew(session).catch(() => null);
+}
+
+async function renew(session: ChatGPTSession): Promise<ChatGPTSession | null> {
   const current = loadChatGPTSession();
   if (!current || !sameLogin(current, session)) return null;
   // A late 401 can arrive after another request finished refreshing.
@@ -194,7 +207,7 @@ async function exchangeRefreshToken(session: ChatGPTSession): Promise<ChatGPTSes
       signal: AbortSignal.timeout(15_000),
     });
 
-    if (!response.ok) return null;
+    if (!response.ok) throw new ChatGPTRefreshError(response.status);
 
     const data = (await response.json()) as Record<string, any>;
     const accessToken = data.access_token;
@@ -224,7 +237,8 @@ async function exchangeRefreshToken(session: ChatGPTSession): Promise<ChatGPTSes
     if (!sameTokens(current, session)) return isChatGPTSessionValid(current) ? current : null;
     saveChatGPTSession(newSession);
     return newSession;
-  } catch {
+  } catch (err) {
+    if (err instanceof ChatGPTRefreshError) throw err;
     return null;
   }
 }
@@ -245,8 +259,9 @@ export async function fetchWithChatGPTSession(
   if (body?.error?.code !== 'token_expired' && body?.detail?.code !== 'token_expired') return response;
   if (signal?.aborted) return response;
 
-  const refreshed = await refreshChatGPTToken(session);
-  if (!refreshed || signal?.aborted) return response;
+  const refreshed = await renew(session);
+  if (signal?.aborted) return response;
+  if (!refreshed) throw new ChatGPTRefreshError();
   return send(refreshed);
 }
 

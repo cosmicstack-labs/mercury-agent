@@ -130,6 +130,35 @@ it('stops on a second expiry', async () => {
   expect(request).toHaveBeenCalledTimes(3);
 });
 
+it('drops a cached catalog error once chat has renewed the same login', async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce(expired()).mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(expired()).mockResolvedValueOnce(renewed()).mockResolvedValueOnce(stream())
+    .mockResolvedValueOnce(catalog());
+  vi.stubGlobal('fetch', request);
+  expect((await picker()).rows[0].available).toBe(false);
+  expect((await picker(false)).rows[0].available).toBe(false);
+  expect(request).toHaveBeenCalledTimes(2);
+  const model = new ChatGPTWebProvider(config).getModelInstance();
+  await (await model.doStream({ prompt })).stream.cancel();
+  const result = await picker(false);
+  expect(result.notices).toEqual([]);
+  expect(result.rows).toHaveLength(2);
+  expect(request).toHaveBeenCalledTimes(6);
+});
+
+it('suggests retrying a temporary renewal failure without exposing the endpoint response', async () => {
+  const request = vi.fn().mockResolvedValueOnce(expired())
+    .mockResolvedValueOnce(new Response('sensitive details', { status: 503 }));
+  vi.stubGlobal('fetch', request);
+  const result = await picker();
+  expect(result.notices[0]).toContain('Try again');
+  expect(result.notices[0]).toContain('HTTP 503');
+  expect(result.notices[0]).not.toContain('sensitive details');
+  expect(loadChatGPTSession()).toEqual(original);
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
 it('reuses a rotation that finished before a late 401 arrived', async () => {
   const request = vi.fn();
   vi.stubGlobal('fetch', request);
@@ -172,6 +201,7 @@ it.each(['denied', 'logout', 'new login', 'wrong account'])('preserves session s
   vi.stubGlobal('fetch', request);
   const result = await picker();
   expect(result.rows[0].available).toBe(false);
+  if (change === 'denied') expect(result.notices[0]).toContain('Sign in again');
   expect(result.notices[0]).not.toContain('sensitive details');
   expect(request).toHaveBeenCalledTimes(2);
   expect(loadChatGPTSession()).toEqual(change === 'logout' ? null : change === 'new login' ? next : original);
