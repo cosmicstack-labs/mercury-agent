@@ -25,7 +25,7 @@
  * GITHUB_TOKEN is used when set (higher API limits); the release must be public.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -84,7 +84,8 @@ if (withDesktop) {
   const downloads = {
     version,
     date: (release.published_at ?? new Date().toISOString()).slice(0, 10),
-    notesUrl: release.html_url,
+    // The site's own notes page when the release has one, else the GitHub release.
+    notesUrl: existsSync(join(ROOT, 'website/docs/releases', `${version}.mdx`)) ? `/docs/releases/${version}` : release.html_url,
     assets: Object.fromEntries(Object.entries({
       'macos-arm64': find(/_aarch64\.dmg$/),
       'macos-x64': find(/_x64\.dmg$/),

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.7 — Windows starts quietly, and bot results always have somewhere to go
+
+### Windows
+- **Mercury starts at sign-in with no window.** The login task started Mercury in a console window that stayed open for as long as it ran, with its log scrolling in it. It now starts hidden, the log goes to `daemon.log` (`mercury logs`), and Mercury is still restarted after a crash. An existing install switches over by itself: the first time 1.5.7 starts, it updates the login task, and from the next sign-in there is no window.
+- **A login service left by an older install is recognised on Windows.** Mercury read the saved task file in the wrong encoding, so `mercury setup` and `mercury doctor` never noticed a task that pointed at an old copy.
+- Builds on 1.5.6, which stopped a terminal window opening for every command and lets read-only commands run without asking.
+
+### Bots
+- **Results always have a folder** (#362). When the usual folder can't be reached, for example because macOS keeps `~/Documents` private from background apps, the run saves to `~/.mercury/deliverables` and tells you how to give Mercury access or choose another folder (`bots.deliverablesDir`). Mercury checks the folder once, in the background, so a slow or blocked folder can't freeze it.
+
+### Fixed
+- **Linked skill folders appear everywhere,** including the list used to turn skills on and off and to delete them (#362).
+- **A self-hosted server without a model list** keeps its configured model in the web picker, without an error message (#362).
+
 ## 1.5.6 — Undo, Auto mode, recall by meaning, sign-in without passwords, smoother Windows
 
 ### Sign-in: read this before updating

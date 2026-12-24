@@ -19,7 +19,7 @@ export default function ReleaseDownloads(): React.ReactElement {
       <p>
         <strong>Latest: v{DESKTOP.version}</strong>, released {releaseDate()}.{' '}
         <Link to={DESKTOP.notesUrl}>Release notes</Link> ·{' '}
-        <a href={DESKTOP.notesUrl} target="_blank" rel="noopener noreferrer">GitHub release</a> ·{' '}
+        <a href={`https://github.com/cosmicstack-labs/mercury-agent/releases/tag/v${DESKTOP.version}`} target="_blank" rel="noopener noreferrer">GitHub release</a> ·{' '}
         <Link to="/download">Download page</Link>
       </p>
 

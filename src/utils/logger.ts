@@ -17,5 +17,8 @@ export const logger = pino({
     err: redactedError,
     error: redactedError,
   },
-}, pino.destination(2),
+},
+// The hidden Windows logon task (service.ts) has no console to write to:
+// it names daemon.log here, so the log lands where `mercury logs` reads it.
+process.env.MERCURY_LOG_FILE ? pino.destination({ dest: process.env.MERCURY_LOG_FILE, append: true, mkdir: true }) : pino.destination(2),
 );
