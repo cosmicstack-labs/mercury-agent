@@ -1401,25 +1401,17 @@ async function configure(existingConfig?: MercuryConfig): Promise<void> {
 
         if (authMethod === 'oauth') {
           // ChatGPT Plus/Pro OAuth flow
-          const { loadChatGPTSession, isChatGPTSessionValid } = await import('./auth/chatgpt-session.js');
-          const existing = loadChatGPTSession();
-          const alreadyLoggedIn = existing && isChatGPTSessionValid(existing);
-
-          let session = existing;
-
-          if (alreadyLoggedIn) {
+          const { getValidChatGPTSession } = await import('./auth/chatgpt-session.js');
+          let session = await getValidChatGPTSession();
+          if (session) {
             console.log(chalk.green('  ✓ ChatGPT Plus/Pro already authenticated'));
-            if (existing!.userEmail) console.log(chalk.dim(`    Account: ${existing!.userEmail}`));
-            if (existing!.plan) console.log(chalk.dim(`    Plan: ${existing!.plan}`));
+            if (session.userEmail) console.log(chalk.dim(`    Account: ${session.userEmail}`));
+            if (session.plan) console.log(chalk.dim(`    Plan: ${session.plan}`));
             const reauth = await ask(chalk.white('  Re-authenticate? [y/N]: '));
-            if (reauth.toLowerCase() !== 'y') {
-              session = existing;
-            } else {
-              session = null;
-            }
+            if (reauth.toLowerCase() === 'y') session = null;
           }
 
-          if (!session || !isChatGPTSessionValid(session)) {
+          if (!session) {
             console.log(chalk.dim('  Uses your ChatGPT Plus/Pro subscription via OAuth — no API billing.'));
             console.log(chalk.dim('  A browser window will open for you to authorize Mercury.'));
 

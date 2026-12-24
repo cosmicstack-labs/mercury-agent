@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { getMercuryHome } from '../utils/config.js';
 
@@ -52,11 +53,17 @@ export function loadChatGPTSession(): ChatGPTSession | null {
 }
 
 export function saveChatGPTSession(session: ChatGPTSession): void {
-  const dir = getMercuryHome();
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
+  // A rotating token pair must reach disk together. Keep the temporary
+  // file under keys/ so Mercury's file tools cannot read credentials.
+  const dir = join(getMercuryHome(), 'keys');
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const temp = join(dir, `chatgpt-${randomUUID()}.tmp`);
+  try {
+    writeFileSync(temp, JSON.stringify(session, null, 2), { flag: 'wx', mode: 0o600 });
+    renameSync(temp, getSessionPath());
+  } finally {
+    try { unlinkSync(temp); } catch { /* already renamed */ }
   }
-  writeFileSync(getSessionPath(), JSON.stringify(session, null, 2), 'utf-8');
 }
 
 export function clearChatGPTSession(): void {
@@ -144,14 +151,40 @@ export function extractPlan(token: string): string | undefined {
 // Token refresh
 // ---------------------------------------------------------------------------
 
-/**
- * Refresh the access token using the stored refresh token.
- * Returns a new session (also saves it), or null on failure.
- */
+// The picker, Settings and a turn can all see the same expired token.
+// A rotating refresh token must only be exchanged once.
+let pending: { session: ChatGPTSession; result: Promise<ChatGPTSession | null> } | undefined;
+
+function sameLogin(a: ChatGPTSession, b: ChatGPTSession): boolean {
+  return a.accountId === b.accountId && a.authenticatedAt === b.authenticatedAt;
+}
+
+function sameTokens(a: ChatGPTSession, b: ChatGPTSession): boolean {
+  return a.accessToken === b.accessToken && a.refreshToken === b.refreshToken;
+}
+
 export async function refreshChatGPTToken(session: ChatGPTSession): Promise<ChatGPTSession | null> {
+  const current = loadChatGPTSession();
+  if (!current || !sameLogin(current, session)) return null;
+  // A late 401 can arrive after another request finished refreshing.
+  if (!sameTokens(current, session)) return isChatGPTSessionValid(current) ? current : null;
+  if (pending && sameLogin(pending.session, session) && sameTokens(pending.session, session)) {
+    return pending.result;
+  }
+  const result = exchangeRefreshToken(session);
+  pending = { session, result };
+  try {
+    return await result;
+  } finally {
+    if (pending?.result === result) pending = undefined;
+  }
+}
+
+async function exchangeRefreshToken(session: ChatGPTSession): Promise<ChatGPTSession | null> {
   try {
     const response = await fetch(CHATGPT_OAUTH_TOKEN_URL, {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         grant_type: 'refresh_token',
@@ -164,11 +197,14 @@ export async function refreshChatGPTToken(session: ChatGPTSession): Promise<Chat
     if (!response.ok) return null;
 
     const data = (await response.json()) as Record<string, any>;
-    const accessToken = data.access_token as string;
-    const refreshToken = (data.refresh_token as string) || session.refreshToken;
+    const accessToken = data.access_token;
+    if (typeof accessToken !== 'string' || !accessToken) return null;
+    const refreshToken = data.refresh_token || session.refreshToken;
+    if (typeof refreshToken !== 'string') return null;
     const expiresIn = (data.expires_in as number) || 3600;
 
     const accountId = extractAccountId(accessToken);
+    if (accountId !== session.accountId) return null;
     const email = extractEmail(accessToken);
     const plan = extractPlan(accessToken);
 
@@ -182,11 +218,36 @@ export async function refreshChatGPTToken(session: ChatGPTSession): Promise<Chat
       authenticatedAt: session.authenticatedAt,
     };
 
+    // Never resurrect a logout or overwrite a newer login during the exchange.
+    const current = loadChatGPTSession();
+    if (!current || !sameLogin(current, session)) return null;
+    if (!sameTokens(current, session)) return isChatGPTSessionValid(current) ? current : null;
     saveChatGPTSession(newSession);
     return newSession;
   } catch {
     return null;
   }
+}
+
+/** Replay a repeatable request once, only on an explicit pre-stream expiry. */
+export async function fetchWithChatGPTSession(
+  session: ChatGPTSession,
+  send: (session: ChatGPTSession) => Promise<Response>,
+  signal?: AbortSignal | null,
+): Promise<Response> {
+  const response = await send(session);
+  if (response.status !== 401 || signal?.aborted) return response;
+  // The backend also sends JSON with a text/plain content type. Leave the
+  // original body intact for the SDK on unrelated authentication errors.
+  const body = await response.clone().json().catch(() => null) as {
+    error?: { code?: string }; detail?: { code?: string };
+  } | null;
+  if (body?.error?.code !== 'token_expired' && body?.detail?.code !== 'token_expired') return response;
+  if (signal?.aborted) return response;
+
+  const refreshed = await refreshChatGPTToken(session);
+  if (!refreshed || signal?.aborted) return response;
+  return send(refreshed);
 }
 
 /**

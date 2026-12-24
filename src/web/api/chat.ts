@@ -693,7 +693,7 @@ chat.get('/api/chat/models', async (c) => {
   }));
   for (const [i, p] of active.entries()) {
     const models = perProvider[i];
-    const configuredAvailable = p.name !== 'chatgptWeb' || !models.length || models.includes(p.model);
+    const configuredAvailable = p.name !== 'chatgptWeb' || models.includes(p.model);
     if (models.length && !models.includes(p.model)) models.unshift(p.model);
     for (const model of models.length ? models : [p.model]) {
       entries.push({
