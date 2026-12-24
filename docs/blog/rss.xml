@@ -30,16 +30,6 @@
             <category>Self-Hosted AI</category>
         </item>
         <item>
-            <title><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
-            <link>https://mercuryagent.sh/blog/mercury-agent-features</link>
-            <guid>https://mercuryagent.sh/blog/mercury-agent-features</guid>
-            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></description>
-            <category>Product</category>
-            <category>AI Agents</category>
-            <category>Self-Hosted AI</category>
-        </item>
-        <item>
             <title><![CDATA[What Is Mercury Code? How Mercury Handles Coding Tasks]]></title>
             <link>https://mercuryagent.sh/blog/what-is-mercury-code</link>
             <guid>https://mercuryagent.sh/blog/what-is-mercury-code</guid>
@@ -57,6 +47,16 @@
             <category>Mercury Weekly</category>
             <category>News</category>
             <category>AI Agents</category>
+        </item>
+        <item>
+            <title><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
+            <link>https://mercuryagent.sh/blog/mercury-agent-features</link>
+            <guid>https://mercuryagent.sh/blog/mercury-agent-features</guid>
+            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></description>
+            <category>Product</category>
+            <category>AI Agents</category>
+            <category>Self-Hosted AI</category>
         </item>
         <item>
             <title><![CDATA[What is a soul-driven AI agent?]]></title>

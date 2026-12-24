@@ -37,20 +37,6 @@
         <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
-        <id>https://mercuryagent.sh/blog/mercury-agent-features</id>
-        <link href="https://mercuryagent.sh/blog/mercury-agent-features"/>
-        <updated>2026-12-21T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></summary>
-        <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
-        </author>
-        <category label="Product" term="Product"/>
-        <category label="AI Agents" term="AI Agents"/>
-        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
-    </entry>
-    <entry>
         <title type="html"><![CDATA[What Is Mercury Code? How Mercury Handles Coding Tasks]]></title>
         <id>https://mercuryagent.sh/blog/what-is-mercury-code</id>
         <link href="https://mercuryagent.sh/blog/what-is-mercury-code"/>
@@ -76,6 +62,20 @@
         <category label="Mercury Weekly" term="Mercury Weekly"/>
         <category label="News" term="News"/>
         <category label="AI Agents" term="AI Agents"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
+        <id>https://mercuryagent.sh/blog/mercury-agent-features</id>
+        <link href="https://mercuryagent.sh/blog/mercury-agent-features"/>
+        <updated>2026-12-21T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="AI Agents" term="AI Agents"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[What is a soul-driven AI agent?]]></title>
