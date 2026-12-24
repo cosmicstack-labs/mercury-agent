@@ -86,6 +86,7 @@ export class JsonRpcClient {
     logger.info({ cmd: cmd[0], phone: this.options.phoneNumber.slice(0, 6) + '***' }, 'Starting signal-cli JSON-RPC daemon');
 
     this.process = spawn(cmd[0], args, {
+      windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
       env,
     });

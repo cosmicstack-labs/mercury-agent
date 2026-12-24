@@ -84,6 +84,15 @@ describe('run_command argv lane', () => {
     expect(opts.shell).toBe(true);
   });
 
+  it('never opens a console window on Windows, in either lane', async () => {
+    const shellTool = createRunCommandTool(fakePermissions({ allowed: true, lane: 'shell' }), () => '/work', () => {});
+    await run(shellTool, { command: 'git log | head -5' });
+    expect((vi.mocked(spawn).mock.calls[0] as unknown as [string, string[], { windowsHide?: boolean }])[2].windowsHide).toBe(true);
+    const argvTool = createRunCommandTool(fakePermissions({ allowed: true, lane: 'argv' }), () => '/work', () => {});
+    await run(argvTool, { command: 'ls' });
+    expect((vi.mocked(execFile).mock.calls[0] as unknown as [string, string[], { windowsHide?: boolean }])[2].windowsHide).toBe(true);
+  });
+
   it('never falls back to a shell for an argv-lane approval it cannot execute directly', async () => {
     setPinnedBinariesForTest({});
     const tool = createRunCommandTool(fakePermissions({ allowed: true, lane: 'argv' }), () => '/work', () => {});

@@ -428,7 +428,7 @@ export function reconcileUpdateJob(current: string): void {
 
 function run(cmd: string, args: string[], job?: UpdateJob, timeoutMs = 10 * 60_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { timeout: timeoutMs, encoding: 'utf-8', shell: process.platform === 'win32', maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(cmd, args, { windowsHide: true, timeout: timeoutMs, encoding: 'utf-8', shell: process.platform === 'win32', maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
       const out = `${stdout ?? ''}${stderr ?? ''}`.trim();
       if (job && out) for (const l of out.split('\n').slice(-6)) log(job, l.slice(0, 200));
       if (err) reject(Object.assign(new Error(out.split('\n').filter(Boolean).slice(-1)[0] || err.message), { output: out }));
@@ -539,7 +539,7 @@ async function installedVersion(): Promise<string | null> {
   const { command, args } = buildDaemonSpawnArgs();
   const argv = [...args.slice(0, -2), '--version'];
   return new Promise((resolve) => {
-    execFile(command, argv, { timeout: 15_000, encoding: 'utf-8' }, (err, stdout) => {
+    execFile(command, argv, { windowsHide: true, timeout: 15_000, encoding: 'utf-8' }, (err, stdout) => {
       const line = String(stdout ?? '').trim().split('\n').pop()?.trim() ?? '';
       resolve(!err && /^\d+\.\d+\.\d+/.test(line) ? line : null);
     });

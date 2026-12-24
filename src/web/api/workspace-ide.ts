@@ -334,6 +334,7 @@ ide.post('/api/terminal/exec', async (c) => {
     }
 
     const result = execSync(body.command, {
+      windowsHide: true,
       cwd,
       encoding: 'utf8',
       timeout: 30000,

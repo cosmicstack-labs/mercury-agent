@@ -8,7 +8,7 @@ export function copyToClipboard(text: string): boolean {
         : [['wl-copy', []], ['xclip', ['-selection', 'clipboard']], ['xsel', ['--clipboard', '--input']]];
   for (const [cmd, args] of tools) {
     try {
-      const r = spawnSync(cmd, args, { input: text, stdio: ['pipe', 'ignore', 'ignore'], timeout: 3000 });
+      const r = spawnSync(cmd, args, { windowsHide: true, input: text, stdio: ['pipe', 'ignore', 'ignore'], timeout: 3000 });
       if (r.status === 0) return true;
     } catch { /* try the next tool */ }
   }

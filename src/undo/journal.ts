@@ -342,7 +342,7 @@ export function noteUndoable(note: string): void {
 }
 
 function git(repo: string, args: string[]): string {
-  return execFileSync('git', args, { cwd: repo, encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  return execFileSync('git', args, { windowsHide: true, cwd: repo, encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 }
 
 /** Before a commit: remember the repository's HEAD the first time this task commits there. */

@@ -165,6 +165,7 @@ export class BackgroundTaskManager {
       const child = plan?.kind === 'exec'
         ? spawn(plan.file, plan.args, { cwd, env: minimalEnv(), shell: false, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
         : spawn(command, [], {
+          windowsHide: true,
           cwd,
           shell: true,
           stdio: ['pipe', 'pipe', 'pipe'],

@@ -48,7 +48,7 @@ export function gwsBinaryName(platform: NodeJS.Platform = process.platform): str
 
 export function detectLibc(): Libc {
   try {
-    const result = spawnSync('ldd', ['--version'], { encoding: 'utf8', timeout: 5_000 });
+    const result = spawnSync('ldd', ['--version'], { windowsHide: true, encoding: 'utf8', timeout: 5_000 });
     return `${result.stdout ?? ''}${result.stderr ?? ''}`.toLowerCase().includes('musl') ? 'musl' : 'gnu';
   } catch {
     return 'gnu';

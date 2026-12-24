@@ -93,7 +93,7 @@ export function findSignalCli(): string | null {
 
   const whichCmd = process.platform === 'win32' ? 'where' : 'which';
   try {
-    const systemPath = execSync(`${whichCmd} signal-cli 2>/dev/null`, { encoding: 'utf-8', stdio: 'pipe' }).trim();
+    const systemPath = execSync(`${whichCmd} signal-cli 2>/dev/null`, { windowsHide: true, encoding: 'utf-8', stdio: 'pipe' }).trim();
     if (systemPath && (!isTermux() || getSignalCliVersion(systemPath))) return systemPath;
   } catch { /* not on PATH */ }
 
@@ -226,7 +226,7 @@ async function downloadAndExtract(url: string, archivePath: string, dir: string)
     mkdirSync(path.join(dir, 'bin'), { recursive: true });
     mkdirSync(path.join(dir, 'lib'), { recursive: true });
 
-    execSync(`tar -xzf "${tmpArchive}" -C "${dir}" --strip-components=1`, { stdio: 'pipe' });
+    execSync(`tar -xzf "${tmpArchive}" -C "${dir}" --strip-components=1`, { windowsHide: true, stdio: 'pipe' });
     process.stdout.write('  Extracting signal-cli... done\n');
   } catch (err: any) {
     logger.error({ err: err?.message }, 'Failed to extract signal-cli archive');
@@ -356,7 +356,7 @@ let cachedJavaPath: string | null | undefined;
 
 function verifyJavaWorks(javaPath: string): boolean {
   try {
-    execSync(`"${javaPath}" -version 2>&1`, { encoding: 'utf-8', stdio: 'pipe', timeout: 5000 });
+    execSync(`"${javaPath}" -version 2>&1`, { windowsHide: true, encoding: 'utf-8', stdio: 'pipe', timeout: 5000 });
     return true;
   } catch {
     return false;
@@ -377,7 +377,7 @@ export function findJavaPath(): string | null {
   // Then check system PATH — but skip macOS stubs like /usr/bin/java
   try {
     const whichCmd = process.platform === 'win32' ? 'where' : 'which';
-    const systemPath = execSync(`${whichCmd} java 2>/dev/null`, { encoding: 'utf-8', stdio: 'pipe' }).trim();
+    const systemPath = execSync(`${whichCmd} java 2>/dev/null`, { windowsHide: true, encoding: 'utf-8', stdio: 'pipe' }).trim();
     if (systemPath && verifyJavaWorks(systemPath)) {
       cachedJavaPath = systemPath;
       return systemPath;
@@ -396,7 +396,7 @@ export function getSignalCliVersion(binaryPath: string): string | null {
   const cmd = getSignalCliCommand(binaryPath);
   const env = getSignalCliExecEnv();
   try {
-    const output = execSync(`${cmd.join(' ')} --version`, { encoding: 'utf-8', timeout: 10000, env });
+    const output = execSync(`${cmd.join(' ')} --version`, { windowsHide: true, encoding: 'utf-8', timeout: 10000, env });
     return output.trim();
   } catch {
     return null;
