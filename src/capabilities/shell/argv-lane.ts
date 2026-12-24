@@ -305,7 +305,11 @@ export function pinnedSearchDirs(platform: NodeJS.Platform = process.platform, e
   if (platform === 'win32') {
     const systemRoot = env.SystemRoot || env.SYSTEMROOT || 'C:\\Windows';
     const programFiles = env.ProgramFiles || 'C:\\Program Files';
-    return [join(systemRoot, 'System32'), join(programFiles, 'Git', 'cmd')];
+    // Git for Windows' usr\bin first: the same ls, cat, grep, head, find… as
+    // on macOS and Linux, so read-only commands run without asking there too
+    // (they used to fall through to an approval for every look around). Only
+    // an administrator can write under Program Files, like System32.
+    return [join(programFiles, 'Git', 'usr', 'bin'), join(systemRoot, 'System32'), join(programFiles, 'Git', 'cmd')];
   }
   const dirs = ['/usr/bin', '/bin', '/usr/sbin', '/sbin', '/usr/local/bin', '/opt/homebrew/bin'];
   // Termux has no /usr/bin: its system binaries live in $PREFIX/bin
