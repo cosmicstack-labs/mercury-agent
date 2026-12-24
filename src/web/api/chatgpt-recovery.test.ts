@@ -6,6 +6,7 @@ const home = await vi.hoisted(async () => {
   const os = await import('node:os');
   const path = await import('node:path');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mercury-chatgpt-'));
+  delete process.env.ANTHROPIC_API_KEY;
   fs.writeFileSync(path.join(dir, 'mercury.yaml'), [
     'identity:',
     '  owner: Test',
@@ -25,6 +26,7 @@ import {
 } from '../../auth/chatgpt-session.js';
 import { ChatGPTWebProvider } from '../../providers/chatgpt-web.js';
 import chat, { setCurrentProviderCallback } from './chat.js';
+import providers from './providers.js';
 
 const config = { name: 'chatgptWeb', model: 'gpt-current', enabled: true, apiKey: '', baseUrl: '' };
 const original = {
@@ -66,6 +68,29 @@ it('renews once on early expiry, persists token rotation and caches the recovere
   expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({ grant_type: 'refresh_token', refresh_token: 'original-refresh' });
   expect(request.mock.calls[2][1].headers.Authorization).toBe('Bearer ' + token('account'));
   expect(loadChatGPTSession()).toMatchObject({ refreshToken: 'rotated', authenticatedAt: original.authenticatedAt });
+});
+
+it('checks the dashboard connection with the account session even after a cached success', async () => {
+  const request = vi.fn().mockResolvedValueOnce(catalog()).mockResolvedValueOnce(expired())
+    .mockResolvedValueOnce(renewed()).mockResolvedValueOnce(catalog());
+  vi.stubGlobal('fetch', request);
+  await picker();
+  const res = await providers.request('http://127.0.0.1/api/providers/chatgptWeb/test', { method: 'POST' });
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({
+    success: true, recommendedModel: 'gpt-current', models: ['gpt-current', 'gpt-other'],
+  });
+  expect(request).toHaveBeenCalledTimes(4);
+  expect(loadChatGPTSession()?.refreshToken).toBe('rotated');
+});
+
+it('still requires a key on the dashboard for a key-based provider', async () => {
+  const request = vi.fn();
+  vi.stubGlobal('fetch', request);
+  const res = await providers.request('http://127.0.0.1/api/providers/anthropic/test', { method: 'POST' });
+  expect(res.status).toBe(400);
+  expect(await res.json()).toMatchObject({ error: 'No API key configured' });
+  expect(request).not.toHaveBeenCalled();
 });
 
 it('shares renewal between the picker and chat and replays the same sanitized request only once', async () => {
