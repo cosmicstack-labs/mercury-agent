@@ -224,6 +224,18 @@ describe('plugin channels (plugin API 1.1)', () => {
     expect(received).toEqual([]);
   });
 
+  it('a member reply does not answer an approval; the owner still can', async () => {
+    const ch = await installChannel('+1 (555) 0002', '15550003');
+    let settled = false;
+    const answer = ch.askPermission('Run git push?', 'whatsapp:15550002@s.whatsapp.net')
+      .then((a) => { settled = true; return a; });
+    await sleep(40);
+    await inject({ id: 'a2', senderPhone: '15550003', text: '1' });
+    expect(settled).toBe(false);
+    await inject({ id: 'a3', senderPhone: '15550002', text: '1' });
+    expect(await answer).toBe('yes');
+  });
+
   it('logged out: tells the owner how to relink', async () => {
     await installChannel();
     await mgr.unlinkChannel('whatsapp');
