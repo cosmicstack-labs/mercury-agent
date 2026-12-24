@@ -1,24 +1,6 @@
 # Changelog
 
-## 1.5.7 — Windows starts quietly, and bot results always have somewhere to go
-
-> Includes everything in 1.5.6, which was not published on its own. Coming from 1.5.5, read 1.5.6's sign-in note first.
-
-### Windows
-- **Mercury starts at sign-in with no window.** The login task started Mercury in a console window that stayed open for as long as it ran, with its log scrolling in it. It now starts hidden, the log goes to `daemon.log` (`mercury logs`), and Mercury is still restarted after a crash. An existing install switches over by itself: the first time 1.5.7 starts, it updates the login task, and from the next sign-in there is no window.
-- **A login service left by an older install is recognised on Windows.** Mercury read the saved task file in the wrong encoding, so `mercury setup` and `mercury doctor` never noticed a task that pointed at an old copy.
-- Builds on 1.5.6, which stopped a terminal window opening for every command and lets read-only commands run without asking.
-
-### Bots
-- **Results always have a folder** (#362). When the usual folder can't be reached, for example because macOS keeps `~/Documents` private from background apps, the run saves to `~/.mercury/deliverables` and tells you how to give Mercury access or choose another folder (`bots.deliverablesDir`). Mercury checks the folder once, in the background, so a slow or blocked folder can't freeze it.
-
-### Fixed
-- **Linked skill folders appear everywhere,** including the list used to turn skills on and off and to delete them (#362).
-- **A self-hosted server without a model list** keeps its configured model in the web picker, without an error message (#362).
-
-## 1.5.6 — Undo, Auto mode, recall by meaning, sign-in without passwords, smoother Windows
-
-> Not published on its own: everything here ships in 1.5.7.
+## 1.5.7 — Undo, Auto mode, recall by meaning, sign-in without passwords, smoother Windows
 
 ### Sign-in: read this before updating
 - **Mercury has no password any more.** Phones and Mercury Desktop on another computer connect with a QR pairing code (`/server pair`, or "Pair a phone" in Desktop's Settings) or a device token (`/server token <name>`). A browser on this computer opens the dashboard with `mercury web`; a browser elsewhere signs in with a device token. On start, Mercury deletes the old password hash.
@@ -26,7 +8,6 @@
 
 ### Undo
 - **Undo what a task did, in one step.** Mercury keeps a copy of every file it is about to change. When a task changed files, Desktop shows "3 files changed · Undo changes" under it, the terminal shows a note, and `/undo` works in every chat. Undo puts back the files it edited or deleted, removes the files and folders it created, and takes back its local commits. It covers Mercury's file tools and the shell commands it can read (`mv`, `cp`, `rm`, `mkdir`, `>`, `sed -i` and others). A file you changed after the task is left alone. Anything that can't be undone, such as a sent message, a push or a script it couldn't read into, is listed. `/undo list` shows the last two weeks. Copies are kept 14 days. On a Mac, files of 1 MB and more are APFS clones (`cp -c`): near-instant, and no extra space until the file changes. They are readable only by you, never use more than a tenth of your free disk (none at all below 2 GB free), and survive a crash or restart mid-task.
-
 - **`mercury undo list` and `mercury undo <task-id>`** from the terminal (#360, thanks @asyfdzakycosmic). The iPhone and Android apps show "Undo changes" too.
 
 ### Memory
@@ -43,7 +24,6 @@
 - **Windows: bots in Auto mode recognise credentials in Windows paths.** `C:\Users\you\.ssh\id_ed25519` was not recognised as a private key, so a bot could read it; backing up a file before an overwrite also failed on Windows.
 - **The shell blocklist can't be dodged by spelling a command differently** (#331, thanks @parz1val-t). Mercury now reads a command the way the shell will before matching it: quotes and escapes removed, `/bin/rm` read as `rm`, `$HOME` as `~`, paths resolved, and the command inside `sudo`, `env`, `nice`, `timeout`, `xargs`, `find -exec`, `bash -c`, `eval` and similar wrappers checked too. `rm -rf "/"`, `/usr/bin/sudo`, `bash -c 'rm -rf /'` and the like are blocked in every mode. More is blocked: `doas`, `su`, `pkexec`, `mkfs.*`, `dd of=/dev/…`, `find / -delete`, `chmod`/`chown` on `/` or `~`, reboot and power-off commands, `kill -9 -1` and the fork bomb in any spacing.
 - **A command Mercury can't read before it runs is never auto-approved.** `curl … | sh`, `eval "$X"`, `rm -rf $DIR` or a program named by a variable (`$EDITOR file`) ask you even under Allow All, and are refused in scheduled runs and bots, where nobody can be asked. `python -c` and similar can still do anything under Allow All.
-
 - **Web pages can't exhaust memory by decompressing** (#326, thanks @SeashoreShi). `fetch_url` stops reading at 4 MB of decoded content and no longer asks servers for Brotli, whose decoder has CVE-2026-111497.
 - **`mercury doctor` warns when the runtime lacks the CVE-2026-111497 fix** (#330, thanks @SeashoreShi): Node.js older than 22.23.4, 24.22.1 or 26.12.1 on its line, an end-of-life line (20, 23, 25), or Bun older than 1.4.4.
 - **Requests to internal addresses are refused in more forms** (#342, #345, thanks @SeashoreShi): private targets inside 6to4, NAT64 and bracketed IPv6 forms, and hosts whose address could not be checked.
@@ -75,8 +55,11 @@
 - **A bot runs on the model it names** in `model.model` (#336, thanks @asyfdzakycosmic).
 - **The fleet's budget pause survives a restart** (#309, thanks @shaikn6), and new or edited routines start without one.
 - **Saving results can't freeze Mercury** (#356, thanks @SeashoreShi); bots are told where their results go and how often they may be scheduled (#316, thanks @jihtsan).
+- **Results always have a folder** (#362). When the usual folder can't be reached, for example because macOS keeps `~/Documents` private from background apps, the run saves to `~/.mercury/deliverables` and tells you how to give Mercury access or choose another folder (`bots.deliverablesDir`). Mercury checks the folder once, in the background, so a slow or blocked folder can't freeze it.
 
 ### Windows
+- **Mercury starts at sign-in with no window.** The login task started Mercury in a console window that stayed open for as long as it ran, with its log scrolling in it. It now starts hidden, the log goes to `daemon.log` (`mercury logs`), and Mercury is still restarted after a crash. An existing install switches over by itself: the first time 1.5.7 starts, it updates the login task, and from the next sign-in there is no window.
+- **A login service left by an older install is recognised on Windows.** Mercury read the saved task file in the wrong encoding, so `mercury setup` and `mercury doctor` never noticed a task that pointed at an old copy.
 - **No terminal window for every command.** On Windows Mercury runs in the background without a console, and each command, git call or check it started opened a terminal window of its own. They now run hidden, as on macOS and Linux.
 - **The model knows it's in cmd.exe.** It was told only "win32" and wrote bash commands that failed there and were retried; it now uses cmd.exe syntax or PowerShell.
 - **Read-only commands run without asking, as on macOS.** `ls`, `cat`, `grep`, `head`, `find` and the rest come from Git for Windows' own folder, so looking around a project no longer asks for approval at every step.
@@ -90,6 +73,8 @@
 - **Redaction no longer masks the word after "Basic"** in ordinary text (#304, thanks @cc-bb-aa).
 - **`2>&1` and `&>log` stay with their command** when Mercury splits a command line.
 - **Anthropic default model** (#318, thanks @AyhamJo7). With `ANTHROPIC_MODEL` unset, the Anthropic provider used `claude-sonnet-4-20250514`, which Anthropic retired on 2026-06-15, so every request failed. The default is now `claude-sonnet-5-5`; `.env.example` and the provider table say the same.
+- **Linked skill folders appear everywhere,** including the list used to turn skills on and off and to delete them (#362).
+- **A self-hosted server without a model list** keeps its configured model in the web picker, without an error message (#362).
 
 ## 1.5.5 — device-token sign-in, Mercury asks you for what only you can do, cheaper bots
 

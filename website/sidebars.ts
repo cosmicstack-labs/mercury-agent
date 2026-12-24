@@ -97,7 +97,6 @@ const sidebars: SidebarsConfig = {
       items: [
         'releases/releases',
         'releases/1.5.7',
-        'releases/1.5.6',
         'releases/1.5.5',
         'releases/1.5.4',
         'releases/1.5.3',
