@@ -12,6 +12,7 @@ import { pulseProgress, TOOL_PULSE_INTERVAL_MS } from '../../core/progress-pulse
 import { planArgvExecution, minimalEnv, type ArgvPlan } from './argv-lane.js';
 import { killProcessTree, processTreeAlive, processTreeSpawnOptions, trackProcessTree, untrackProcessTree } from './process-tree.js';
 import { withMercuryGwsOnPath } from '../../google/gws-binary.js';
+import { commandShell, shellNote } from './windows-shell.js';
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 const MAX_BUFFER = 1024 * 1024;
@@ -44,7 +45,8 @@ export function executeCommand(command: string, cwd: string, timeoutMs: number, 
   return superviseChild(() => spawn(command, [], {
     cwd,
     env: withMercuryGwsOnPath(env) ?? env,
-    shell: true,
+    // Git Bash on Windows when installed (see windows-shell.ts), else the platform shell.
+    shell: commandShell(),
     stdio: ['pipe', 'pipe', 'pipe'],
     // Windows: no console window per command. Mercury usually runs without
     // one (a detached daemon, or behind Desktop), and a console program
@@ -193,7 +195,7 @@ export function createRunCommandTool(permissions: PermissionManager, getCwd: () 
 Blocked commands (sudo, rm -rf /, etc.) are never executed.
 Simple read-only commands (ls, cat, grep, find, git status/log/diff, ...) with no pipes, redirection, variables or globs run without asking, executed directly (no shell).
 Everything else — including pipelines and && chains — prompts the user for approval before execution.
-The optional timeout parameter sets how long (in seconds) the command can run before being killed (default 120, max 600). For very long builds or test suites, set a higher timeout or use /bg to run the command in the background.`,
+The optional timeout parameter sets how long (in seconds) the command can run before being killed (default 120, max 600). For very long builds or test suites, set a higher timeout or use /bg to run the command in the background.${shellNote() ? `\n${shellNote()}` : ''}`,
     inputSchema: zodSchema(z.object({
       command: z.string().describe('The shell command to execute'),
       timeout: z.number().min(10).max(600).default(120).optional().describe('Timeout in seconds (default 120, max 600). Increase for long-running commands like builds or test suites.'),

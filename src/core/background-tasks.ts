@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { commandShell } from '../capabilities/shell/windows-shell.js';
 import { planArgvExecution, minimalEnv } from '../capabilities/shell/argv-lane.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -167,7 +168,7 @@ export class BackgroundTaskManager {
         : spawn(command, [], {
           windowsHide: true,
           cwd,
-          shell: true,
+          shell: commandShell(),
           stdio: ['pipe', 'pipe', 'pipe'],
         });
 

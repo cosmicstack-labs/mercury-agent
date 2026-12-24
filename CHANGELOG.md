@@ -23,6 +23,11 @@
 ### Providers
 - **Rapid-MLX** (#329, thanks @raullenchai): a keyless local provider for Apple Silicon Macs, at `http://127.0.0.1:8000/v1` by default. Off until you choose it.
 
+### Windows
+- **No terminal window for every command.** On Windows Mercury runs in the background without a console, and each command, git call or check it started opened a terminal window of its own. They now run hidden, as on macOS and Linux.
+- **Commands run in Git Bash when Git for Windows is installed.** The model's usual commands (pipes, quotes, `&&`, `ls`, `grep`) now work as on macOS instead of failing in cmd.exe and being retried, and Mercury's permission checks read each command the way it actually runs. Without Git for Windows, commands run in cmd.exe as before, and the model is told so.
+- **Read-only commands run without asking, as on macOS.** `ls`, `cat`, `grep`, `head`, `find` and the rest come from Git for Windows' own folder, so looking around a project no longer asks for approval at every step.
+
 ### Fixed
 - **Anthropic default model.** With `ANTHROPIC_MODEL` unset, the Anthropic provider used `claude-sonnet-4-20250514`, which Anthropic retired on 2026-06-15, so every request failed. The default is now `claude-sonnet-5-5`; `.env.example` and the provider table say the same.
 
