@@ -56,6 +56,22 @@
             ]
         },
         {
+            "id": "https://mercuryagent.sh/blog/what-is-mercury-code",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/what-is-mercury-code",
+            "title": "What Is Mercury Code? How Mercury Handles Coding Tasks",
+            "summary": "Mercury Code is Mercury Agent's coding environment. See how its workspace, planning, execution, verification, Git, sub-agents and Undo work together.",
+            "date_modified": "2026-12-21T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Engineering",
+                "Product"
+            ]
+        },
+        {
             "id": "https://mercuryagent.sh/blog/mercury-weekly-5",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/mercury-weekly-5",
@@ -70,22 +86,6 @@
                 "Mercury Weekly",
                 "News",
                 "AI Agents"
-            ]
-        },
-        {
-            "id": "https://mercuryagent.sh/blog/what-is-mercury-code",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/what-is-mercury-code",
-            "title": "What Is Mercury Code? How Mercury Handles Coding Tasks",
-            "summary": "Mercury Code is Mercury Agent's coding environment. See how its workspace, planning, execution, verification, Git, sub-agents and Undo work together.",
-            "date_modified": "2026-12-21T00:00:00.000Z",
-            "author": {
-                "name": "Tashir Khan",
-                "url": "https://github.com/tashiriskhan"
-            },
-            "tags": [
-                "Engineering",
-                "Product"
             ]
         },
         {
