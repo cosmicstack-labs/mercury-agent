@@ -29,11 +29,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry
@@ -54,7 +54,7 @@ jobs:
         if: matrix.platform == 'linux-x64'
         working-directory: crates/mercury-voice
         run: cargo test --release --target ${{ matrix.target }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Fallback libraries (Linux)
@@ -78,7 +78,7 @@ jobs:
           ext=""; [ "${{ matrix.platform }}" = "win32-x64" ] && ext=".exe"
           node plugins/optimus/package.mjs "plugins/optimus/companion/target/${{ matrix.target }}/release/mercury-optimus$ext" ${{ matrix.platform }} dist fallback-libs
           ls -la dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mercury-plugin-optimus-${{ matrix.platform }}
           path: dist/*
@@ -91,14 +91,14 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run build
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: mercury-plugin-optimus-linux-x64
           path: dist-plugin
@@ -113,7 +113,7 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: mercury-plugin-optimus-linux-x64
           path: dist-plugin
