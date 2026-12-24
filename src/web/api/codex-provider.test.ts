@@ -63,7 +63,9 @@ it('uses the same account catalog in Settings and chat without saving credential
   configure(true);
   catalog.mockResolvedValue({ recommendedModel: 'chosen', models: ['other'] });
   expect(await (await post('/check')).json()).toMatchObject({ ok: true, models: ['chosen', 'other'] });
-  expect(await (await post('/test')).json()).toMatchObject({ success: true, recommendedModel: 'chosen' });
+  expect(await (await post('/test')).json()).toMatchObject({
+    success: true, recommendedModel: 'chosen', models: ['chosen', 'other'],
+  });
   const result = await list();
   expect(result.rows.map(r => r.model)).toEqual(['chosen', 'other']);
   expect(result.rows[0]).toMatchObject({ group: 'Codex', available: true, isCurrent: true });
@@ -71,7 +73,8 @@ it('uses the same account catalog in Settings and chat without saving credential
   expect(registry.getDefault().getModelInstance()).toMatchObject({ provider: 'codex', modelId: 'chosen' });
   expect((await post('', { apiKey: 'unwanted' })).status).toBe(400);
   expect((await post('', { baseUrl: 'https://example.test' })).status).toBe(400);
-  expect(loadConfig().providers.codex).toMatchObject({ apiKey: '', baseUrl: '' });
+  expect((await post('', { model: 'other', enabled: true })).status).toBe(200);
+  expect(loadConfig().providers.codex).toMatchObject({ apiKey: '', baseUrl: '', model: 'other' });
 });
 
 it('keeps the saved model disabled when missing or signed out', async () => {
