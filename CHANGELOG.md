@@ -2,6 +2,8 @@
 
 ## 1.5.7 — Windows starts quietly, and bot results always have somewhere to go
 
+> Includes everything in 1.5.6, which was not published on its own. Coming from 1.5.5, read 1.5.6's sign-in note first.
+
 ### Windows
 - **Mercury starts at sign-in with no window.** The login task started Mercury in a console window that stayed open for as long as it ran, with its log scrolling in it. It now starts hidden, the log goes to `daemon.log` (`mercury logs`), and Mercury is still restarted after a crash. An existing install switches over by itself: the first time 1.5.7 starts, it updates the login task, and from the next sign-in there is no window.
 - **A login service left by an older install is recognised on Windows.** Mercury read the saved task file in the wrong encoding, so `mercury setup` and `mercury doctor` never noticed a task that pointed at an old copy.
@@ -15,6 +17,8 @@
 - **A self-hosted server without a model list** keeps its configured model in the web picker, without an error message (#362).
 
 ## 1.5.6 — Undo, Auto mode, recall by meaning, sign-in without passwords, smoother Windows
+
+> Not published on its own: everything here ships in 1.5.7.
 
 ### Sign-in: read this before updating
 - **Mercury has no password any more.** Phones and Mercury Desktop on another computer connect with a QR pairing code (`/server pair`, or "Pair a phone" in Desktop's Settings) or a device token (`/server token <name>`). A browser on this computer opens the dashboard with `mercury web`; a browser elsewhere signs in with a device token. On start, Mercury deletes the old password hash.
