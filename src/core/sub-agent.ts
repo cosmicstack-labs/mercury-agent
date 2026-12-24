@@ -1,4 +1,5 @@
-import { generateText, stepCountIs } from 'ai';
+import { generateText, stepCountIs, type Tool } from 'ai';
+import { guardTools } from '../security/tool-guard.js';
 import { noteTurnModel, runWithExposure } from '../security/provenance.js';
 import { isFailedToolResult } from './execute-guard.js';
 import { summarizeSilentTurn, type TurnAction } from './silent-turn.js';
@@ -567,15 +568,21 @@ export class SubAgent {
     const ctxAllows = (name: string) => !ctxTools || ctxTools.includes(name);
     if (this.supervisor) {
       const scoped = { callerId: this.config.id };
+      const mounted: Record<string, Tool> = {};
       if (childMayUse('delegate_task', this.config.allowedTools) && ctxAllows('delegate_task')) {
-        tools.delegate_task = createDelegateTaskTool(this.supervisor, this.capabilities, scoped);
+        mounted.delegate_task = createDelegateTaskTool(this.supervisor, this.capabilities, scoped);
       }
       if (childMayUse('list_agents', this.config.allowedTools) && ctxAllows('list_agents')) {
-        tools.list_agents = createListAgentsTool(this.supervisor, scoped);
+        mounted.list_agents = createListAgentsTool(this.supervisor, scoped);
       }
       if (childMayUse('stop_agent', this.config.allowedTools) && ctxAllows('stop_agent')) {
-        tools.stop_agent = createStopAgentTool(this.supervisor, scoped);
+        mounted.stop_agent = createStopAgentTool(this.supervisor, scoped);
       }
+      // ADR-044: every tool set a model is handed passes through guardTools.
+      // These are mounted after getTools() was guarded, so delegation from a
+      // sub-agent would otherwise skip the gate that asks the owner once the
+      // turn has read untrusted content.
+      Object.assign(tools, guardTools(mounted, { permissions: this.capabilities.permissions }));
     }
     return tools;
   }
