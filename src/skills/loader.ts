@@ -458,7 +458,7 @@ export class SkillLoader {
     const out: Array<{ skillPath: string; disabled: boolean }> = [];
     if (!existsSync(this.skillsDir)) return out;
     for (const entry of readdirSync(this.skillsDir, { withFileTypes: true })) {
-      if (!entry.isDirectory() || entry.name.startsWith('_') || entry.name.startsWith('.')) continue;
+      if (!isDirectoryEntry(this.skillsDir, entry) || entry.name.startsWith('_') || entry.name.startsWith('.')) continue;
       const dir = join(this.skillsDir, entry.name);
       const flat = join(dir, SKILL_FILE);
       if (existsSync(flat)) {
@@ -468,7 +468,7 @@ export class SkillLoader {
       let children: import('node:fs').Dirent[] = [];
       try { children = readdirSync(dir, { withFileTypes: true }); } catch { continue; }
       for (const child of children) {
-        if (!child.isDirectory() || child.name.startsWith('_') || child.name.startsWith('.')) continue;
+        if (!isDirectoryEntry(dir, child) || child.name.startsWith('_') || child.name.startsWith('.')) continue;
         const childDir = join(dir, child.name);
         const nested = join(childDir, SKILL_FILE);
         if (existsSync(nested)) {
@@ -645,3 +645,4 @@ Describe what this skill enables Mercury to do. When invoked via the use_skill t
     }
   }
 }
+

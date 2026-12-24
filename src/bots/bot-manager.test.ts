@@ -1381,3 +1381,64 @@ describe('remote delivery and doctor (ADR-023)', () => {
     expect(Array.isArray(report.findings)).toBe(true);
   });
 });
+
+describe('BotManager deliverables folder that cannot be reached (#354)', () => {
+  let root: string;
+  let savedHome: string | undefined;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'mercury-deliver-probe-'));
+    savedHome = process.env.MERCURY_HOME;
+    process.env.MERCURY_HOME = join(root, 'home');
+  });
+
+  afterEach(() => {
+    for (const m of activeManagers.splice(0)) m.dispose();
+    if (savedHome === undefined) delete process.env.MERCURY_HOME; else process.env.MERCURY_HOME = savedHome;
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function managerWithRoot(deliverablesRoot: string): { manager: BotManager; store: BotStore; alerts: string[] } {
+    const config = getDefaultConfig() as MercuryConfig;
+    const store = new BotStore(join(root, 'bots'), deliverablesRoot);
+    const manager = new BotManager({ config, providers: providersRegistry, tokenBudget, store, userMemoryFactory: () => null });
+    activeManagers.push(manager);
+    const alerts: string[] = [];
+    manager.setAlert(async (m) => { alerts.push(m); });
+    return { manager, store, alerts };
+  }
+
+  it('falls back to ~/.mercury/deliverables once, tells the owner, and the delivery lands there', async () => {
+    // A file where the folder should be: the folder can never be created.
+    writeFileSync(join(root, 'blocked'), 'not a folder');
+    const { manager, store, alerts } = managerWithRoot(join(root, 'blocked', 'Mercury'));
+    seedBot(store, 'writer');
+    await Promise.all([manager.ensureDeliverables(), manager.ensureDeliverables()]);
+    expect(store.deliverablesRoot()).toBe(join(root, 'home', 'deliverables'));
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toContain('bots.deliverablesDir');
+
+    const file = join(store.sandboxDir('writer'), 'report.md');
+    mkdirSync(store.sandboxDir('writer'), { recursive: true });
+    writeFileSync(file, 'body');
+    const result = await manager.deliver('writer', file, { final: true });
+    expect(result.accepted).toBe(true);
+    expect(result.path!.startsWith(join(root, 'home', 'deliverables'))).toBe(true);
+  });
+
+  it('keeps a folder it can reach, without an alert', async () => {
+    const usual = join(root, 'Documents', 'Mercury');
+    const { manager, store, alerts } = managerWithRoot(usual);
+    await manager.ensureDeliverables();
+    expect(store.deliverablesRoot()).toBe(usual);
+    expect(alerts).toHaveLength(0);
+  });
+
+  it('falls back when the folder does not answer in time', async () => {
+    const { manager, store } = managerWithRoot(join(root, 'slow', 'Mercury'));
+    const slow = vi.spyOn((await import('node:fs')).promises, 'mkdir').mockImplementationOnce(() => new Promise(() => {}));
+    await manager.ensureDeliverables(50);
+    slow.mockRestore();
+    expect(store.deliverablesRoot()).toBe(join(root, 'home', 'deliverables'));
+  });
+});

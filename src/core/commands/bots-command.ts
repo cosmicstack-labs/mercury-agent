@@ -148,6 +148,7 @@ export async function handleBotsCommand(agent: Agent, trimmed: string, msg: Chan
       await channel.send('Usage: `/bots fetch <id> [name|latest]` — sends a delivered file to this chat.', channelId);
       return;
     }
+    await bm.ensureDeliverables();
     const items = bm.listDeliverables(target);
     const wanted = parts.slice(2).join(' ').trim();
     const item = !wanted || wanted === 'latest' ? items[0] : items.find(d => d.name === wanted || d.name.endsWith(wanted) || path.basename(d.path) === wanted);
@@ -721,6 +722,7 @@ export async function handleBotsCommand(agent: Agent, trimmed: string, msg: Chan
       await channel.send(`No bot "${target}". See \`/bots\` for the roster.`, channelId);
       return;
     }
+    await bm.ensureDeliverables();
     const items = bm.listDeliverables(target).slice(0, 30);
     const root = target ? bm.store.deliverablesDir(target) : bm.store.deliverablesRoot();
     if (items.length === 0) {

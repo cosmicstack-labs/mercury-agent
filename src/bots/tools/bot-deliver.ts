@@ -35,6 +35,7 @@ export function createBotDeliverTool(manager: BotManager, botId: string) {
       ),
     })),
     execute: async ({ file, title, final, saveAs }: { file: string; title?: string; final?: boolean; saveAs?: string }) => {
+      await manager.ensureDeliverables();
       const result = await manager.deliver(botId, file, { title, final, saveAs });
       if (!result.accepted) {
         if (result.reasonCode === 'outside_sandbox') {
