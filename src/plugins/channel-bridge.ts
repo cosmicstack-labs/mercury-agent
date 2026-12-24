@@ -592,7 +592,9 @@ export class PluginChannel extends BaseChannel {
         return;
       }
     }
-    const pending = this.pending.get(p.chatId);
+    // The prompt says the owner answers 1/2/3 in this chat: a member's reply in
+    // a shared group must not resolve a prompt raised for their own tool call.
+    const pending = role === 'admin' ? this.pending.get(p.chatId) : undefined;
     if (pending && text) {
       const answer = normalizeReply(text);
       if (answer) {

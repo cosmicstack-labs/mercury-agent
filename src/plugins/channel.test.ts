@@ -224,6 +224,18 @@ describe('plugin channels (plugin API 1.1)', () => {
     expect(received).toEqual([]);
   });
 
+  it('a member cannot answer the owner\'s approval prompt in a shared group', async () => {
+    const ch = await installChannel('+1 555 0002', '15550003');
+    await mgr.setSetting('whatsapp', 'allowGroups', true);
+    const answer = ch.askPermission('Run git push?', 'whatsapp:15550002@s.whatsapp.net');
+    await sleep(40);
+    await inject({ id: 'a2', senderPhone: '15550003', text: '1', isGroup: true });
+    expect(await Promise.race([answer, sleep(120).then(() => 'waiting')])).toBe('waiting');
+    // The prompt is still open, so the owner's reply answers it.
+    await inject({ id: 'a3', senderPhone: '15550002', text: '2', isGroup: true });
+    expect(await answer).toBe('no');
+  });
+
   it('logged out: tells the owner how to relink', async () => {
     await installChannel();
     await mgr.unlinkChannel('whatsapp');
