@@ -60,7 +60,10 @@ jobs:
     needs: checks
     # Built on a Mac, as releases always were: Bun signs the macOS binaries
     # there (Apple Silicon refuses unsigned ones) and cross-compiles the rest.
-    runs-on: macos-latest
+    # An Intel Mac: GitHub's Apple Silicon runners were too scarce to get one
+    # (1.5.6 and 1.5.7 both waited an hour and were cancelled). It still
+    # builds and signs the Apple Silicon binary; the step below checks that.
+    runs-on: macos-15-intel
     outputs:
       version: ${{ steps.v.outputs.version }}
       release_id: ${{ steps.draft.outputs.id }}
@@ -92,6 +95,12 @@ jobs:
       - name: Build every standalone binary
         run: node scripts/build-bin.cjs --all
       - run: node scripts/verify-standalone-release.cjs "release/v${{ steps.v.outputs.version }}"
+      - name: Both macOS binaries are signed
+        run: |
+          for f in "release/v${{ steps.v.outputs.version }}"/mercury-macos-arm64 "release/v${{ steps.v.outputs.version }}"/mercury-macos-x64; do
+            codesign --verify --strict --verbose=2 "$f" || { echo "::error::$f is not signed"; exit 1; }
+            lipo -archs "$f"
+          done
       - name: Draft the GitHub release
         id: draft
         env:
@@ -118,8 +127,8 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { os: macos-latest, label: macOS Apple Silicon, args: '--target aarch64-apple-darwin', rust: aarch64-apple-darwin }
-          - { os: macos-latest, label: macOS Intel, args: '--target x86_64-apple-darwin', rust: x86_64-apple-darwin }
+          - { os: macos-15-intel, label: macOS Apple Silicon, args: '--target aarch64-apple-darwin', rust: aarch64-apple-darwin }
+          - { os: macos-15-intel, label: macOS Intel, args: '--target x86_64-apple-darwin', rust: x86_64-apple-darwin }
           - { os: ubuntu-22.04, label: Linux x64, args: '', rust: '' }
           - { os: windows-latest, label: Windows x64, args: '', rust: '' }
     runs-on: ${{ matrix.os }}
