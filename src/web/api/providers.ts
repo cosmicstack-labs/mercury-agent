@@ -215,7 +215,9 @@ providers.post('/api/providers/:name/check', async (c) => {
     return c.json({ ok: true, models, recommendedModel: catalog.recommendedModel, ms: Date.now() - started });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Connection failed';
-    return c.json({ ok: false, error: message, field: blame(message), ms: Date.now() - started });
+    // Account providers have no key or URL input to display field errors.
+    const field = PROVIDER_META[name].signInOnly ? undefined : blame(message);
+    return c.json({ ok: false, error: message, field, ms: Date.now() - started });
   }
 });
 

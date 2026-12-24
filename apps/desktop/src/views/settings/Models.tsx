@@ -321,14 +321,14 @@ export function ProviderEditor({ provider: p, offerDefault, defaultOn = false, o
   }
 
   const fieldError = (f: CheckField | "model") => (check.status === "done" && !check.ok && check.field === f ? check.error : saveError?.field === f ? saveError.message : undefined);
-  const generalError = check.status === "done" && !check.ok && !check.field ? check.error : saveError && !saveError.field ? saveError.message : undefined;
+  const generalError = check.status === "done" && !check.ok && (p.signInOnly || !check.field) ? check.error : saveError && !saveError.field ? saveError.message : undefined;
 
   return (
     <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       {p.signInOnly && (
         <div className="rounded-lg border border-line bg-soft px-3 py-2.5 text-sm text-ink2">
           {p.configured
-            ? <>Signed in. Pick the model to use below.</>
+            ? <>This provider uses your {p.label} account on the computer running Mercury.</>
             : <>{p.label} signs in with your account instead of a key. On the computer running Mercury, run <code className="rounded bg-ink/[0.06] px-1 font-mono text-xs">mercury doctor</code> and choose {p.label}, then come back here.</>}
         </div>
       )}
@@ -370,7 +370,7 @@ export function ProviderEditor({ provider: p, offerDefault, defaultOn = false, o
       {generalError && <p className="rounded-md border border-red/30 bg-red/[0.05] px-3 py-2 text-xs text-red">{generalError}</p>}
 
       {(!p.signInOnly || p.configured) && (
-        <Field label="Model" htmlFor={`model-${p.id}`} hint={check.status === "done" && check.ok ? "Every model this key can use. Type to search, or enter any id." : "Test the connection to list models, or type an id."}>
+        <Field label="Model" htmlFor={`model-${p.id}`} hint={check.status === "done" && check.ok ? "Search available models or enter a model id." : "Test the connection to list models, or type an id."}>
           <ModelPicker id={`model-${p.id}`} value={model} onChange={setModel} models={check.status === "done" ? check.models ?? [] : []}
             recommended={check.status === "done" ? check.recommendedModel : undefined} loading={check.status === "checking"} />
           {fieldError("model") && <p className="text-xs text-red">{fieldError("model")}</p>}

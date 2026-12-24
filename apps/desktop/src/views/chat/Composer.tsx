@@ -505,7 +505,7 @@ function ModelPicker() {
             {gi > 0 && <MenuSeparator />}
             <MenuLabel>{group}{list.length > 1 ? ` · ${list.length}` : ""}</MenuLabel>
             {list.map((p) => (
-              <MenuItem key={`${p.name}:${p.model}`} selected={p.isCurrent} disabled={!p.available} hint={p.available ? undefined : "no key"} onSelect={() => { void api.chat.switchModel(p.name, p.model).then(load); }}>
+              <MenuItem key={`${p.name}:${p.model}`} selected={p.isCurrent} disabled={!p.available} hint={p.available ? undefined : "unavailable"} onSelect={() => { void api.chat.switchModel(p.name, p.model).then(load); }}>
                 <span className="block truncate" title={p.model}>{p.label}</span>
               </MenuItem>
             ))}

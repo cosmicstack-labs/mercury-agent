@@ -84,6 +84,17 @@ it('checks the dashboard connection with the account session even after a cached
   expect(loadChatGPTSession()?.refreshToken).toBe('rotated');
 });
 
+it.each(['signed out', 'network failure'])('shows account errors outside hidden desktop key and URL fields (%s)', async (failure) => {
+  if (failure === 'signed out') clearChatGPTSession();
+  const request = vi.fn().mockRejectedValue(new Error('offline'));
+  vi.stubGlobal('fetch', request);
+  const res = await providers.request('http://127.0.0.1/api/providers/chatgptWeb/check', { method: 'POST' });
+  const body = await res.json();
+  expect(body).toMatchObject({ ok: false, error: expect.stringMatching(/mercury doctor|could not reach/i) });
+  expect(body).not.toHaveProperty('field');
+  expect(request).toHaveBeenCalledTimes(failure === 'signed out' ? 0 : 1);
+});
+
 it('still requires a key on the dashboard for a key-based provider', async () => {
   const request = vi.fn();
   vi.stubGlobal('fetch', request);
