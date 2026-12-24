@@ -19,7 +19,7 @@ const VIDEO_EXT = /\.(mp4|mov|m4v|webm|mkv|avi)$/i;
 
 function run(file: string, args: string[], timeoutMs: number): Promise<{ stdout: string; stderr: string } | null> {
   return new Promise((resolve) => {
-    execFile(file, args, { timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile(file, args, { windowsHide: true, timeout: timeoutMs, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err && !stderr) return resolve(null);
       resolve({ stdout: String(stdout), stderr: String(stderr) });
     });

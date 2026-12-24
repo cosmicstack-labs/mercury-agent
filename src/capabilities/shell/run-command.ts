@@ -46,6 +46,10 @@ export function executeCommand(command: string, cwd: string, timeoutMs: number, 
     env: withMercuryGwsOnPath(env) ?? env,
     shell: true,
     stdio: ['pipe', 'pipe', 'pipe'],
+    // Windows: no console window per command. Mercury usually runs without
+    // one (a detached daemon, or behind Desktop), and a console program
+    // started from such a process gets a new visible window of its own.
+    windowsHide: true,
     // Its own process group, so a stop ends everything it started.
     ...processTreeSpawnOptions(),
   }), timeoutMs, options);

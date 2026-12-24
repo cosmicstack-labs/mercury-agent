@@ -124,7 +124,7 @@ function fetchLatestViaNpm(packageName: string, timeoutMs = 8_000): Promise<stri
       'npm',
       ['view', packageName, 'version'],
       // npm is `npm.cmd` on Windows: it needs a shell to spawn.
-      { timeout: timeoutMs, encoding: 'utf-8', shell: process.platform === 'win32' },
+      { windowsHide: true, timeout: timeoutMs, encoding: 'utf-8', shell: process.platform === 'win32' },
       (err, stdout) => {
         resolve(err ? null : String(stdout).trim() || null);
       },

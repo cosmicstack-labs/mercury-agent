@@ -33,7 +33,7 @@ export interface UndoReport {
 export type UndoPlan = Omit<UndoReport, 'restored' | 'removed'> & { restore: string[]; remove: string[] };
 
 function git(repo: string, args: string[]): string {
-  return execFileSync('git', args, { cwd: repo, encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  return execFileSync('git', args, { windowsHide: true, cwd: repo, encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
 const depth = (p: string) => p.split(/[\\/]/).length;
