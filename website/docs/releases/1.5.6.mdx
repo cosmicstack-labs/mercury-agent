@@ -1,0 +1,83 @@
+---
+title: "v1.5.6 — Undo, Auto mode, recall by meaning, sign-in without passwords, smoother Windows"
+sidebar_label: "v1.5.6"
+description: "Undo, Auto mode, recall by meaning, sign-in without passwords, smoother Windows."
+keywords: [mercury, mercury-agent, release, 1.5.6]
+---
+
+# v1.5.6 — Undo, Auto mode, recall by meaning, sign-in without passwords, smoother Windows
+
+## Sign-in: read this before updating
+- **Mercury has no password any more.** Phones and Mercury Desktop on another computer connect with a QR pairing code (`/server pair`, or "Pair a phone" in Desktop's Settings) or a device token (`/server token <name>`). A browser on this computer opens the dashboard with `mercury web`; a browser elsewhere signs in with a device token. On start, Mercury deletes the old password hash.
+- **Older phone and Desktop builds that only sign in with a password can't connect** until they are updated or given a device token. Browser sessions from before the update keep working until they expire (7 days).
+
+## Undo
+- **Undo what a task did, in one step.** Mercury keeps a copy of every file it is about to change. When a task changed files, Desktop shows "3 files changed · Undo changes" under it, the terminal shows a note, and `/undo` works in every chat. Undo puts back the files it edited or deleted, removes the files and folders it created, and takes back its local commits. It covers Mercury's file tools and the shell commands it can read (`mv`, `cp`, `rm`, `mkdir`, `>`, `sed -i` and others). A file you changed after the task is left alone. Anything that can't be undone, such as a sent message, a push or a script it couldn't read into, is listed. `/undo list` shows the last two weeks. Copies are kept 14 days. On a Mac, files of 1 MB and more are APFS clones (`cp -c`): near-instant, and no extra space until the file changes. They are readable only by you, never use more than a tenth of your free disk (none at all below 2 GB free), and survive a crash or restart mid-task.
+
+- **`mercury undo list` and `mercury undo <task-id>`** from the terminal (#360, thanks @asyfdzakycosmic). The iPhone and Android apps show "Undo changes" too.
+
+## Memory
+- **Recall by meaning.** Mercury finds related memories even when the words differ, using an embedding model on the provider you already use; when that provider has none, a local Ollama can do it. Bots recall the same way. `mercury doctor --memory` shows which recall mode is active (#350, thanks @asyfdzakycosmic).
+- **How much Mercury recalls follows today's token budget:** 8 memories while under half of it is used, fewer as it runs out. Bots now use the same rule (#341, thanks @asyfdzakycosmic).
+
+## Performance
+- **`npm install` is about 7× smaller and starts faster.** Every library Mercury uses is now built into its one bundle, so installing it downloads a 4 MB package instead of 250 packages: about 27 MB on disk instead of 177 MB, and ~14 MB without the optional native SQLite addon. `mercury --version` starts in 0.33 s instead of 0.46 s. The 11 MB debug source map is no longer published, and two unused packages are gone. Nothing else changes: npm installs, Termux and the standalone binaries run the same code, and `verify-package` now fails a release whose install grows past 40 MB or that needs any runtime dependency.
+
+## Auto mode
+- **Auto mode stops blocking ordinary work.** Mercury now checks plainly safe steps itself before asking the reviewer. Reading files and writing in your project, the temp folder or your Documents and Downloads go ahead at once, and any file it replaces is backed up first (`~/.mercury/auto-backups`). The reviewer now sees what Mercury is doing and why: the tool call, the steps before it, and what Mercury's checks found. It treats "reply to John" as a request to send. In a test of 70 decisions it got all 70 right, up from 62, and still blocked every harmful action.
+
+## Security
+- **Windows: bots in Auto mode recognise credentials in Windows paths.** `C:\Users\you\.ssh\id_ed25519` was not recognised as a private key, so a bot could read it; backing up a file before an overwrite also failed on Windows.
+- **The shell blocklist can't be dodged by spelling a command differently** (#331, thanks @parz1val-t). Mercury now reads a command the way the shell will before matching it: quotes and escapes removed, `/bin/rm` read as `rm`, `$HOME` as `~`, paths resolved, and the command inside `sudo`, `env`, `nice`, `timeout`, `xargs`, `find -exec`, `bash -c`, `eval` and similar wrappers checked too. `rm -rf "/"`, `/usr/bin/sudo`, `bash -c 'rm -rf /'` and the like are blocked in every mode. More is blocked: `doas`, `su`, `pkexec`, `mkfs.*`, `dd of=/dev/…`, `find / -delete`, `chmod`/`chown` on `/` or `~`, reboot and power-off commands, `kill -9 -1` and the fork bomb in any spacing.
+- **A command Mercury can't read before it runs is never auto-approved.** `curl … | sh`, `eval "$X"`, `rm -rf $DIR` or a program named by a variable (`$EDITOR file`) ask you even under Allow All, and are refused in scheduled runs and bots, where nobody can be asked. `python -c` and similar can still do anything under Allow All.
+
+- **Web pages can't exhaust memory by decompressing** (#326, thanks @SeashoreShi). `fetch_url` stops reading at 4 MB of decoded content and no longer asks servers for Brotli, whose decoder has CVE-2026-111497.
+- **`mercury doctor` warns when the runtime lacks the CVE-2026-111497 fix** (#330, thanks @SeashoreShi): Node.js older than 22.23.4, 24.22.1 or 26.12.1 on its line, an end-of-life line (20, 23, 25), or Bun older than 1.4.4.
+- **Requests to internal addresses are refused in more forms** (#342, #345, thanks @SeashoreShi): private targets inside 6to4, NAT64 and bracketed IPv6 forms, and hosts whose address could not be checked.
+- **The file tools can't read the ChatGPT and GitHub sign-in files** (#344, thanks @SeashoreShi).
+- **Options that run a program or write a file make a command not read-only** (#347, thanks @SeashoreShi), for example `rg --pre`, `sort --compress-program` and `tree -o`.
+- **Bots read inline code before auto-approving it** (#348, thanks @SeashoreShi): `bash -lc '…'`, `env X=1 sh -c '…'` and similar are checked like the command inside.
+- **`fetch_url`'s 30-second limit covers reading the page too** (#357, thanks @alialrikabi313), so a server that stalls after its headers can't hold a turn open.
+- **The memory API caps every page size** (#352, thanks @sivasaiboggu); a negative limit returned every row.
+- **The update manifest fails closed** on unknown apps and invalid dates (#351, thanks @junwen-lu).
+- **Release binaries are built with a pinned Bun 1.4.4** (#332, thanks @SeashoreShi) instead of whatever was latest, so every build has the Brotli fix and can be reproduced.
+
+## Providers
+- **Rapid-MLX** (#329, thanks @raullenchai): a keyless local provider for Apple Silicon Macs, at `http://127.0.0.1:8000/v1` by default. Off until you choose it.
+- **Amazon Bedrock**, natively (#306, thanks @sheawinkler).
+- **OpenRouter**, with a way to pin the endpoint it serves from, also from the dashboard (#249, thanks @tournierjc).
+- **The web model picker lists every model** an OpenAI-compatible, LiteLLM or LM Studio server offers, not only the configured one (#340, thanks @SeashoreShi).
+- **ChatGPT keeps the models you configured** and refreshes the rest from your account's catalog (#313, thanks @sheawinkler).
+
+## Channels and plugins
+- **Alerts can go to ntfy**, natively (#233, thanks @tournierjc).
+- **A plugin can draw its own block in the dashboard** (#234, thanks @tournierjc), in a sandbox that only the dashboard may frame.
+- **Signal passes images and documents to Mercury** (#359, thanks @rolandasr), and in group mode an admin can answer approvals and `/permissions` from the group (#358, thanks @rolandasr).
+
+## Mercury Desktop
+- **Pictures, clips and sounds show large, in a grid and a slideshow; web pages, PDFs and other files open.**
+- **Pair a phone with a QR code** from Settings → Remote access, which also opens as its own window when you type `/server`.
+
+## Bots
+- **A bot runs on the model it names** in `model.model` (#336, thanks @asyfdzakycosmic).
+- **The fleet's budget pause survives a restart** (#309, thanks @shaikn6), and new or edited routines start without one.
+- **Saving results can't freeze Mercury** (#356, thanks @SeashoreShi); bots are told where their results go and how often they may be scheduled (#316, thanks @jihtsan).
+
+## Windows
+- **No terminal window for every command.** On Windows Mercury runs in the background without a console, and each command, git call or check it started opened a terminal window of its own. They now run hidden, as on macOS and Linux.
+- **The model knows it's in cmd.exe.** It was told only "win32" and wrote bash commands that failed there and were retried; it now uses cmd.exe syntax or PowerShell.
+- **Read-only commands run without asking, as on macOS.** `ls`, `cat`, `grep`, `head`, `find` and the rest come from Git for Windows' own folder, so looking around a project no longer asks for approval at every step.
+
+## Fixed
+- **Soul files reach the model.** `taste.md` and `heartbeat.md` now shape replies and suggestions, and edits to any soul file apply without a restart.
+- **Allow All covers the whole disk**, every drive on Windows included, and turning it off takes that back.
+- **Linked skill folders are found** (#355, thanks @SeashoreShi); skill managers install shared skills as links.
+- **Spotify retries once after a rejected token** and says plainly when you need to connect again (#343, thanks @SeashoreShi).
+- **The Anthropic provider honours a configured base URL** (#319, thanks @sheawinkler).
+- **Redaction no longer masks the word after "Basic"** in ordinary text (#304, thanks @cc-bb-aa).
+- **`2>&1` and `&>log` stay with their command** when Mercury splits a command line.
+- **Anthropic default model** (#318, thanks @AyhamJo7). With `ANTHROPIC_MODEL` unset, the Anthropic provider used `claude-sonnet-4-20250514`, which Anthropic retired on 2026-06-15, so every request failed. The default is now `claude-sonnet-5-5`; `.env.example` and the provider table say the same.
+
+---
+
+Downloads and checksums: [GitHub release v1.5.6](https://github.com/cosmicstack-labs/mercury-agent/releases/tag/v1.5.6). The newest version is always on the [download page](/download); an installed copy updates itself (Mercury Desktop's Update button, or `mercury upgrade`).
