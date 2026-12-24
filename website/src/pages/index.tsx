@@ -82,7 +82,7 @@ function Hero({ stars }: { stars: string | null }) {
         <div className="mx-hero__glyph"><Killipi /></div>
         <Link to={RELEASE.notes} className="mx-pill">
           <span className="mx-pill__dot" aria-hidden="true" />
-          New in {RELEASE.version}: {RELEASE.name}
+          {RELEASE.name} {RELEASE.version} is out
           <span aria-hidden="true">→</span>
         </Link>
         <p className="mx-hero__eyebrow"><span aria-hidden="true">☿</span> Soul-driven AI agent</p>

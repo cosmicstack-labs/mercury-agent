@@ -1,6 +1,7 @@
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+import desktopRelease from './src/data/desktop-release.json';
 
 const config: Config = {
   title: 'Mercury Agent',
@@ -135,8 +136,9 @@ const config: Config = {
     },
     // Bump with every release, together with RELEASE in src/components/Home/data.ts.
     announcementBar: {
-      id: 'release-1-5-0',
-      content: '☿ Mercury 1.5.0 is out with <strong>Mercury Desktop</strong> for macOS, Windows and Linux, remote access you control, and updates that roll back on their own. <a href="/download">Download it →</a>',
+      // Follows the release the download page offers (scripts/release-site.mjs writes it).
+      id: `release-${desktopRelease.version.replace(/\./g, '-')}`,
+      content: `☿ Mercury ${desktopRelease.version} is out: <strong>Mercury Desktop</strong> for macOS, Windows and Linux, and the server for any machine. <a href="/download">Download it →</a>`,
       isCloseable: true,
     },
     navbar: {

@@ -1,3 +1,4 @@
+import desktopRelease from '@site/src/data/desktop-release.json';
 /**
  * Homepage content. Everything a visitor (or a crawler) reads on the landing
  * page lives here so copy edits never touch layout code.
@@ -12,7 +13,8 @@ export const NPM_URL = 'https://www.npmjs.com/package/@cosmicstack/mercury-agent
 export const SKILLS_URL = 'https://skills.mercuryagent.sh';
 
 /** Bump on release, together with the announcement bar in docusaurus.config.ts. */
-export const RELEASE = { version: '1.5.0', name: 'Mercury Desktop', notes: '/docs/releases/1.5.0' };
+/** The release the site offers: read from the download page's data, so the hero never lags the downloads. */
+export const RELEASE = { version: desktopRelease.version, name: 'Mercury', notes: desktopRelease.notesUrl };
 
 export const SEO = {
   title: 'Mercury Agent: the soul-driven AI agent, loyal only to you',
@@ -311,7 +313,7 @@ export const COMPARE: { head: string[]; rows: CompareRow[] } = {
 };
 
 export const NOT_YET = [
-  { title: 'Desktop app not code-signed yet', body: 'Mercury Desktop 1.5.0 isn’t signed with an Apple or Windows certificate, so macOS and Windows ask once before the first launch. Its updates are signed and checked before they install.' },
+  { title: 'Desktop app not code-signed yet', body: 'Mercury Desktop isn’t signed with an Apple or Windows certificate yet, so macOS and Windows ask once before the first launch. Its updates are signed and checked before they install.' },
   { title: 'No OS-level sandbox', body: 'Safety comes from approvals, a blocklist, and folder scopes. The process itself is not sandboxed, so Ask Me is the default for a reason.' },
   { title: 'Signal skips Windows', body: 'The signal-cli bridge runs natively on Linux, and on macOS with Java 17+. Every other channel works on all three operating systems.' },
 ];
