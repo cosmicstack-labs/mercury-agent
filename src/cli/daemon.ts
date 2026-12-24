@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, openSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, unlinkSync, mkdirSync, openSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import chalk from 'chalk';
@@ -354,3 +354,30 @@ export function tryAutoDaemonize(): boolean {
     return false;
   }
 }
+
+/**
+ * Send everything the process prints to a log file instead of its console.
+ * Used by the daemon the hidden Windows logon task starts: its console is
+ * hidden, so without this its output was lost rather than kept in daemon.log
+ * (a daemon spawned by `mercury start` already has its stdio on that file).
+ */
+export function redirectOutputToLogFile(file: string | undefined): void {
+  if (!file) return;
+  let fd: number;
+  try {
+    fd = openSync(file, 'a');
+  } catch {
+    return; // keep the console when the log can't be opened
+  }
+  const toFile = (chunk: unknown, encoding?: unknown, cb?: unknown): boolean => {
+    try {
+      writeSync(fd, typeof chunk === 'string' ? Buffer.from(chunk, typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8') : (chunk as Uint8Array));
+    } catch { /* a full disk must not take the daemon down */ }
+    const done = typeof encoding === 'function' ? encoding : cb;
+    if (typeof done === 'function') (done as () => void)();
+    return true;
+  };
+  process.stdout.write = toFile as typeof process.stdout.write;
+  process.stderr.write = toFile as typeof process.stderr.write;
+}
+

@@ -98,10 +98,10 @@ import { registerBotsCommand } from './bots/cli.js';
 import { registerGoogleCommand } from './google/cli.js';
 import { getManual } from './utils/manual.js';
 import { ask, InputClosedError } from './cli/ask.js';
-import { startBackground, stopDaemon, showLogs, getDaemonStatus, registerRuntimeProcess, releaseRuntimeProcess, restartDaemon, tryAutoDaemonize, isStandaloneBinary, getForegroundRuntimeStatus, stopForegroundRuntime } from './cli/daemon.js';
+import { startBackground, stopDaemon, showLogs, getDaemonStatus, registerRuntimeProcess, releaseRuntimeProcess, restartDaemon, tryAutoDaemonize, isStandaloneBinary, getForegroundRuntimeStatus, stopForegroundRuntime, redirectOutputToLogFile } from './cli/daemon.js';
 import { runUninstall } from './cli/uninstall.js';
 import { runAttach, type AttachResult } from './cli/attach.js';
-import { installService, uninstallService, showServiceStatus, isServiceInstalled, pinDaemonPathOnWindows, serviceDrift } from './cli/service.js';
+import { installService, uninstallService, showServiceStatus, isServiceInstalled, pinDaemonPathOnWindows, serviceDrift, refreshWindowsTaskIfOutdated } from './cli/service.js';
 import { detectInkPatch, describeInkPatch, inkPatchFixCommand } from './ui/ink-patch-check.js';
 import { runWithWatchdog } from './cli/watchdog.js';
 import { setGitHubToken } from './utils/github.js';
@@ -2388,7 +2388,13 @@ function runPlatformDoctor(): void {
 async function runAgent(isDaemon: boolean = false): Promise<void> {
   const runtimeMode = isDaemon ? 'daemon' : 'foreground';
   // launchd/systemd units carry a pinned PATH; Task Scheduler cannot.
-  if (isDaemon) pinDaemonPathOnWindows();
+  if (isDaemon) {
+    pinDaemonPathOnWindows();
+    // Started by the hidden Windows logon task: no console, so its output goes to daemon.log.
+    redirectOutputToLogFile(process.env.MERCURY_LOG_FILE);
+    // A logon task from before 1.5.7 keeps a console window open: re-register it hidden.
+    refreshWindowsTaskIfOutdated();
+  }
   registerRuntimeProcess(runtimeMode);
   // ONE runtime owns channels, bots and the web port. A foreground runtime
   // beside a live daemon (mercury code, a recovery boot) is a terminal for

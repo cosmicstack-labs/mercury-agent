@@ -190,7 +190,20 @@ export function parseWindowsTaskXml(xml: string): string[] {
   const command = xml.match(/<Command>([\s\S]*?)<\/Command>/);
   if (!command) return [];
   const args = xml.match(/<Arguments>([\s\S]*?)<\/Arguments>/);
-  return [unescape(command[1].trim()), ...(args ? splitWindowsCommandLine(unescape(args[1])) : [])];
+  const words = args ? splitWindowsCommandLine(unescape(args[1])) : [];
+  const program = unescape(command[1].trim());
+  // The hidden launch (PowerShell running Mercury): what matters is the Mercury inside.
+  if (/powershell(\.exe)?$/i.test(program)) {
+    const script = words[words.findIndex((w) => /^-command$/i.test(w)) + 1];
+    const inner = script ? parseHiddenLaunchScript(script) : null;
+    if (inner) return inner;
+  }
+  return [program, ...words];
+}
+
+/** A task XML that starts Mercury with a hidden window (the current format). */
+export function isHiddenWindowsTaskXml(xml: string): boolean {
+  return /<Command>[^<]*powershell(\.exe)?<\/Command>/i.test(xml) && /-WindowStyle Hidden/.test(xml);
 }
 
 /** The REG_SZ data of a `reg query` line for one value. */
@@ -211,7 +224,7 @@ export function installedServiceArgs(): string[] | null {
         // The XML written at install is the source of truth; fall back to
         // asking Task Scheduler (UTF-16 output, decoded by the shell).
         const saved = join(getMercuryHome(), WIN_TASK_XML_FILE);
-        const xml = existsSync(saved) ? readFileSync(saved, 'utf-8') : execSync(`schtasks /query /tn "${WIN_TASK_NAME}" /xml`, { encoding: 'utf-8', shell: 'cmd.exe' });
+        const xml = existsSync(saved) ? readTaskXmlFile(saved) : execSync(`schtasks /query /tn "${WIN_TASK_NAME}" /xml`, { encoding: 'utf-8', shell: 'cmd.exe' });
         return parseWindowsTaskXml(xml);
       }
       if (mode === 'run-key') {
@@ -734,9 +747,46 @@ export function buildSchtasksCreateCommand(launchArgs: string[], taskName: strin
   return `schtasks /create /tn "${taskName}" /tr "${tr}" /sc onlogon /rl limited /f`;
 }
 
+/** Windows PowerShell 5.1: part of every Windows 10 and 11. */
+export function windowsPowerShellPath(env: NodeJS.ProcessEnv = process.env): string {
+  const root = env.SystemRoot || env.SYSTEMROOT || 'C:\\Windows';
+  return win32.join(root, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+}
+
+/** A PowerShell single-quoted string: nothing inside is expanded; a ' is doubled. */
+const psQuote = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
+/**
+ * What the hidden logon task runs: Mercury's own launch argv, with its log
+ * going to daemon.log, and its exit code passed back so Task Scheduler's
+ * restart-on-failure still sees a crash.
+ */
+export function hiddenLaunchScript(launchArgs: string[], logFile: string): string {
+  return `$env:MERCURY_LOG_FILE=${psQuote(logFile)}; & ${launchArgs.map(psQuote).join(' ')}; exit $LASTEXITCODE`;
+}
+
+/** PowerShell's arguments for the hidden launch. Paths can't hold a `"`, so the script quotes cleanly. */
+export function hiddenLaunchArguments(launchArgs: string[], logFile: string): string {
+  return `-NoProfile -NonInteractive -WindowStyle Hidden -Command "${hiddenLaunchScript(launchArgs, logFile)}"`;
+}
+
+/** The launch argv inside a hidden-launch script, or null when it isn't one. */
+export function parseHiddenLaunchScript(script: string): string[] | null {
+  const m = /&\s+((?:'(?:[^']|'')*'\s*)+);/.exec(script);
+  if (!m) return null;
+  return [...m[1].matchAll(/'((?:[^']|'')*)'/g)].map((t) => t[1].replace(/''/g, "'"));
+}
+
 export interface WindowsTaskOptions {
   /** WorkingDirectory for the daemon (account home). */
   workingDirectory: string;
+  /**
+   * daemon.log. When set, the task starts Mercury through PowerShell with a
+   * hidden window: node.exe is a console program, and launched directly at
+   * logon it kept a visible console window open for its whole life, with
+   * the log scrolling in it instead of reaching daemon.log.
+   */
+  logFile?: string;
   /** `DOMAIN\user` the logon trigger is scoped to; omitted → any user logon. */
   userId?: string;
   description?: string;
@@ -753,7 +803,8 @@ export interface WindowsTaskOptions {
  * Runs with the interactive token at least privilege (no elevation prompt).
  */
 export function buildWindowsTaskXml(launchArgs: string[], opts: WindowsTaskOptions): string {
-  const [command, ...rest] = launchArgs;
+  const command = opts.logFile ? windowsPowerShellPath() : launchArgs[0];
+  const commandArgs = opts.logFile ? hiddenLaunchArguments(launchArgs, opts.logFile) : buildWindowsCommandLine(launchArgs.slice(1));
   const userIdXml = opts.userId ? `\n      <UserId>${xmlEscape(opts.userId)}</UserId>` : '';
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -793,7 +844,7 @@ export function buildWindowsTaskXml(launchArgs: string[], opts: WindowsTaskOptio
   <Actions Context="Author">
     <Exec>
       <Command>${xmlEscape(command)}</Command>
-      <Arguments>${xmlEscape(buildWindowsCommandLine(rest))}</Arguments>
+      <Arguments>${xmlEscape(commandArgs)}</Arguments>
       <WorkingDirectory>${xmlEscape(opts.workingDirectory)}</WorkingDirectory>
     </Exec>
   </Actions>
@@ -801,6 +852,17 @@ export function buildWindowsTaskXml(launchArgs: string[], opts: WindowsTaskOptio
 }
 
 /** `schtasks /create /xml` must read UTF-16LE with a BOM. */
+/**
+ * The saved task XML as text. It is written as UTF-16LE with a BOM (what
+ * schtasks reads); reading it as UTF-8 gave garbage, so a stale task was
+ * never recognised on Windows.
+ */
+export function readTaskXmlFile(path: string): string {
+  const raw = readFileSync(path);
+  if (raw[0] === 0xff && raw[1] === 0xfe) return raw.toString('utf16le').slice(1);
+  return raw.toString('utf-8').replace(/^\uFEFF/, '');
+}
+
 export function encodeWindowsTaskXml(xml: string): Buffer {
   return Buffer.from(`\uFEFF${xml}`, 'utf16le');
 }
@@ -1115,7 +1177,7 @@ function installWindows(): WindowsServiceMode | null {
   let taskError = '';
   const xmlPath = join(home, WIN_TASK_XML_FILE);
   try {
-    const xml = buildWindowsTaskXml(launchArgs, { workingDirectory: homedir(), userId: windowsUserId() });
+    const xml = buildWindowsTaskXml(launchArgs, { workingDirectory: homedir(), userId: windowsUserId(), logFile: logPath });
     writeFileSync(xmlPath, encodeWindowsTaskXml(xml));
     execSync(`schtasks /create /tn "${WIN_TASK_NAME}" /xml "${xmlPath}" /f`, { stdio: 'pipe', shell: 'cmd.exe' });
   } catch (err) {
@@ -1222,4 +1284,34 @@ function showWindowsStatus(): void {
   console.log(chalk.yellow('  Mercury service is not installed.'));
   console.log(chalk.dim('  Run `mercury service install` to set it up.'));
   console.log('');
+}
+
+/**
+ * Bring an installed logon task to the hidden launch (1.5.7). Tasks written
+ * before it start node.exe directly, which keeps a console window open on
+ * the owner's screen for the daemon's whole life. Called when the daemon
+ * starts: the task is re-registered with the same launch argv, so it takes
+ * effect from the next sign-in, and nothing else about it changes. Quiet and
+ * best effort; false when there was nothing to do or it couldn't be done.
+ */
+export function refreshWindowsTaskIfOutdated(): boolean {
+  if (process.platform !== 'win32') return false;
+  try {
+    if (getWindowsServiceMode() !== 'task') return false;
+    const home = getMercuryHome();
+    const xmlPath = join(home, WIN_TASK_XML_FILE);
+    if (!existsSync(xmlPath)) return false;
+    const xml = readTaskXmlFile(xmlPath);
+    if (isHiddenWindowsTaskXml(xml)) return false;
+    const launchArgs = parseWindowsTaskXml(xml);
+    if (launchArgs.length === 0) return false;
+    const next = buildWindowsTaskXml(launchArgs, { workingDirectory: homedir(), userId: windowsUserId(), logFile: join(home, 'daemon.log') });
+    writeFileSync(xmlPath, encodeWindowsTaskXml(next));
+    execSync(`schtasks /create /tn "${WIN_TASK_NAME}" /xml "${xmlPath}" /f`, { stdio: 'pipe', shell: 'cmd.exe', windowsHide: true });
+    logger.info('Logon task updated: Mercury now starts with a hidden window from the next sign-in');
+    return true;
+  } catch (err) {
+    logger.debug({ err: errorText(err) }, 'Logon task refresh skipped');
+    return false;
+  }
 }
