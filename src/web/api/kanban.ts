@@ -879,7 +879,7 @@ app.get('/api/boards/:boardId/cards/:cardId/attachments/:attachmentId/download',
     return new Response(content, {
       headers: {
         'Content-Type': mime,
-        'Content-Disposition': `attachment; filename="${att.name}"`,
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(att.name)}`,
       },
     });
   } catch (err: any) {

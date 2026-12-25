@@ -131,6 +131,17 @@ describe('web bots API — cockpit', () => {
     expect(dl.headers.get('content-type')).toBe('text/markdown');
     expect(await dl.text()).toContain('# The final report');
 
+    // A name outside Latin-1 downloads too
+    const foreign = join(manager.store.sandboxDir('publisher'), '会議 отчёт.md');
+    writeFileSync(foreign, '# Minutes');
+    expect((await manager.deliver('publisher', foreign)).accepted).toBe(true);
+    list = await jreq(await app.request('/api/bots/publisher/outputs'));
+    const foreignName: string = list.outputs.find((o: { name: string }) => o.name.includes('会議')).name;
+    const foreignDl = await app.request(`/api/bots/publisher/outputs/${encodeURIComponent(foreignName)}/download`);
+    expect(foreignDl.status).toBe(200);
+    expect(foreignDl.headers.get('content-disposition')).toContain(encodeURIComponent('会議 отчёт.md'));
+    await app.request(`/api/bots/publisher/outputs/${encodeURIComponent(foreignName)}`, { method: 'DELETE' });
+
     // Traversal names resolve outside the bot's outputs dir → 404, never a file
     expect((await app.request(`/api/bots/publisher/outputs/${encodeURIComponent('..%2F..%2Fbot.yaml')}/preview`)).status).toBe(404);
     expect((await app.request('/api/bots/publisher/outputs/ghost.md/preview')).status).toBe(404);
