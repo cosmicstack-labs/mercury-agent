@@ -215,7 +215,9 @@ providers.post('/api/providers/:name/check', async (c) => {
     return c.json({ ok: true, models, recommendedModel: catalog.recommendedModel, ms: Date.now() - started });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Connection failed';
-    return c.json({ ok: false, error: message, field: blame(message), ms: Date.now() - started });
+    // Account providers have no key or URL input to display field errors.
+    const field = PROVIDER_META[name].signInOnly ? undefined : blame(message);
+    return c.json({ ok: false, error: message, field, ms: Date.now() - started });
   }
 });
 
@@ -347,7 +349,7 @@ providers.post('/api/providers/:name/test', async (c) => {
   // LiteLLM proxies, local Ollama, LM Studio, Atomic Chat, and Rapid-MLX are keyless.
   // Bedrock signs with AWS credentials and has a regional endpoint, so needs neither.
   const needsKey = providerName !== 'bedrock' && providerName !== 'litellm' && providerName !== 'ollamaLocal' && providerName !== 'lmStudio' && providerName !== 'atomicChat' && providerName !== 'rapidMlx';
-  if (needsKey && !p.apiKey) {
+  if (needsKey && !p.apiKey && !PROVIDER_META[providerName]?.signInOnly) {
     return c.json({ error: 'No API key configured' }, 400);
   }
   if (!needsKey && !p.baseUrl && providerName !== 'bedrock') {
@@ -356,8 +358,12 @@ providers.post('/api/providers/:name/test', async (c) => {
 
   try {
     const { fetchProviderModelCatalog } = await import('../../utils/provider-models.js');
-    const catalog = await fetchProviderModelCatalog(providerName, p as ProviderConfig);
-    return c.json({ success: true, models: catalog.models.slice(0, 10), recommendedModel: catalog.recommendedModel });
+    const catalog = await fetchProviderModelCatalog(providerName, p as ProviderConfig, { forceRefresh: providerName === 'chatgptWeb' });
+    // The dashboard's recommendation is a label. Only the model chips are selectable.
+    const models = PROVIDER_META[providerName]?.signInOnly
+      ? [...new Set([catalog.recommendedModel, ...catalog.models])]
+      : catalog.models.slice(0, 10);
+    return c.json({ success: true, models, recommendedModel: catalog.recommendedModel });
   } catch (err: any) {
     return c.json({ success: false, error: err.message || 'Connection failed' }, 400);
   }
