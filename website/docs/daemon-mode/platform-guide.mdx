@@ -48,7 +48,7 @@ systemctl --user stop mercury
 `mercury service install` creates a Windows Task Scheduler task named `MercuryAgent`.
 
 - **Auto-start**: Triggers on user logon via `schtasks`
-- **Crash recovery**: Built-in watchdog with exponential backoff
+- **Crash recovery**: Task Scheduler restarts Mercury after a crash (3 tries, 1 minute apart). If the task can't be created and Mercury falls back to the `HKCU\...\Run` key, nothing restarts it
 - **No admin needed**: Runs with limited privileges (`/rl limited`)
 - **Logs**: `%USERPROFILE%\.mercury\daemon.log`
 

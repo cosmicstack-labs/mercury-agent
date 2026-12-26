@@ -80,7 +80,7 @@ ADR-044 started with a real report: a weather page carried an HTML comment telli
 
 ### The relaxation you should know about
 
-Since 1.5.2, approvals depend on the model. With a model that `src/security/model-strength.ts` recognises as strong (Claude Sonnet or Opus, GPT-4o or 5, Gemini Pro and similar), Mercury no longer asks before control or outbound actions in a chat you're in, even after it found hidden instructions. It still warns you in the chat, still notes the content as data, and still asks before data leaves in a URL or command. Small, local and unknown models keep every approval, and since 1.5.3 bots and scheduled runs keep the full gate whatever the model. Our [permissions reference](/docs/reference/permissions) doesn't mention this yet, only the [1.5.2](/docs/releases/1.5.2) and 1.5.3 notes do. That's a gap in our docs.
+Since 1.5.2, approvals depend on the model. With a model that `src/security/model-strength.ts` recognises as strong (Claude Sonnet or Opus, GPT-4o or 5, Gemini Pro and similar), Mercury no longer asks before control or outbound actions in a chat you're in, even after it found hidden instructions. It still warns you in the chat, still notes the content as data, and still asks before data leaves in a URL or command. Small, local and unknown models keep every approval, and since 1.5.3 bots and scheduled runs keep the full gate whatever the model. Our [permissions reference](/docs/reference/permissions) describes it, and the [1.5.2](/docs/releases/1.5.2) and 1.5.3 notes have the details. That's a gap in our docs.
 
 ## What we ran on Mercury
 

@@ -15,7 +15,7 @@ This detects your platform and generates the appropriate service config.
 |----------|--------|---------------|-------------|----------------|
 | macOS | LaunchAgent plist | No | On login | KeepAlive (restart on crash) |
 | Linux | systemd user unit | No* | On login | Restart=on-failure, 5s delay |
-| Windows | Task Scheduler (schtasks) | No | On logon | Built-in watchdog |
+| Windows | Task Scheduler (schtasks) | No | On logon | Task Scheduler restarts it (3 tries, 1 minute apart); none with the Run-key fallback |
 
 *\*Linux boot-without-login requires `loginctl enable-linger $USER` (one-time, needs sudo).*
 

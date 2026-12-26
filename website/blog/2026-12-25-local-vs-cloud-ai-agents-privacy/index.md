@@ -67,7 +67,7 @@ Mercury is a local agent. Its runtime data lives in `~/.mercury/` (or `$MERCURY_
 | `~/.mercury/security/audit.jsonl` | Security log: pairing, approvals, revocations |
 | `~/mercury-artifacts/` | Files Mercury makes for you, one folder per chat |
 
-The agent's file tools can't read `.env`, `mercury.yaml` or the sign-in files (`src/security/protected-paths.ts`), so those don't end up in a prompt by way of the agent reading them. We searched `src/` for analytics or telemetry libraries (PostHog, Sentry, Mixpanel, "telemetry", "analytics") and found none.
+The agent's file tools can't read the sign-in files: device tokens, browser sessions, and the GitHub and ChatGPT sign-ins (`src/security/protected-paths.ts`). In 1.5.7 they can still read `~/.mercury/.env`, which holds your API keys. We found that while writing these posts and fixed it: from the next release, reading that file asks you every time and shell commands that name it are blocked. We searched `src/` for analytics or telemetry libraries (PostHog, Sentry, Mixpanel, "telemetry", "analytics") and found none.
 
 ## What Mercury sends, and to whom
 

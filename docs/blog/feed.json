@@ -22,6 +22,23 @@
             ]
         },
         {
+            "id": "https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes",
+            "title": "Which AI Agents Let You Undo Their Mistakes?",
+            "summary": "AI agent undo compared from official docs: Claude Code, Cursor, Codex, Cline, Windsurf, Copilot CLI and Mercury. What each rolls back and what it can't.",
+            "date_modified": "2026-12-25T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Security",
+                "AI Agents",
+                "AI Agent Comparison"
+            ]
+        },
+        {
             "id": "https://mercuryagent.sh/blog/ai-agent-security-checklist",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/ai-agent-security-checklist",
@@ -39,20 +56,21 @@
             ]
         },
         {
-            "id": "https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes",
+            "id": "https://mercuryagent.sh/blog/best-ai-agents-for-windows",
             "content_html": null,
-            "url": "https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes",
-            "title": "Which AI Agents Let You Undo Their Mistakes?",
-            "summary": "AI agent undo compared from official docs: Claude Code, Cursor, Codex, Cline, Windsurf, Copilot CLI and Mercury. What each rolls back and what it can't.",
+            "url": "https://mercuryagent.sh/blog/best-ai-agents-for-windows",
+            "title": "Best AI Agents for Windows in 2027",
+            "summary": "Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.",
             "date_modified": "2026-12-25T00:00:00.000Z",
             "author": {
                 "name": "Mercury Engineering",
                 "url": "https://github.com/cosmicstack-labs/mercury-agent"
             },
             "tags": [
-                "Security",
+                "Engineering",
                 "AI Agents",
-                "AI Agent Comparison"
+                "AI Agent Comparison",
+                "Self-Hosted AI"
             ]
         },
         {
@@ -74,11 +92,63 @@
             ]
         },
         {
-            "id": "https://mercuryagent.sh/blog/best-ai-agents-for-windows",
+            "id": "https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent",
             "content_html": null,
-            "url": "https://mercuryagent.sh/blog/best-ai-agents-for-windows",
-            "title": "Best AI Agents for Windows in 2027",
-            "summary": "Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.",
+            "url": "https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent",
+            "title": "The Cheapest Way to Run a Personal AI Agent in 2027",
+            "summary": "Subscriptions, pay-as-you-go APIs, OpenRouter, free tiers and local Ollama: real prices from official pages on 25 Dec 2026, and what a day of agent use costs.",
+            "date_modified": "2026-12-25T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Engineering",
+                "AI Agents",
+                "Self-Hosted AI"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone",
+            "title": "How to Control Your AI Agent From Your Phone",
+            "summary": "Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.",
+            "date_modified": "2026-12-25T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Product",
+                "Self-Hosted AI",
+                "AI Agents"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents",
+            "title": "7 Best Open-Source AI Agents You Can Self-Host in 2027",
+            "summary": "Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.",
+            "date_modified": "2026-12-25T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Engineering",
+                "AI Agents",
+                "AI Agent Comparison",
+                "Self-Hosted AI"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/best-ai-agents-of-2026",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/best-ai-agents-of-2026",
+            "title": "The Best AI Agents of 2026: A Year-End Review",
+            "summary": "What the major open-source AI agents shipped in 2026, each item dated and linked to its release notes, plus an honest look at Mercury's own year.",
             "date_modified": "2026-12-25T00:00:00.000Z",
             "author": {
                 "name": "Mercury Engineering",
@@ -106,76 +176,6 @@
                 "Engineering",
                 "AI Agents",
                 "AI Agent Comparison"
-            ]
-        },
-        {
-            "id": "https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent",
-            "title": "The Cheapest Way to Run a Personal AI Agent in 2027",
-            "summary": "Subscriptions, pay-as-you-go APIs, OpenRouter, free tiers and local Ollama: real prices from official pages on 25 Dec 2026, and what a day of agent use costs.",
-            "date_modified": "2026-12-25T00:00:00.000Z",
-            "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
-            },
-            "tags": [
-                "Engineering",
-                "AI Agents",
-                "Self-Hosted AI"
-            ]
-        },
-        {
-            "id": "https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents",
-            "title": "7 Best Open-Source AI Agents You Can Self-Host in 2027",
-            "summary": "Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.",
-            "date_modified": "2026-12-25T00:00:00.000Z",
-            "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
-            },
-            "tags": [
-                "Engineering",
-                "AI Agents",
-                "AI Agent Comparison",
-                "Self-Hosted AI"
-            ]
-        },
-        {
-            "id": "https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone",
-            "title": "How to Control Your AI Agent From Your Phone",
-            "summary": "Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.",
-            "date_modified": "2026-12-25T00:00:00.000Z",
-            "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
-            },
-            "tags": [
-                "Product",
-                "Self-Hosted AI",
-                "AI Agents"
-            ]
-        },
-        {
-            "id": "https://mercuryagent.sh/blog/best-ai-agents-of-2026",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/best-ai-agents-of-2026",
-            "title": "The Best AI Agents of 2026: A Year-End Review",
-            "summary": "What the major open-source AI agents shipped in 2026, each item dated and linked to its release notes, plus an honest look at Mercury's own year.",
-            "date_modified": "2026-12-25T00:00:00.000Z",
-            "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
-            },
-            "tags": [
-                "Engineering",
-                "AI Agents",
-                "AI Agent Comparison",
-                "Self-Hosted AI"
             ]
         },
         {
@@ -264,20 +264,20 @@
             ]
         },
         {
-            "id": "https://mercuryagent.sh/blog/mercury-weekly-5",
+            "id": "https://mercuryagent.sh/blog/mercury-agent-features",
             "content_html": null,
-            "url": "https://mercuryagent.sh/blog/mercury-weekly-5",
-            "title": "Mercury Weekly #5: Agents Leave the Chat Window",
-            "summary": "The week of 14 to 20 December 2026: OpenAI's Skydive controls the desktop, Meta's Muse reaches India, Anthropic and Arm extend agents to physical devices, and coding agents become a platform race.",
+            "url": "https://mercuryagent.sh/blog/mercury-agent-features",
+            "title": "Mercury Agent Features: Everything You Can Do With Mercury",
+            "summary": "Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.",
             "date_modified": "2026-12-21T00:00:00.000Z",
             "author": {
-                "name": "Tashir Khan",
-                "url": "https://github.com/tashiriskhan"
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
             },
             "tags": [
-                "Mercury Weekly",
-                "News",
-                "AI Agents"
+                "Product",
+                "AI Agents",
+                "Self-Hosted AI"
             ]
         },
         {
@@ -297,20 +297,20 @@
             ]
         },
         {
-            "id": "https://mercuryagent.sh/blog/mercury-agent-features",
+            "id": "https://mercuryagent.sh/blog/mercury-weekly-5",
             "content_html": null,
-            "url": "https://mercuryagent.sh/blog/mercury-agent-features",
-            "title": "Mercury Agent Features: Everything You Can Do With Mercury",
-            "summary": "Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.",
+            "url": "https://mercuryagent.sh/blog/mercury-weekly-5",
+            "title": "Mercury Weekly #5: Agents Leave the Chat Window",
+            "summary": "The week of 14 to 20 December 2026: OpenAI's Skydive controls the desktop, Meta's Muse reaches India, Anthropic and Arm extend agents to physical devices, and coding agents become a platform race.",
             "date_modified": "2026-12-21T00:00:00.000Z",
             "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
             },
             "tags": [
-                "Product",
-                "AI Agents",
-                "Self-Hosted AI"
+                "Mercury Weekly",
+                "News",
+                "AI Agents"
             ]
         },
         {

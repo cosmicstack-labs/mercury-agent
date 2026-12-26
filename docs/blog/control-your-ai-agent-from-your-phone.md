@@ -43,7 +43,7 @@ What you get on the phone: streaming replies, file uploads, live task progress, 
 
 Create an application in the [Discord Developer Portal](https://discord.com/developers/applications), copy the bot token, and turn on the Message Content and Server Members intents. Invite the bot to a server you admin, then add the token in `mercury doctor`. The [Discord guide](/docs/integrations/discord) lists the exact scopes and permissions.
 
-The first person to pair gets a pairing code and becomes admin once you run `mercury discord approve <code>` on the computer. The Discord docs page currently says `mercury discord pair <code>`. That command doesn't exist in 1.5.7; `approve` is the one in the CLI.
+The first person to pair gets a pairing code and becomes admin once you run `mercury discord approve <code>` on the computer.
 
 ## Slack
 
@@ -61,7 +61,7 @@ By default Mercury answers in a Signal group (named "Mercury" unless you change 
 mercury signal approve <code>
 ```
 
-As with Discord, the docs page shows `mercury signal pair`, but the CLI command is `approve`. Since 1.5.7, Signal passes images and documents to Mercury, and in group mode an admin can answer approvals and `/permissions` from the group ([release notes](/docs/releases/1.5.7)).
+Since 1.5.7, Signal passes images and documents to Mercury, and in group mode an admin can answer approvals and `/permissions` from the group ([release notes](/docs/releases/1.5.7)).
 
 ## WhatsApp, with a warning
 
