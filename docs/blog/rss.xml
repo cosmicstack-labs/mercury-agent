@@ -4,11 +4,145 @@
         <title>Mercury Blog</title>
         <link>https://mercuryagent.sh/blog</link>
         <description>News, engineering notes and field reports from the team building Mercury.</description>
-        <lastBuildDate>Tue, 22 Dec 2026 00:00:00 GMT</lastBuildDate>
+        <lastBuildDate>Fri, 25 Dec 2026 00:00:00 GMT</lastBuildDate>
         <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
         <generator>https://github.com/jpmonette/feed</generator>
         <language>en</language>
         <copyright>© 2026 Cosmic Stack</copyright>
+        <item>
+            <title><![CDATA[AI Agent Permissions Explained: Ask Me, Auto, Allow All]]></title>
+            <link>https://mercuryagent.sh/blog/ai-agent-permission-modes-explained</link>
+            <guid>https://mercuryagent.sh/blog/ai-agent-permission-modes-explained</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[How Mercury's three AI agent permission modes work, what still asks under Allow All, how Auto mode decides, and how Claude Code, Codex and Cursor compare.]]></description>
+            <category>Security</category>
+            <category>Product</category>
+            <category>AI Agents</category>
+        </item>
+        <item>
+            <title><![CDATA[Is Your AI Agent Safe? A 10-Point Security Checklist]]></title>
+            <link>https://mercuryagent.sh/blog/ai-agent-security-checklist</link>
+            <guid>https://mercuryagent.sh/blog/ai-agent-security-checklist</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[A vendor-neutral AI agent security checklist: permissions, sandboxing, secrets, egress, injection, logs, undo, signing, remote access and plugins.]]></description>
+            <category>Security</category>
+            <category>AI Agents</category>
+            <category>Self-Hosted AI</category>
+        </item>
+        <item>
+            <title><![CDATA[Which AI Agents Let You Undo Their Mistakes?]]></title>
+            <link>https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes</link>
+            <guid>https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[AI agent undo compared from official docs: Claude Code, Cursor, Codex, Cline, Windsurf, Copilot CLI and Mercury. What each rolls back and what it can't.]]></description>
+            <category>Security</category>
+            <category>AI Agents</category>
+            <category>AI Agent Comparison</category>
+        </item>
+        <item>
+            <title><![CDATA[Best AI Agents That Work With Ollama and Local Models]]></title>
+            <link>https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama</link>
+            <guid>https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Nine AI agents whose official docs show Ollama or local model support, with each doc page quoted, the setup it expects and its context-window caveats.]]></description>
+            <category>Engineering</category>
+            <category>AI Agents</category>
+            <category>AI Agent Comparison</category>
+            <category>Self-Hosted AI</category>
+        </item>
+        <item>
+            <title><![CDATA[Best AI Agents for Windows in 2027]]></title>
+            <link>https://mercuryagent.sh/blog/best-ai-agents-for-windows</link>
+            <guid>https://mercuryagent.sh/blog/best-ai-agents-for-windows</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.]]></description>
+            <category>Engineering</category>
+            <category>AI Agents</category>
+            <category>AI Agent Comparison</category>
+            <category>Self-Hosted AI</category>
+        </item>
+        <item>
+            <title><![CDATA[Claude Code, Codex, Cursor or Mercury Code? Compared]]></title>
+            <link>https://mercuryagent.sh/blog/claude-code-vs-codex-vs-cursor-vs-mercury-code</link>
+            <guid>https://mercuryagent.sh/blog/claude-code-vs-codex-vs-cursor-vs-mercury-code</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Claude Code vs Codex vs Cursor (now Grok Build) vs Mercury Code: where each runs, which models, price, sandboxing, licence and CLI or IDE, from official docs.]]></description>
+            <category>Engineering</category>
+            <category>AI Agents</category>
+            <category>AI Agent Comparison</category>
+        </item>
+        <item>
+            <title><![CDATA[The Cheapest Way to Run a Personal AI Agent in 2027]]></title>
+            <link>https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent</link>
+            <guid>https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Subscriptions, pay-as-you-go APIs, OpenRouter, free tiers and local Ollama: real prices from official pages on 25 Dec 2026, and what a day of agent use costs.]]></description>
+            <category>Engineering</category>
+            <category>AI Agents</category>
+            <category>Self-Hosted AI</category>
+        </item>
+        <item>
+            <title><![CDATA[7 Best Open-Source AI Agents You Can Self-Host in 2027]]></title>
+            <link>https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents</link>
+            <guid>https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.]]></description>
+            <category>Engineering</category>
+            <category>AI Agents</category>
+            <category>AI Agent Comparison</category>
+            <category>Self-Hosted AI</category>
+        </item>
+        <item>
+            <title><![CDATA[How to Control Your AI Agent From Your Phone]]></title>
+            <link>https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone</link>
+            <guid>https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.]]></description>
+            <category>Product</category>
+            <category>Self-Hosted AI</category>
+            <category>AI Agents</category>
+        </item>
+        <item>
+            <title><![CDATA[The Best AI Agents of 2026: A Year-End Review]]></title>
+            <link>https://mercuryagent.sh/blog/best-ai-agents-of-2026</link>
+            <guid>https://mercuryagent.sh/blog/best-ai-agents-of-2026</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[What the major open-source AI agents shipped in 2026, each item dated and linked to its release notes, plus an honest look at Mercury's own year.]]></description>
+            <category>Engineering</category>
+            <category>AI Agents</category>
+            <category>AI Agent Comparison</category>
+            <category>Self-Hosted AI</category>
+        </item>
+        <item>
+            <title><![CDATA[How 8 AI Agents Defend Against Prompt Injection]]></title>
+            <link>https://mercuryagent.sh/blog/how-ai-agents-defend-against-prompt-injection</link>
+            <guid>https://mercuryagent.sh/blog/how-ai-agents-defend-against-prompt-injection</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[What Claude Code, Codex, ChatGPT agent, Copilot, Gemini CLI, OpenClaw and Cline document against prompt injection, plus a real test of Mercury's scanner.]]></description>
+            <category>Security</category>
+            <category>AI Agents</category>
+            <category>AI Agent Comparison</category>
+        </item>
+        <item>
+            <title><![CDATA[Local vs Cloud AI Agents: Which Keeps Your Data Private?]]></title>
+            <link>https://mercuryagent.sh/blog/local-vs-cloud-ai-agents-privacy</link>
+            <guid>https://mercuryagent.sh/blog/local-vs-cloud-ai-agents-privacy</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Where your prompts and files go with cloud agents, local agents on cloud APIs and fully local Ollama, with provider retention policies and what Mercury stores.]]></description>
+            <category>Security</category>
+            <category>Self-Hosted AI</category>
+            <category>AI Agents</category>
+        </item>
+        <item>
+            <title><![CDATA[How to Run an AI Agent 24/7 on a Spare Computer]]></title>
+            <link>https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer</link>
+            <guid>https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Turn a spare Mac, Linux box or Windows PC into an always-on AI agent with Mercury: install, background service, logs, sleep settings and remote access.]]></description>
+            <category>Runtime</category>
+            <category>Self-Hosted AI</category>
+            <category>AI Agents</category>
+        </item>
         <item>
             <title><![CDATA[How Mercury Agent Memory Works: Inside the Second Brain]]></title>
             <link>https://mercuryagent.sh/blog/how-mercury-agent-memory-works</link>
@@ -30,15 +164,6 @@
             <category>Self-Hosted AI</category>
         </item>
         <item>
-            <title><![CDATA[What Is Mercury Code? How Mercury Handles Coding Tasks]]></title>
-            <link>https://mercuryagent.sh/blog/what-is-mercury-code</link>
-            <guid>https://mercuryagent.sh/blog/what-is-mercury-code</guid>
-            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Mercury Code is Mercury Agent's coding environment. See how its workspace, planning, execution, verification, Git, sub-agents and Undo work together.]]></description>
-            <category>Engineering</category>
-            <category>Product</category>
-        </item>
-        <item>
             <title><![CDATA[Mercury Weekly #5: Agents Leave the Chat Window]]></title>
             <link>https://mercuryagent.sh/blog/mercury-weekly-5</link>
             <guid>https://mercuryagent.sh/blog/mercury-weekly-5</guid>
@@ -47,6 +172,15 @@
             <category>Mercury Weekly</category>
             <category>News</category>
             <category>AI Agents</category>
+        </item>
+        <item>
+            <title><![CDATA[What Is Mercury Code? How Mercury Handles Coding Tasks]]></title>
+            <link>https://mercuryagent.sh/blog/what-is-mercury-code</link>
+            <guid>https://mercuryagent.sh/blog/what-is-mercury-code</guid>
+            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Mercury Code is Mercury Agent's coding environment. See how its workspace, planning, execution, verification, Git, sub-agents and Undo work together.]]></description>
+            <category>Engineering</category>
+            <category>Product</category>
         </item>
         <item>
             <title><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
