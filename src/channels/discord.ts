@@ -267,6 +267,7 @@ export class DiscordChannel extends BaseChannel {
       channelType: 'discord',
       senderId: userId,
       senderName: message.member?.displayName || message.author.username,
+      senderRole: isAdmin ? 'admin' : 'member',
       content,
       timestamp: message.createdTimestamp,
       metadata: {
@@ -333,6 +334,7 @@ export class DiscordChannel extends BaseChannel {
       channelType: 'discord',
       senderId: userId,
       senderName: message.author.username,
+      senderRole: approvedUser.role,
       content,
       timestamp: message.createdTimestamp,
       metadata: {
@@ -1089,6 +1091,7 @@ export class DiscordChannel extends BaseChannel {
       channelType: 'discord',
       senderId: interaction.user.id,
       senderName: (interaction.member as GuildMember | null)?.displayName || interaction.user.username,
+      senderRole: isAdmin ? 'admin' : 'member',
       content: `/${commandName}`,
       timestamp: Date.now(),
       metadata: {
