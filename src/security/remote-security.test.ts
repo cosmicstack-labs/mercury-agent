@@ -276,6 +276,25 @@ describe("other programs' sign-in files", () => {
     rmSync(fakeHome, { recursive: true, force: true });
   });
 
+  it('keeps default and custom Codex login files out of tools and remote file requests', () => {
+    const original = process.env.CODEX_HOME;
+    try {
+      process.env.CODEX_HOME = join(fakeHome, 'custom-codex');
+      for (const home of [join(fakeHome, '.codex'), process.env.CODEX_HOME]) {
+        const file = join(home, 'auth.json');
+        expect(isOtherAppCredentialPath(file)).toBe(true);
+        expect(protectedReason(file, true)).toMatch(/Keys/);
+        expect(commandTouchesOtherAppCredentials('cat "' + file + '"')).toBe(true);
+        expect(isOtherAppCredentialPath(join(home, 'notes.md'))).toBe(false);
+      }
+      expect(commandTouchesOtherAppCredentials('cat "$CODEX_HOME/auth.json"')).toBe(true);
+      expect(commandTouchesOtherAppCredentials('codex login status')).toBe(false);
+    } finally {
+      if (original === undefined) delete process.env.CODEX_HOME;
+      else process.env.CODEX_HOME = original;
+    }
+  });
+
   it("refuses gws's and workspace-mcp's sign-in files to Mercury's tools", () => {
     for (const file of [
       ['.config', 'gws'],

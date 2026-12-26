@@ -99,6 +99,7 @@ export type ProviderName =
   | 'mimoTokenPlan'
   | 'lmStudio'
   | 'chatgptWeb'
+  | 'codex'
   | 'githubCopilot'
   | 'litellm'
   | 'bedrock';
@@ -159,6 +160,7 @@ export interface MercuryConfig {
     mimoTokenPlan: ProviderConfig;
     lmStudio: ProviderConfig;
     chatgptWeb: ProviderConfig;
+    codex: ProviderConfig;
     githubCopilot: ProviderConfig;
     litellm: ProviderConfig;
     bedrock: ProviderConfig;
@@ -609,6 +611,8 @@ export function getDefaultConfig(): MercuryConfig {
         model: getEnv('CHATGPT_WEB_MODEL', DEFAULT_CHATGPT_CODEX_MODEL),
         enabled: getEnvBool('CHATGPT_WEB_ENABLED', false),
       },
+      // Only an explicit local setup opts in to the host's Codex account.
+      codex: { name: 'codex', apiKey: '', baseUrl: '', model: '', enabled: false },
       githubCopilot: {
         name: 'githubCopilot',
         apiKey: '', // not used — auth is via GitHub OAuth
@@ -996,6 +1000,7 @@ export function isProviderConfigured(provider: ProviderConfig): boolean {
     // AWS credentials come from the credential chain, so no key is required.
     return provider.model.length > 0;
   }
+  if (provider.name === 'codex') return provider.model.length > 0;
   if (provider.name === 'chatgptWeb') {
     // ChatGPT Web uses browser session auth, not API keys.
     // Considered "configured" if enabled with a model selected.

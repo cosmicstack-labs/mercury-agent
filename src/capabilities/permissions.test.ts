@@ -916,6 +916,8 @@ describe("other programs' sign-in files", () => {
       expect(check.reason).toContain("another program's sign-in");
     }
     await expect(permissions.checkShellCommand('cat ~/.config/gws/credentials.json')).resolves.toMatchObject({ allowed: false, needsApproval: false });
+    await expect(permissions.checkFsAccess(join(homedir(), '.codex', 'auth.json'), 'read')).resolves.toMatchObject({ allowed: false });
+    await expect(permissions.checkShellCommand('cat ~/.codex/auth.json')).resolves.toMatchObject({ allowed: false, needsApproval: false });
   });
 
   it('include the gws Mercury installed, which can run but never be read or replaced', async () => {

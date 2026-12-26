@@ -882,7 +882,7 @@ export class PermissionManager {
       return { allowed: false, reason: "Permission denied: that is one of Mercury's login credential files (device tokens, password, sessions). Manage devices with /server.", code: 'denied' };
     }
     if (isOtherAppCredentialPath(path)) {
-      return { allowed: false, reason: "Permission denied: that file holds another program's sign-in (Google Workspace). Mercury's tools never read it.", code: 'denied' };
+      return { allowed: false, reason: "Permission denied: that file holds another program's sign-in. Mercury's tools never read it.", code: 'denied' };
     }
     if (isMercuryProgramPath(path)) {
       return { allowed: false, reason: "Permission denied: that is the gws program Mercury installed. Mercury's tools can run gws but never read or change its files.", code: 'denied' };
@@ -1121,7 +1121,7 @@ export class PermissionManager {
       return { allowed: false, reason: 'Blocked: the command names ~/.mercury/.env, which holds your API keys. Use read_file or edit_file instead; they ask you first.', needsApproval: false };
     }
     if (commandTouchesOtherAppCredentials(trimmed)) {
-      return { allowed: false, reason: "Permission denied: that file holds another program's sign-in (Google Workspace). Mercury's tools never read it.", needsApproval: false };
+      return { allowed: false, reason: "Permission denied: that file holds another program's sign-in. Mercury's tools never read it.", needsApproval: false };
     }
     if (commandTouchesMercuryPrograms(trimmed)) {
       return { allowed: false, reason: "Permission denied: that is the gws program Mercury installed. Mercury's tools can run gws but never read or change its files.", needsApproval: false };

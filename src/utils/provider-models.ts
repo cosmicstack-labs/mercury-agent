@@ -194,6 +194,7 @@ export function getPreferredModelsForProvider(provider: ProviderName): string[] 
     mimo: MIMO_PREFERRED_MODELS,
     mimoTokenPlan: MIMO_TOKEN_PLAN_PREFERRED_MODELS,
     chatgptWeb: CHATGPT_WEB_PREFERRED_MODELS,
+    codex: [],
     githubCopilot: GITHUB_COPILOT_PREFERRED_MODELS,
   };
 
@@ -322,6 +323,7 @@ function chooseRecommendedModel(
     mimo: MIMO_PREFERRED_MODELS,
     mimoTokenPlan: MIMO_TOKEN_PLAN_PREFERRED_MODELS,
     chatgptWeb: CHATGPT_WEB_PREFERRED_MODELS,
+    codex: [],
     lmStudio: LM_STUDIO_PREFERRED_MODELS,
     githubCopilot: GITHUB_COPILOT_PREFERRED_MODELS,
     litellm: OPENAI_COMPAT_PREFERRED_MODELS,
@@ -377,6 +379,7 @@ export function buildModelCatalog(
     mimo: MIMO_PREFERRED_MODELS,
     mimoTokenPlan: MIMO_TOKEN_PLAN_PREFERRED_MODELS,
     chatgptWeb: CHATGPT_WEB_PREFERRED_MODELS,
+    codex: [],
     githubCopilot: GITHUB_COPILOT_PREFERRED_MODELS,
     litellm: OPENAI_COMPAT_PREFERRED_MODELS,
     lmStudio: LM_STUDIO_PREFERRED_MODELS,
@@ -760,6 +763,12 @@ async function fetchCatalog(provider: ProviderName, config: ProviderConfig, forc
 
   if (provider === 'mimoTokenPlan') {
     return fetchMiMoTokenPlanModels(config);
+  }
+
+  if (provider === 'codex') {
+    if (!config.enabled) throw new ProviderModelFetchError('Enable Codex in "mercury doctor" on this computer first.');
+    const { fetchCodexModels } = await import('../providers/codex-app-server.js');
+    return fetchCodexModels();
   }
 
   if (provider === 'chatgptWeb') {

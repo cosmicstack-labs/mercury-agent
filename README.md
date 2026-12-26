@@ -240,7 +240,11 @@ Persistent specialists that run beside the main agent without blocking it.
 
 LiteLLM, Atomic Chat and GitHub Copilot endpoints are also available through `mercury doctor`. Gemini keys power speech, images, video and music.
 
-**ChatGPT Plus/Pro:** Mercury discovers models from the signed-in account's Codex catalog; **Refresh ChatGPT models** in the dashboard's model picker checks again.
+**ChatGPT Plus/Pro** discovers models from the signed-in account's Codex catalog. **Refresh ChatGPT models** in the dashboard's model picker checks again.
+
+**Codex (optional)** uses the existing ChatGPT login of the computer running Mercury. With a recent Codex CLI on Mercury's PATH (tested with 0.178.0), check `codex login status`, then run `mercury doctor`, select **Codex** and choose a model. If needed, run `codex login` and choose ChatGPT first. Standalone ChatGPT Plus/Pro sign-in remains available without installing Codex.
+
+Codex owns sign-in, renewal, model discovery and inference through its [App Server](https://developers.openai.com/codex/app-server/). Each model step starts a temporary thread and can include Codex's global instructions, which adds startup time and context. Only enable this on a trusted account. Mercury handles tool calls and permissions. This integration requires the experimental dynamic tool and history APIs and refuses to send a turn if it cannot disable inherited tools.
 
 **Amazon Bedrock** uses the standard AWS credential chain, including IAM Identity Center (SSO) profiles. Set `BEDROCK_ENABLED=true`, `BEDROCK_REGION` and `BEDROCK_MODEL`, and optionally `BEDROCK_AWS_PROFILE`. Foundation model IDs and inference profile IDs both work. The Settings model check needs `bedrock:ListInferenceProfiles` and `bedrock:ListFoundationModels`; `BEDROCK_BASE_URL` overrides the endpoint.
 
