@@ -45,6 +45,7 @@ import { SaverMode, NORMAL_HISTORY_WINDOW } from './saver-mode.js';
 import { BackgroundTaskManager } from './background-tasks.js';
 import type { SkillLoader } from '../skills/loader.js';
 import { logger } from '../utils/logger.js';
+import { logFailure } from '../utils/log-failure.js';
 import { refinePersona } from '../bots/persona-template.js';
 import { proposeCrew } from '../bots/fleet-onboarding.js';
 import { PERMISSION_TIERS, tierPermissionsFile, isPermissionTier, type PermissionTier } from '../bots/permission-tiers.js';
@@ -990,7 +991,7 @@ export class Agent {
     });
     onDeviceNewLocation((device, ip) => {
       const text = newLocationText(device.name, ip);
-      for (const ch of messaging()) void ch.send(text).catch(() => {});
+      for (const ch of messaging()) void ch.send(text).catch(logFailure(ch.type, 'sending the new-location alert', 'warn'));
       const cli = this.channels.get('cli');
       if (cli instanceof CLIChannel) cli.sendSystemNotice(text);
     });
@@ -1021,7 +1022,7 @@ export class Agent {
       }
       const cli = this.channels.get('cli');
       if (cli instanceof CLIChannel) cli.sendSystemNotice(`${text.replace(/Reply “/g, 'Type “/answer ').replace(/or “decline/, 'or “/answer decline')}${t.media ? `\nOpen it: ${t.media.path}` : ''}`);
-      void reachService().notifyOwner({ title: `Mercury needs you: ${t.title}`, body: `${t.prompt}\nCode ${t.code}`, kind: 'alert', urgency: 'normal', source: 'owner-task' }).catch(() => {});
+      void reachService().notifyOwner({ title: `Mercury needs you: ${t.title}`, body: `${t.prompt}\nCode ${t.code}`, kind: 'alert', urgency: 'normal', source: 'owner-task' }).catch(logFailure('reach', 'notifying the phone about an owner task', 'warn'));
     });
   }
 
@@ -1036,7 +1037,7 @@ export class Agent {
     if (!pending || pending.status !== 'pending') return false;
     const channel = this.channels.getChannelForMessage(msg);
     if (msg.channelType !== 'cli' && !isOwnerSender(msg)) {
-      void channel?.send('Only the owner (an admin of this chat) can answer that.', msg.channelId).catch(() => {});
+      void channel?.send('Only the owner (an admin of this chat) can answer that.', msg.channelId).catch(logFailure(msg.channelType, 'telling a non-owner they cannot answer a task'));
       return true;
     }
     const done = 'decline' in reply ? ownerTasks().decline(reply.code, msg.channelType) : ownerTasks().answer(reply.code, reply.answer, msg.channelType);
@@ -1044,7 +1045,7 @@ export class Agent {
     if (msg.channelType === 'cli') {
       const cli = this.channels.get('cli');
       if (cli instanceof CLIChannel) cli.sendSystemNotice(note);
-    } else void channel?.send(note, msg.channelId).catch(() => {});
+    } else void channel?.send(note, msg.channelId).catch(logFailure(msg.channelType, 'confirming an owner task answer', 'warn'));
     return true;
   }
 
@@ -1057,7 +1058,7 @@ export class Agent {
     if (!pending || pending.status !== 'pending') return false;
     const channel = this.channels.getChannelForMessage(msg);
     if (!isOwnerSender(msg)) {
-      void channel?.send('Only the owner (an admin of this chat) can answer that.', msg.channelId).catch(() => {});
+      void channel?.send('Only the owner (an admin of this chat) can answer that.', msg.channelId).catch(logFailure(msg.channelType, 'telling a non-owner they cannot answer an approval'));
       audit('action.denied', { who: pending.who, detail: `answer from a non-admin on ${msg.channelType} ignored`, by: msg.channelType });
       return true;
     }
@@ -1065,7 +1066,7 @@ export class Agent {
     if (!decided) return false;
     if (decided.kind === 'action') audit(decided.status === 'allowed' ? 'action.allowed' : 'action.denied', { who: decided.who, ip: decided.ip, detail: decided.title, by: msg.channelType });
     else if (decided.status === 'denied') audit('pair.denied', { who: decided.who, ip: decided.ip, by: msg.channelType });
-    void channel?.send(approvalAnsweredText(decided), msg.channelId).catch(() => {});
+    void channel?.send(approvalAnsweredText(decided), msg.channelId).catch(logFailure(msg.channelType, 'confirming an approval answer', 'warn'));
     return true;
   }
 
@@ -1141,7 +1142,7 @@ export class Agent {
       if (trimmed.toLowerCase() === '/skip') {
         this.pendingPersonaFor = null;
         this.pendingPersonaChannelId = null;
-        channel?.send(`⏭ Keeping the starter persona — change it anytime with \`/bots persona ${botId} <text>\`.`, msg.channelId).catch(() => {});
+        channel?.send(`⏭ Keeping the starter persona — change it anytime with \`/bots persona ${botId} <text>\`.`, msg.channelId).catch(logFailure(msg.channelType, 'confirming the starter persona'));
         return;
       }
       if (trimmed.startsWith('/')) {
@@ -1183,7 +1184,7 @@ export class Agent {
     if (/^\/calls?(\s|$)/.test(trimmed)) {
       const channel = this.channels.getChannelForMessage(msg);
       if (channel) {
-        void channel.send(handleCallCommand(trimmed, msg.senderRole === 'member'), msg.channelId).catch(() => {});
+        void channel.send(handleCallCommand(trimmed, msg.senderRole === 'member'), msg.channelId).catch(logFailure(msg.channelType, 'answering /call', 'warn'));
       }
       return;
     }
@@ -1382,7 +1383,7 @@ export class Agent {
       const entered = channel.enterMercuryCode(cwd, channel.getTuiState().version || 'dev');
       if (entered.ok) {
         this.syncProgrammingModeForCode(cwd, channel);
-        await channel.send('Switching to Mercury Code — you chose it for coding tasks earlier this session.', msg.channelId).catch(() => {});
+        await channel.send('Switching to Mercury Code — you chose it for coding tasks earlier this session.', msg.channelId).catch(logFailure(msg.channelType, 'saying Mercury Code is opening'));
       }
       this.queueMessage(msg, workKey);
       this.processQueue();
@@ -1404,12 +1405,12 @@ export class Agent {
       const entered = channel.enterMercuryCode(cwd, channel.getTuiState().version || 'dev');
       if (entered.ok) {
         this.syncProgrammingModeForCode(cwd, channel);
-        await channel.send('Mercury Code active (AUTO) — continuing your request here. I\'ll open it automatically for coding tasks for the rest of this session.', msg.channelId).catch(() => {});
+        await channel.send('Mercury Code active (AUTO) — continuing your request here. I\'ll open it automatically for coding tasks for the rest of this session.', msg.channelId).catch(logFailure(msg.channelType, 'saying Mercury Code is active'));
       } else {
-        await channel.send(`Could not open Mercury Code (${entered.message}) — continuing in normal chat.`, msg.channelId).catch(() => {});
+        await channel.send(`Could not open Mercury Code (${entered.message}) — continuing in normal chat.`, msg.channelId).catch(logFailure(msg.channelType, 'saying Mercury Code could not open', 'warn'));
       }
     } else {
-      await channel.send('Continuing in normal chat — I won\'t ask again this session.', msg.channelId).catch(() => {});
+      await channel.send('Continuing in normal chat — I won\'t ask again this session.', msg.channelId).catch(logFailure(msg.channelType, 'confirming normal chat'));
     }
     this.queueMessage(msg, workKey);
     this.processQueue();
@@ -1967,7 +1968,7 @@ export class Agent {
         // The research chip says it from here on (state, phase, sources).
         channel.sendResearchArmed(true, msg.channelId, { topic: msg.content.trim().slice(0, 160), planFirst });
       } else {
-        await channel.send('Research mode: **On**. Gathering sources and building the article now — this may take a while.', msg.channelId).catch(() => {});
+        await channel.send('Research mode: **On**. Gathering sources and building the article now — this may take a while.', msg.channelId).catch(logFailure(msg.channelType, 'saying research mode is on'));
       }
     }
     this.queueMessage(msg, workKey);
@@ -2241,14 +2242,14 @@ export class Agent {
     if (choice.startsWith('Convert')) {
       // The builder is an LLM call (10-60s on slower providers) — the user
       // must see it is working, or onboarding reads as a hang.
-      await channel.send('⏳ Running the persona builder — structuring your text (typically 10–60s)…', target).catch(() => {});
+      await channel.send('⏳ Running the persona builder — structuring your text (typically 10–60s)…', target).catch(logFailure(msg.channelType, 'saying the persona builder is running'));
       (channel as any).sendHeartbeat?.('⏳ Persona builder running…');
       const refined = await refinePersona(raw, manifest.name, this.providers.getDefault());
       (channel as any).clearHeartbeat?.();
       if (refined) {
         finalPersona = refined;
       } else {
-        await channel.send('⚠ Template conversion unavailable (provider) — saving your text as-is. Edit `persona.md` anytime.', msg.channelId).catch(() => {});
+        await channel.send('⚠ Template conversion unavailable (provider) — saving your text as-is. Edit `persona.md` anytime.', msg.channelId).catch(logFailure(msg.channelType, 'saying the persona was not converted', 'warn'));
       }
     }
 
@@ -2256,7 +2257,7 @@ export class Agent {
     bm.invalidateRuntime(botId);
     this.pendingPersonaFor = null;
     const mode = finalPersona === raw ? 'as-is' : 'as a structured template';
-    await channel.send(`✍️ Persona saved ${mode}.`, target).catch(() => {});
+    await channel.send(`✍️ Persona saved ${mode}.`, target).catch(logFailure(msg.channelType, 'confirming the saved persona', 'warn'));
 
     // New-bot onboarding: permission tier, then solo vs fleet (edits later never ask).
     if (newlyCreated) {
@@ -2283,7 +2284,7 @@ export class Agent {
       `When the cap is hit the bot pauses until tomorrow; you are warned at 80%. Change anytime: \`/bots budget ${botId} <tokens|suggest|none>\`.\n` +
       `📁 Its results will appear in \`${folder.startsWith(home) ? '~' + folder.slice(home.length) : folder}\` (\`/bots folder ${botId}\` opens it).`,
       target,
-    ).catch(() => {});
+    ).catch(logFailure(msg.channelType, 'asking for the daily budget', 'warn'));
   }
 
   /**
@@ -2318,7 +2319,7 @@ export class Agent {
     const keyword = choice.startsWith('Light') ? 'light' : choice.startsWith('Heavy') ? 'heavy' : choice.startsWith('No cap') ? 'none' : 'standard';
     this.pendingBudgetFor = botId;
     await this.applyBudgetAnswer(bm, botId, keyword, msg);
-    await channel.send(`✅ **${botName}** is ready. Give it work with \`/bot ${botId} <task>\` or \`@${botId} <task>\` — results come back here, with the files.`, msg.channelId).catch(() => {});
+    await channel.send(`✅ **${botName}** is ready. Give it work with \`/bot ${botId} <task>\` or \`@${botId} <task>\` — results come back here, with the files.`, msg.channelId).catch(logFailure(msg.channelType, 'saying the bot is ready', 'warn'));
   }
 
   /**
@@ -2349,7 +2350,7 @@ export class Agent {
     bm.store.writePermissions(botId, tierPermissionsFile(tier));
     bm.store.update(botId, m => { delete (m as any).tools; });
     bm.invalidateRuntime(botId);
-    await channel.send(`🔐 Permissions for **${botName}**: **${PERMISSION_TIERS[tier].label}**. Change anytime with \`/bots permissions ${botId} <readonly|builder|operator|full>\`.`, target).catch(() => {});
+    await channel.send(`🔐 Permissions for **${botName}**: **${PERMISSION_TIERS[tier].label}**. Change anytime with \`/bots permissions ${botId} <readonly|builder|operator|full>\`.`, target).catch(logFailure(msg.channelType, 'confirming the bot permissions', 'warn'));
   }
 
   /**
@@ -2382,14 +2383,14 @@ export class Agent {
         `\`/bots add-crew ${botId} <id> "Name" "Description" "persona (optional)"\`\n` +
         `Review the fleet with \`/bots crew ${botId}\` — or just tell **${botName}** to hire its own crew (it has bot_spawn).`,
         target,
-      ).catch(() => {});
+      ).catch(logFailure(msg.channelType, 'confirming the fleet lead', 'warn'));
       return;
     }
 
     // Auto-build: one LLM proposal, created through the standard path. This
     // is an LLM call (30-90s) — it must NOT hold onboarding hostage: run it
     // detached with visible progress, and deliver the roster when ready.
-    await channel.send(`👑 **${botName}** is now a fleet lead — building the crew in the background…`, target).catch(() => {});
+    await channel.send(`👑 **${botName}** is now a fleet lead — building the crew in the background…`, target).catch(logFailure(msg.channelType, 'saying the crew is being built'));
     (channel as any).sendHeartbeat?.('⏳ Proposing fleet crew (up to ~90s)…');
     const persona = bm.store.readPersona(botId);
     const leadDescription = bm.store.get(botId)?.description ?? '';
@@ -2398,7 +2399,7 @@ export class Agent {
         const proposals = await proposeCrew(botName, leadDescription, persona, this.providers.getDefault(), bm.maxCrew());
         (channel as any).clearHeartbeat?.();
         if (proposals.length === 0) {
-          await channel.send(`⚠ Crew proposal unavailable (provider) — **${botName}** is a lead with an empty crew. Add members with \`/bots add-crew ${botId} <id> "Name" "Description" "persona"\` or tell the lead to hire its own.`, target).catch(() => {});
+          await channel.send(`⚠ Crew proposal unavailable (provider) — **${botName}** is a lead with an empty crew. Add members with \`/bots add-crew ${botId} <id> "Name" "Description" "persona"\` or tell the lead to hire its own.`, target).catch(logFailure(msg.channelType, 'saying the crew proposal was unavailable', 'warn'));
           return;
         }
         const lines: string[] = [`👑 **${botName}** fleet ready — ${proposals.length} crew member(s) created:`, ''];
@@ -2413,10 +2414,10 @@ export class Agent {
           }
         }
         lines.push('', 'Dispatch tasks with `/bot <crewId> <task>` or tell the lead to delegate — it can also spawn more crew itself.');
-        await channel.send(lines.join('\n'), target).catch(() => {});
+        await channel.send(lines.join('\n'), target).catch(logFailure(msg.channelType, 'sending the crew list', 'warn'));
       } catch (err: any) {
         (channel as any).clearHeartbeat?.();
-        await channel.send(`⚠ Fleet auto-build failed: ${err?.message ?? err} — **${botName}** is a lead with an empty crew; add members with \`/bots add-crew ${botId} <id> "Name" "Description" "persona"\`.`, target).catch(() => {});
+        await channel.send(`⚠ Fleet auto-build failed: ${err?.message ?? err} — **${botName}** is a lead with an empty crew; add members with \`/bots add-crew ${botId} <id> "Name" "Description" "persona"\`.`, target).catch(logFailure(msg.channelType, 'reporting the crew build error', 'warn'));
       }
     })();
   }
@@ -2453,7 +2454,7 @@ export class Agent {
     bm.invalidateRuntime(botId);
     const channel = this.channels.getChannelForMessage(msg);
     await channel?.send(`💰 Budget for **${manifest?.name ?? botId}**: ${applied}. When the cap is hit the bot pauses until the next day — never killed.`, channel ? this.onboardingTarget(botId, msg, channel) : msg.channelId)
-      .catch(() => {});
+      .catch(logFailure(msg.channelType, 'confirming the budget', 'warn'));
     return true;
   }
 
@@ -2484,7 +2485,7 @@ export class Agent {
       } else if (message.trim().toLowerCase() === '/skip') {
         this.pendingPersonaFor = null;
         await channel.send('⏭ Keeping the starter persona — edit it anytime with `/persona` here or `/bots persona <id> <text>`.', `bot:${botId}`)
-          .catch(() => {});
+          .catch(logFailure(msg.channelType, 'confirming the starter persona'));
         return;
       } else {
         // Offer the "convert to template" step before anything hits disk.
@@ -2642,7 +2643,7 @@ export class Agent {
       channel.sendSystemNotice(`${text}${file ? `\n  ${file}` : ''}`);
       return;
     }
-    await channel.send(text, job.chat.channelId).catch(() => {});
+    await channel.send(text, job.chat.channelId).catch(logFailure(job.chat.channelType, 'sending a media job result', 'warn'));
     if (file) await channel.sendFile(file, job.chat.channelId);
   }
 
@@ -2737,7 +2738,7 @@ export class Agent {
     const ch = this.cliFeed();
     if (!ch) return;
     if (status === 'running') {
-      void ch.sendToolEvent(toolName, argsOrResult as Record<string, any>, callId).catch(() => {});
+      void ch.sendToolEvent(toolName, argsOrResult as Record<string, any>, callId).catch(logFailure(ch.type, 'showing a tool call'));
     } else {
       ch.completeToolEvent(toolName, argsOrResult, status === 'error', durationMs, callId);
     }
@@ -2841,10 +2842,10 @@ export class Agent {
       } else if (channel && (channel as { quietProgress?: boolean }).quietProgress) {
         // Phone chats (plugin channels like WhatsApp): keep "typing…" alive, and
         // say once, early, that this one is taking a while and what it's doing.
-        void channel.typing(msg.channelId).catch(() => {});
+        void channel.typing(msg.channelId).catch(logFailure(msg.channelType, 'sending the typing indicator'));
         if (heartbeatCount === 1) {
           const doing = this.currentActivity ? this.currentActivity.replace(/[.…]+$/, '') : 'working on it';
-          void channel.send(`⏳ This one takes a moment. Still on it: ${doing.charAt(0).toLowerCase()}${doing.slice(1)}…`, msg.channelId).catch(() => {});
+          void channel.send(`⏳ This one takes a moment. Still on it: ${doing.charAt(0).toLowerCase()}${doing.slice(1)}…`, msg.channelId).catch(logFailure(msg.channelType, 'saying this one takes a moment'));
         }
       } else if (channel) {
         void channel.send(heartbeatText, msg.channelId).catch((e) => logger.warn({ e }, 'channel send failed'));
@@ -4312,7 +4313,7 @@ export class Agent {
               this.workLedger.markCompleted(this.currentWorkKey, 'Research cancelled before it started.');
               this.workLedger.markDelivered(this.currentWorkKey);
             }
-            await channel.send('Research cancelled. Nothing was searched.', msg.channelId).catch(() => {});
+            await channel.send('Research cancelled. Nothing was searched.', msg.channelId).catch(logFailure(msg.channelType, 'confirming the cancelled research', 'warn'));
             this.lifecycle.transition('idle');
             return;
           }
@@ -4658,7 +4659,7 @@ export class Agent {
                         }
                       }
                     } else {
-                      if ((channel as { quietProgress?: boolean }).quietProgress) void channel.typing(msg.channelId).catch(() => {});
+                      if ((channel as { quietProgress?: boolean }).quietProgress) void channel.typing(msg.channelId).catch(logFailure(msg.channelType, 'sending the typing indicator'));
                       else void channel.send(`  [Using: ${names}]`, msg.channelId).catch((e) => logger.warn({ e }, 'channel send failed'));
                     }
                     this.markProgress();

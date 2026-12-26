@@ -28,7 +28,7 @@ import { formatToolStep, formatToolResult } from '../utils/tool-label.js';
 import { RegistryClient, isValidSkillId, searchFeed, type RegistrySkillSummary } from '../skills/registry.js';
 import { SkillStore } from '../skills/store.js';
 import { SkillLoader } from '../skills/loader.js';
-import { logFailure } from './log-failure.js';
+import { logFailure } from '../utils/log-failure.js';
 
 const MAX_MESSAGE_LENGTH = 4096;
 const ACCESS_ACTION_PREFIX = 'tg_access';
