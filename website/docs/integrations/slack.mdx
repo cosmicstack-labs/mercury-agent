@@ -117,12 +117,12 @@ Or add them to `~/.mercury/.env`.
 ### Step 10: Pair
 
 1. Start Mercury: `mercury up`
-2. In Slack, DM the bot or mention it in a channel with: `/mercury start`
-3. Mercury will display a **pairing code**. Enter it in the CLI:
+2. In Slack, send `/mercury start` (or `/start` in a DM with the bot) yourself, straight away.
+3. While Mercury has no Slack admin, the first person to do this becomes admin at once, with no code. That should be you, so do it before you share the bot with anyone.
+4. Other users who send `/mercury start` later wait as requests. Approve one from the CLI:
    ```bash
-   mercury slack pair <code>
+   mercury slack approve <userId>
    ```
-4. You are now the Slack admin. Other users can request access, and you can approve them from the CLI.
 
 ## Access Model
 

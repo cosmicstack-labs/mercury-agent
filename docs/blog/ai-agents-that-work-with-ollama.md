@@ -31,7 +31,7 @@ Licences are from each project's LICENSE file on GitHub.
 
 ## Mercury
 
-Mercury has a provider called **Ollama Local**, labelled "Ollama (this computer)" in setup, with the blurb "Models you run yourself with Ollama. Free and private." It needs no API key. The [providers reference](/docs/reference/provider-fallback) says Ollama Local needs no API key: you set `OLLAMA_LOCAL_ENABLED=true` and `OLLAMA_LOCAL_MODEL` to the local model you want. The same table lists `gpt-oss:20b` as the default model.
+Mercury has a provider called **Ollama Local**, labelled "Ollama (this computer)" in setup, with the blurb "Models you run yourself with Ollama. Free and private." It needs no API key. The [providers reference](/docs/reference/provider-fallback) says Ollama Local needs no API key: you set `OLLAMA_LOCAL_ENABLED=true` and `OLLAMA_LOCAL_MODEL` to the local model you want. Mercury has no default local model, so set one yourself.
 
 ```bash
 ollama pull gpt-oss:20b

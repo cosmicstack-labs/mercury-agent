@@ -67,7 +67,7 @@ This is where the four differ most.
 
 - **Auto**: a separate reviewer model reads your own messages and the proposed action, never content Mercury read from the web or files, and allows or blocks it.
 - **Ask Me**: Mercury asks before risky actions. This is the default.
-- **Allow All**: everything is approved for the session, except blocked commands. It resets on restart.
+- **Allow All**: everything is approved except blocked commands and the checks that always ask. It stays on until you change it.
 
 Under all three, a blocklist refuses commands such as `rm -rf /` in every mode, and Mercury reads the command the way the shell will before matching it, so `bash -c 'rm -rf /'` is caught too. Simple read-only commands run without a shell from pinned system folders, so what was checked is what runs. A command Mercury cannot read before it runs, such as `curl … | sh`, always asks, even under Allow All ([1.5.7 release notes](/docs/releases/1.5.7)). Mercury 1.5.7 also added `/undo`, which puts back the files a task changed and takes back its local commits. Our view is that per-action approval and undo are a different trade-off from a sandbox, not a replacement for one. If you need containment, run any of these agents in a container or VM. We explain our reasoning in [least-privilege agent permissions](/blog/agent-permissions-least-privilege) and [undo for every task](/blog/undo-every-task).
 

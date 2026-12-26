@@ -1,4 +1,4 @@
-import { commandTouchesMercuryCredentials, commandTouchesMercuryPrograms, commandTouchesOtherAppCredentials, isMercuryCredentialPath, isMercuryProgramPath, isOtherAppCredentialPath } from '../security/protected-paths.js';
+import { commandTouchesMercuryCredentials, commandTouchesMercuryKeysFile, commandTouchesMercuryPrograms, commandTouchesOtherAppCredentials, isMercuryCredentialPath, isMercuryKeysFile, isMercuryProgramPath, isOtherAppCredentialPath } from '../security/protected-paths.js';
 import { ownerApprovedThisCall } from '../security/call-approval.js';
 import { existsSync, readFileSync, writeFileSync, mkdirSync, realpathSync, lstatSync } from 'node:fs';
 import { join, resolve, sep, dirname, basename } from 'node:path';
@@ -888,6 +888,7 @@ export class PermissionManager {
       return { allowed: false, reason: "Permission denied: that is the gws program Mercury installed. Mercury's tools can run gws but never read or change its files.", code: 'denied' };
     }
     if (mode === 'write') return this.checkScopedAccess(path, mode);
+    if (isMercuryKeysFile(path)) return this.confirmKeysRead(path);
 
     const resolved = resolve(path);
     const canonical = this.canonicalizePath(resolved);
@@ -1115,6 +1116,9 @@ export class PermissionManager {
     const trimmed = command.trim();
     if (commandTouchesMercuryCredentials(trimmed)) {
       return { allowed: false, reason: "Blocked: the command names one of Mercury's login credential files (device tokens, password, sessions). Manage devices with /server.", needsApproval: false };
+    }
+    if (commandTouchesMercuryKeysFile(trimmed)) {
+      return { allowed: false, reason: 'Blocked: the command names ~/.mercury/.env, which holds your API keys. Use read_file or edit_file instead; they ask you first.', needsApproval: false };
     }
     if (commandTouchesOtherAppCredentials(trimmed)) {
       return { allowed: false, reason: "Permission denied: that file holds another program's sign-in (Google Workspace). Mercury's tools never read it.", needsApproval: false };
@@ -1417,6 +1421,17 @@ export class PermissionManager {
     );
     if (answer === 'yes' || answer === 'always') return { allowed: true };
     return { allowed: false, reason: `User denied write to ${path}` };
+  }
+
+  /** Reading ~/.mercury/.env puts the owner's API keys in front of the model: always ask, in every mode. */
+  private async confirmKeysRead(path: string): Promise<FsAccessResult> {
+    const resolved = resolve(path);
+    if (this.failClosed || !this.askHandler || this.ctx().channelType === 'internal') {
+      return { allowed: false, reason: `Permission denied: ${resolved} holds your API keys, and Mercury's tools read it only when you say yes`, code: 'denied' };
+    }
+    const answer = await this.askOwner(`Read Mercury's keys file: ${resolved}\n(it holds your API keys, and the model will see them)`);
+    if (answer === 'yes' || answer === 'always') return this.describeRead(this.canonicalizePath(resolved)).result;
+    return { allowed: false, reason: `User denied read of ${path}`, code: 'denied' };
   }
 
   private askOwner(prompt: string): Promise<string> {

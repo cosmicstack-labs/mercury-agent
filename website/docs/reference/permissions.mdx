@@ -7,11 +7,11 @@ Mercury has a layered permission system that controls what actions the agent can
 
 ## Permission Modes
 
-At session start, Mercury asks you to choose a permission mode:
+Setup asks you to choose a permission mode once. Mercury saves your choice in `~/.mercury/permission-mode.json` and every surface uses it from then on, across restarts; `/permissions` changes it. With nothing saved and no terminal to ask in, Mercury starts in Ask Me.
 
 - **✨ Auto** (recommended) — Mercury checks each risky action itself and never asks you. A separate reviewer model reads your own messages and the action (never web pages, files or other content Mercury read) and allows it or blocks it. Anything it blocks, you're told about, and you switch to Ask Me to approve it yourself. Available in the terminal, Mercury Code, Desktop, the web dashboard and the phone apps.
-- **🔒 Ask Me** — Mercury asks for confirmation before risky actions. Default on both CLI and Telegram.
-- **✅ Allow All** — Mercury auto-approves everything for this session. No interruptions. Resets on restart.
+- **🔒 Ask Me** — Mercury asks for confirmation before risky actions. The fallback when no mode has been chosen.
+- **✅ Allow All** — Mercury auto-approves everything except blocked commands and the checks below that always ask. It stays on until you change it.
 
 On **CLI**: an arrow-key menu appears at startup before the first prompt.
 
@@ -100,10 +100,24 @@ enforces the protections in code, in every mode, including **Allow All**:
   - it adds a note to that content telling the model it is data, not your
     request;
   - commands, file writes, web fetches and delegation ask you too.
-- **Unattended runs never act on it.** A scheduled run or a bot has no one to
-  ask. After reading outside content, it refuses these actions, except
+- **Unattended runs never act on it alone.** A scheduled run has no one to
+  ask: after reading outside content, it refuses these actions, except
   delivering a scheduled task's results to you (you approved that task, prompt
-  and all, when it was made).
+  and all, when it was made). A bot asks you instead, through the Needs-you
+  card in Mercury Desktop and on your phone; no answer within its wait time
+  (10 minutes by default) is a no (since 1.5.3).
+- **A strong model in a chat you're in asks less.** With a model Mercury
+  rates as strong (Claude Sonnet or Opus, GPT-4o, 4.1 or 5, o1, o3, Gemini
+  Pro, Grok 4, DeepSeek V3 or R1 and similar), a chat you're watching doesn't
+  ask before these actions after reading outside content (since 1.5.2). It
+  still warns you, still marks the content as data, and still asks before data
+  leaves in an address or a command. Small, local and unrecognised models keep
+  every approval, and bots and scheduled runs keep full protection whatever the
+  model (since 1.5.3).
+- **Your API keys need your yes.** Mercury's own file tools read
+  `~/.mercury/.env`, the file that holds your API keys, only after you approve
+  it each time, in every mode, and shell commands that name it are blocked.
+  Bots and scheduled runs can't read it.
 - **Schedules are always visible.** Mercury itself announces every new
   scheduled task, with the prompt it will run. A scheduled task whose prompt
   asks to keep something from you is always asked about.

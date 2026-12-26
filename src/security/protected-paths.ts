@@ -89,6 +89,22 @@ export function commandTouchesMercuryCredentials(command: string): boolean {
   return mentionsMercuryHome(command) && AGENT_DENIED.some((name) => command.includes(name));
 }
 
+/**
+ * ~/.mercury/.env holds the owner's API keys. The owner may still hand it to
+ * Mercury's file tools, but only by saying yes each time, for reads as well as
+ * writes: a key the model reads is a key a prompt injection can send away.
+ */
+export function isMercuryKeysFile(path: string): boolean {
+  const files = [join(getMercuryHome(), '.env'), join(homedir(), '.mercury', '.env')];
+  const real = realPathOf(path);
+  return files.some((f) => resolve(path) === resolve(f) || real === realPathOf(f));
+}
+
+/** A shell command that names that file (`.envrc` or `.env.example` don't count). */
+export function commandTouchesMercuryKeysFile(command: string): boolean {
+  return mentionsMercuryHome(command) && /\.env(?![\w.-])/.test(command);
+}
+
 const MERCURY_PROGRAMS = ['gws-bin'];
 
 export function isMercuryProgramPath(path: string): boolean {
