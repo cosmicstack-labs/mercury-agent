@@ -557,6 +557,7 @@ describe('web bots API — checking a new bot', () => {
     [{ persona: ['You are terse.'] }, 'persona must be text'],
     [{ tier: 5 }, 'tier must be text'],
     [{ tier: 'godmode' }, 'Unknown permission tier: godmode'],
+    [{ tier: 'toString' }, 'Unknown permission tier: toString'],
   ];
   const badSettings: Array<[unknown, string]> = [
     [[], 'manifest must be an object'],
