@@ -1,0 +1,42 @@
+# syntax=docker/dockerfile:1
+# Mercury Agent for hosted use: no terminal, no browser pairing. It signs in to
+# Mercury Cloud with the agent id and key it is started with.
+#
+#   docker build -f docker/Dockerfile.hosted -t mercury-agent-hosted .
+#
+# See docker/README.md for the environment it expects.
+
+FROM node:22-bookworm AS build
+WORKDIR /src
+COPY . .
+# post-build installs and builds ui/ itself.
+RUN npm ci --no-audit --no-fund \
+ && npm run build \
+ && mkdir /out && npm pack --pack-destination /out
+
+FROM node:22-bookworm-slim
+# tini: reaps the agent's child processes and passes SIGTERM on, so a stop is clean.
+# git, curl: tools the agent's shell commands commonly reach for.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tini ca-certificates git curl \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /out/*.tgz /tmp/mercury.tgz
+RUN npm install -g --no-audit --no-fund /tmp/mercury.tgz && rm /tmp/mercury.tgz && npm cache clean --force
+
+# An ordinary user: the agent runs shell commands, and none of them need root.
+RUN useradd --create-home --uid 10001 --shell /bin/bash mercury \
+ && mkdir /data && chown mercury:mercury /data
+USER mercury
+WORKDIR /home/mercury
+
+# Everything the agent keeps (config, memory, sessions, tokens) lives here:
+# mount the customer's disk on it.
+ENV MERCURY_HOME=/data \
+    MERCURY_CLOUD_ENABLED=true \
+    DEFAULT_PROVIDER=mercuryCloud \
+    NODE_ENV=production
+VOLUME /data
+
+COPY --chown=mercury:mercury docker/entrypoint.sh /usr/local/bin/mercury-hosted
+ENTRYPOINT ["tini", "--", "/usr/local/bin/mercury-hosted"]
