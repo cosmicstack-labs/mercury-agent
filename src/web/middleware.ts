@@ -7,6 +7,7 @@ import { readRemoteSettings } from '../security/remote-settings.js';
 import { ipAllowed } from '../security/ip-match.js';
 import { hostAllowsPlainHttp } from '../security/tunnel.js';
 import { audit } from '../security/audit.js';
+import { matchBridgeRoute } from '../cloud/bridge-allowlist.js';
 import { loadConfig } from '../utils/config.js';
 import { logger } from '../utils/logger.js';
 
@@ -15,7 +16,25 @@ const PUBLIC_PATHS = new Set(['/login', '/login/once', '/api/auth/login', '/api/
 export type Principal =
   | { kind: 'session'; key: string; via: 'cookie' | 'bearer' }
   | { kind: 'attach' }
-  | { kind: 'device'; deviceId: string; deviceName: string; viaCookie?: boolean };
+  | { kind: 'device'; deviceId: string; deviceName: string; viaCookie?: boolean }
+  | { kind: 'cloud' };
+
+/**
+ * Mercury Cloud, calling routes through its bridge on the agent's own
+ * WebSocket (src/cloud/bridge.ts), never over HTTP. The bridge runs the
+ * request through the whole app with this key in the Hono env, which an HTTP
+ * request can't carry: a Symbol only in-process code holds.
+ */
+const CLOUD_CALLER = Symbol('mercury-cloud-caller');
+
+/** The env for a request Mercury Cloud makes through the bridge (and only the bridge). */
+export function cloudCallerEnv(): Record<symbol, true> {
+  return { [CLOUD_CALLER]: true };
+}
+
+function isCloudCall(c: Context): boolean {
+  return (c.env as Record<symbol, unknown> | undefined)?.[CLOUD_CALLER] === true;
+}
 
 const origins = new WeakMap<Request, RequestOrigin>();
 /** The one public plugin path: a renderer's HTML (see the guard below). */
@@ -64,6 +83,7 @@ export function authenticateRequest(c: Context): Principal | null {
 }
 
 function resolvePrincipal(c: Context): Principal | null {
+  if (isCloudCall(c)) return { kind: 'cloud' };
   const cookieToken = getCookie(c, getSessionCookieName());
   if (cookieToken && validateSession(cookieToken)) return { kind: 'session', key: sessionKey(cookieToken), via: 'cookie' };
   // A browser signed in with a device token keeps that token as its cookie,
@@ -98,13 +118,13 @@ export function principalOf(c: Context): Principal | null {
 /** "device:<id>" / "session:<key>" / "attach": who to close streams for, who an approval is for. */
 export function principalKey(p: Principal | null): string | null {
   if (!p) return null;
-  return p.kind === 'device' ? `device:${p.deviceId}` : p.kind === 'session' ? `session:${p.key}` : 'attach';
+  return p.kind === 'device' ? `device:${p.deviceId}` : p.kind === 'session' ? `session:${p.key}` : p.kind === 'cloud' ? 'cloud' : 'attach';
 }
 
 /** A name for the security log and approval questions. */
 export function principalLabel(p: Principal | null): string {
   if (!p) return 'someone';
-  return p.kind === 'device' ? p.deviceName : p.kind === 'session' ? 'a browser' : 'this computer';
+  return p.kind === 'device' ? p.deviceName : p.kind === 'session' ? 'a browser' : p.kind === 'cloud' ? 'Mercury Cloud' : 'this computer';
 }
 
 /**
@@ -179,6 +199,15 @@ export async function authGuard(c: Context, next: Next) {
   const path = new URL(c.req.url).pathname;
   const origin = originOf(c);
   const api = path.startsWith('/api/');
+
+  // Mercury Cloud's bridge isn't an HTTP caller: the remote-access switch and
+  // address rules don't apply (the bridge has its own switch, cloud.bridge,
+  // and its own route list). Every route check still treats it as remote.
+  if (isCloudCall(c)) {
+    // The bridge checks its route list first; checked again here so nothing else in-process can widen it.
+    if (!api || !matchBridgeRoute(c.req.method, path)) return c.json({ error: 'Mercury Cloud can\'t use this on your agent.', notAllowed: true }, 403);
+    return next();
+  }
 
   // DNS rebinding: a request straight to this machine must name this machine.
   // (Through a tunnel the Host is its public name; that's what `proxied` covers.)

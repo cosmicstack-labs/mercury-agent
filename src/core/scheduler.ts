@@ -215,9 +215,29 @@ export class Scheduler {
     this.delayedTasks.set(manifest.id, timer);
   }
 
-  private async runTask(id: string): Promise<void> {
+  /**
+   * Run a schedule once, now, because the owner asked (Run now in Mercury
+   * Cloud or the dashboard). A recurring schedule keeps its times; a one-shot
+   * is used up, as if its time had come. A paused schedule runs too: pausing
+   * stops its clock, not the owner.
+   */
+  runNow(id: string): 'started' | 'running' | 'missing' {
     const manifest = this.taskManifests.get(id);
-    if (!manifest || manifest.paused || manifest.lastRun?.status === 'running') return;
+    if (!manifest) return 'missing';
+    if (manifest.lastRun?.status === 'running') return 'running';
+    const timer = this.delayedTasks.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      this.delayedTasks.delete(id);
+    }
+    // runTask marks the run as running before its first await, so callers see it at once.
+    void this.runTask(id, true).catch((err) => logger.error({ err, task: id }, 'Could not persist scheduled run'));
+    return 'started';
+  }
+
+  private async runTask(id: string, byOwner = false): Promise<void> {
+    const manifest = this.taskManifests.get(id);
+    if (!manifest || (manifest.paused && !byOwner) || manifest.lastRun?.status === 'running') return;
     const runId = randomUUID();
     manifest.lastRun = { id: runId, status: 'running', startedAt: new Date().toISOString() };
     // Fail closed: no handler runs unless the intent is durable first.

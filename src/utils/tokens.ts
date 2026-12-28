@@ -34,6 +34,8 @@ export interface TokenLogEntry {
   totalTokens: number;
   channelType: string;
   agentId?: string;
+  /** The bot (BotManifest.id) whose turn spent these tokens, for bot turns. */
+  botId?: string;
   /** Cache-hit input tokens, when the caller knows the split. */
   cachedInputTokens?: number;
   /** Full-rate input tokens, when the caller knows the split. */
@@ -226,6 +228,10 @@ export class TokenBudget {
         tokensOut: entry.outputTokens,
         costCredits: 0,
         timestamp: new Date(entry.timestamp).toISOString(),
+        // Where the tokens went, for Cloud's usage page. An older Cloud ignores these.
+        ...(entry.cachedInputTokens !== undefined ? { cachedTokensIn: entry.cachedInputTokens } : {}),
+        ...(entry.botId ? { botId: entry.botId } : {}),
+        channel: entry.channelType,
       }),
     });
 
@@ -418,6 +424,7 @@ export class TokenBudget {
       outputTokens,
       totalTokens,
       channelType: typeof entry.channelType === 'string' && entry.channelType ? entry.channelType : 'unknown',
+      ...(typeof entry.botId === 'string' && entry.botId ? { botId: entry.botId } : {}),
       ...(cachedInputTokens !== undefined ? { cachedInputTokens } : {}),
       ...(noCacheInputTokens !== undefined ? { noCacheInputTokens } : {}),
       ...(countedTokens !== undefined ? { countedTokens } : {}),

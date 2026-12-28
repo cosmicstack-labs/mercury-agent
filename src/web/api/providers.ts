@@ -1,4 +1,5 @@
 import { requireOwner } from '../owner-gate.js';
+import { principalOf } from '../middleware.js';
 import { Hono } from 'hono';
 import { getActiveProviders, isProviderConfigured, loadConfig, saveConfig, type MercuryConfig, type ProviderConfig, type ProviderName, type ProviderRouting } from '../../utils/config.js';
 import { PROVIDER_META, validateApiKey, validateBaseUrl, validateModelName } from '../../providers/provider-meta.js';
@@ -202,6 +203,11 @@ providers.post('/api/providers/:name/check', async (c) => {
   const name = c.req.param('name');
   if (!isName(name)) return c.json({ ok: false, error: 'Unknown provider' }, 400);
   const body = (await c.req.json().catch(() => ({}))) as { apiKey?: unknown; baseUrl?: unknown };
+  // Mercury Cloud lists the models of what is saved, nothing more: it never
+  // sends a key, and never points this computer at another address.
+  if (principalOf(c)?.kind === 'cloud' && (body.apiKey !== undefined || body.baseUrl !== undefined)) {
+    return c.json({ ok: false, error: 'Mercury Cloud can check only the saved settings. Change keys and addresses on this computer.' }, 403);
+  }
   const config = loadConfig();
   const pc = draft(config.providers[name], body, { forCheck: true });
   const issues = PROVIDER_META[name].signInOnly ? [] : problems(name, pc, body);
@@ -274,6 +280,12 @@ providers.post('/api/providers/:name', async (c) => {
   const name = c.req.param('name');
   if (!isName(name)) return c.json({ error: 'Unknown provider' }, 400);
   const body = (await c.req.json().catch(() => ({}))) as { apiKey?: unknown; baseUrl?: unknown; model?: unknown; enabled?: unknown; routing?: unknown };
+  // Mercury Cloud turns a provider on or off, picks its model and OpenRouter's routing:
+  // keys and server addresses are set on this computer, never sent through Cloud.
+  if (principalOf(c)?.kind === 'cloud') {
+    const other = Object.keys(body).find((key) => key !== 'enabled' && key !== 'model' && key !== 'routing');
+    if (other) return c.json({ error: 'Mercury Cloud can turn a provider on or off and choose its model and routing. Set keys and addresses in Mercury on this computer.', field: other, notAllowed: true }, 403);
+  }
   const config = loadConfig();
   const p = config.providers[name];
   const meta = PROVIDER_META[name];

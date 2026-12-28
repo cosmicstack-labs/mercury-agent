@@ -224,3 +224,34 @@ describe('TokenBudget cache weighting (tokens.cachedWeight)', () => {
     expect(budget.getCacheSplitText()).toBe('');
   });
 });
+
+describe('TokenBudget usage sync to Mercury Cloud', () => {
+  beforeEach(() => {
+    mercuryHome = mkdtempSync(join(tmpdir(), 'mercury-token-test-'));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (mercuryHome) rmSync(mercuryHome, { recursive: true, force: true });
+  });
+
+  it('sends cached tokens, the bot and the channel with each record', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
+    const budget = new TokenBudget({
+      tokens: { dailyBudget: 1_000_000 },
+      cloud: { enabled: true, jwt: 'jwt-1', agentId: 'agent-1', apiUrl: 'https://cloud.test' },
+    } as unknown as MercuryConfig);
+
+    budget.recordUsage({ provider: 'anthropic', model: 'claude-sonnet-4-5', inputTokens: 1000, outputTokens: 200, totalTokens: 1200, cachedInputTokens: 800, channelType: 'bot', botId: 'researcher' });
+    budget.recordUsage({ provider: 'openai', model: 'gpt-5', inputTokens: 10, outputTokens: 5, totalTokens: 15, channelType: 'telegram' });
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(fetchMock.mock.calls[0][0]).toBe('https://cloud.test/v1/agents/agent-1/usage/sync');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({ model: 'anthropic:claude-sonnet-4-5', tokensIn: 1000, tokensOut: 200, cachedTokensIn: 800, botId: 'researcher', channel: 'bot' });
+    const second = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(second).toMatchObject({ channel: 'telegram' });
+    expect(second).not.toHaveProperty('cachedTokensIn');
+    expect(second).not.toHaveProperty('botId');
+  });
+});

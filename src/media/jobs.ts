@@ -147,8 +147,12 @@ export class MediaJobs {
   }
 
   /** Newest first; a chat's own, or every chat's. */
+  /**
+   * Newest first, for one chat: by its channel id, or by its session (a
+   * Mercury Cloud chat gives each message its own channel id).
+   */
   list(chat?: Pick<ChatTarget, 'channelId'>, limit = 10): MediaJob[] {
-    return [...this.load()].reverse().filter((j) => !chat || j.chat.channelId === chat.channelId).slice(0, limit);
+    return [...this.load()].reverse().filter((j) => !chat || j.chat.channelId === chat.channelId || j.chat.sessionId === chat.channelId).slice(0, limit);
   }
 
   /** Test hook: wait for running jobs to settle. */

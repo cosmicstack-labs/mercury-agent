@@ -101,6 +101,13 @@ export class WebChannel extends BaseChannel {
   private stepCounter: Map<string, number> = new Map();
   private cloudEventHandlers: Map<string, CloudEventHandler> = new Map();
   private cloudRequestSessions = new Map<string, string>();
+  /**
+   * Background media (video, song) still being made for a Cloud request, by
+   * target. Its media_ready comes after the turn's text_done, so the request's
+   * Cloud handler is kept until the last one lands.
+   */
+  private cloudPendingMedia = new Map<string, number>();
+  private cloudTurnEnded = new Set<string>();
   private permissionModes = new Map<string, 'allow-all' | 'ask-me'>();
   private bypassPermissions = false;
   private restrictUser = false;
@@ -355,8 +362,9 @@ export class WebChannel extends BaseChannel {
       if (cloudHandler) {
         delivered = cloudHandler(event);
         if (delivered && (event.type === 'text_done' || event.type === 'error')) {
-          this.cloudEventHandlers.delete(targetId);
-          this.cloudRequestSessions.delete(targetId);
+          // Keep it while background media for this request is still coming.
+          if ((this.cloudPendingMedia.get(targetId) ?? 0) > 0) this.cloudTurnEnded.add(targetId);
+          else this.releaseCloudHandler(targetId);
         }
       }
     }
@@ -655,10 +663,17 @@ export class WebChannel extends BaseChannel {
    */
   sendMediaReady(text: string, artifacts: unknown[], targetId?: string, jobId?: string): void {
     this.broadcast({ type: 'media_ready', data: { text, artifacts, targetId, ...(jobId ? { jobId } : {}) } });
+    if (targetId && this.cloudPendingMedia.has(targetId)) {
+      const left = (this.cloudPendingMedia.get(targetId) ?? 1) - 1;
+      if (left > 0) this.cloudPendingMedia.set(targetId, left);
+      else if (this.cloudTurnEnded.has(targetId)) this.releaseCloudHandler(targetId);
+      else this.cloudPendingMedia.delete(targetId);
+    }
   }
 
   /** A video or song started in the background: a screen holds a placeholder for it until media_ready. */
   sendMediaPending(job: { id: string; kind: string; prompt: string; createdAt: number; aspect?: string }, targetId: string): void {
+    if (this.cloudEventHandlers.has(targetId)) this.cloudPendingMedia.set(targetId, (this.cloudPendingMedia.get(targetId) ?? 0) + 1);
     this.broadcast({ type: 'media_pending', data: { jobId: job.id, kind: job.kind, prompt: job.prompt.slice(0, 200), startedAt: job.createdAt, ...(job.aspect ? { aspect: job.aspect } : {}), targetId } });
   }
 
@@ -756,10 +771,17 @@ export class WebChannel extends BaseChannel {
     this.emit(msg);
   }
 
-  emitCloudMessage(content: string, requestId: string, sessionId: string, externalConversationId: string, messageId: string | undefined, onEvent: CloudEventHandler): void {
+  emitCloudMessage(content: string, requestId: string, sessionId: string, externalConversationId: string, messageId: string | undefined, onEvent: CloudEventHandler, attachments?: ChannelAttachment[], scope?: { media?: { kind: 'image' | 'video' | 'music'; aspect?: string } }): void {
     this.cloudEventHandlers.set(requestId, onEvent);
     this.cloudRequestSessions.set(requestId, sessionId);
-    this.emitMessageInThread(content, requestId, sessionId, requestId, externalConversationId, messageId);
+    this.emitMessageInThread(content, requestId, sessionId, requestId, externalConversationId, messageId, attachments?.length ? attachments : undefined, scope?.media ? { media: scope.media } : undefined);
+  }
+
+  private releaseCloudHandler(targetId: string): void {
+    this.cloudEventHandlers.delete(targetId);
+    this.cloudRequestSessions.delete(targetId);
+    this.cloudPendingMedia.delete(targetId);
+    this.cloudTurnEnded.delete(targetId);
   }
 
   hasCloudEventHandler(requestId: string): boolean {

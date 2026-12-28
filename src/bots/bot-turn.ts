@@ -725,6 +725,7 @@ async function runBotTurnInScope(input: BotTurnInput): Promise<BotTurnOutput> {
       totalTokens: tokensIn + tokensOut,
       cachedInputTokens: tokensCached,
       channelType: 'bot',
+      botId: manifest.id,
     });
 
     emit({ kind: 'turn-end', stepIndex, label: outcome === 'none' && expects === 'work' ? 'completed — no deliverable' : 'completed', status: 'done' });
@@ -778,6 +779,7 @@ function governedFailure(
     totalTokens: base.tokensIn + base.tokensOut,
     cachedInputTokens: base.tokensCached,
     channelType: 'bot',
+    botId: input.manifest.id,
   });
   emit({ kind: 'turn-end', stepIndex, label: `stopped — ${what}`, status: 'error' });
   return {

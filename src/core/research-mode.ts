@@ -15,6 +15,12 @@ export class ResearchMode {
   private topic: string | null = null;
   /** The chat it was switched on for; null = whichever message comes next. */
   private armedFor: string | null = null;
+  /**
+   * The canonical session it was armed in, when known. A Mercury Cloud chat
+   * gives each message its own channel id, so `armedFor` alone would never
+   * match the next message there; the session does.
+   */
+  private armedSession: string | null = null;
   private planFirst = false;
   /**
    * Runs going now, one per chat (ADR-037: chats run at once, so two can be
@@ -51,10 +57,11 @@ export class ResearchMode {
     return this.state === 'on' || this.run !== null;
   }
 
-  setOn(topic?: string, opts: { sessionId?: string; planFirst?: boolean } = {}): void {
+  setOn(topic?: string, opts: { sessionId?: string; canonicalSessionId?: string; planFirst?: boolean } = {}): void {
     this.state = 'on';
     this.topic = topic || null;
     this.armedFor = opts.sessionId ?? null;
+    this.armedSession = opts.canonicalSessionId ?? null;
     this.planFirst = !!opts.planFirst;
     logger.info({ topic: this.topic, sessionId: this.armedFor, planFirst: this.planFirst }, 'Research mode: on');
   }
@@ -64,6 +71,7 @@ export class ResearchMode {
     this.state = 'off';
     this.topic = null;
     this.armedFor = null;
+    this.armedSession = null;
     this.planFirst = false;
     logger.info('Research mode: off');
   }
@@ -75,9 +83,15 @@ export class ResearchMode {
     return this.state;
   }
 
-  /** Is research switched on for this chat's next message? */
-  armedForSession(sessionId: string): boolean {
-    return this.state === 'on' && (this.armedFor === null || this.armedFor === sessionId);
+  /**
+   * Is research switched on for this chat's next message? `sessionId` is the
+   * chat's channel id, or its canonical session id; `canonicalSessionId` is the
+   * message's canonical session, when known.
+   */
+  armedForSession(sessionId: string, canonicalSessionId?: string): boolean {
+    if (this.state !== 'on') return false;
+    if (this.armedFor === null || this.armedFor === sessionId) return true;
+    return this.armedSession !== null && (this.armedSession === sessionId || this.armedSession === canonicalSessionId);
   }
 
   isPlanFirst(): boolean {

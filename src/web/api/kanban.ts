@@ -405,7 +405,16 @@ app.post('/api/boards/:id/cards/bulk', async (c: any) => {
 // Update card
 app.patch('/api/boards/:boardId/cards/:cardId', async (c: any) => {
   if (!boardManager) return c.json({ error: 'Not available' }, 400);
-  const body = await c.req.json();
+  let body = await c.req.json();
+  // Mercury Cloud edits what a card asks and how urgent it is; status, results
+  // and attachments (host paths) are the agent's to set.
+  if (principalOf(c)?.kind === 'cloud') {
+    const patch: { task?: string; priority?: 'low' | 'normal' | 'high' } = {};
+    if (typeof body?.task === 'string' && body.task.trim()) patch.task = body.task.trim().slice(0, 8000);
+    if (body?.priority === 'low' || body?.priority === 'normal' || body?.priority === 'high') patch.priority = body.priority;
+    if (!patch.task && !patch.priority) return c.json({ error: 'Mercury Cloud can change a card\'s task and priority.' }, 400);
+    body = patch;
+  }
   const card = boardManager.updateCard(c.req.param('boardId'), c.req.param('cardId'), body);
   if (!card) return c.json({ error: 'Card not found' }, 404);
   return c.json({ ok: true, card: normalizeCard(card) });
