@@ -6,9 +6,9 @@ import { openFolder, tildify } from '../../bots/open-folder.js';
 import type { Context } from 'hono';
 import { readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import type { BotManager } from '../../bots/bot-manager.js';
-import type { BotManifest } from '../../bots/types.js';
+import type { BotManifest, BotPermissionsFile } from '../../bots/types.js';
 import { PERMISSION_TIERS, tierPermissionsFile, isPermissionTier, type PermissionTier } from '../../bots/permission-tiers.js';
-import { buildBotBundle, importBotBundle } from '../../bots/bundle.js';
+import { buildBotBundle, importBotBundle, type BotBundle } from '../../bots/bundle.js';
 import { assertValidBotId, isValidCronExpression } from '../../bots/store.js';
 import { decodeAvatarInput, detectImage } from '../../bots/avatar.js';
 import { storeInlineAttachments } from './uploads.js';
@@ -314,13 +314,13 @@ app.get('/api/bots/tiers', (c) => {
 // Import a shared bundle (bots start disabled — review before enabling).
 app.post('/api/bots/import', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
-  const bundle = await c.req.json().catch(() => null) as any;
-  if (!bundle) return c.json({ error: 'Invalid JSON body' }, 400);
+  const bundle = await c.req.json<unknown>().catch(() => null);
+  if (!isObject(bundle)) return c.json({ error: 'Invalid JSON body' }, 400);
   // A bundle brings its own permissions and schedules.
   const importWait = requireOwner(c, { id: 'bots.import', title: 'Import bots (with their own permissions and schedules)' });
   if (importWait) return importWait;
   try {
-    const report = importBotBundle(botManager.store, bundle, c.req.query('overwrite') === '1' ? { overwrite: true } : {});
+    const report = importBotBundle(botManager.store, bundle as unknown as BotBundle, c.req.query('overwrite') === '1' ? { overwrite: true } : {});
     for (const created of report.created) botManager.invalidateRuntime(created);
     return c.json({ report });
   } catch (err) {
@@ -394,19 +394,24 @@ app.patch('/api/bots/:id', async (c) => {
   }
 });
 
+interface MessageBody { message?: unknown; from?: unknown; attachments?: unknown }
+
 // Message a bot (durable enqueue; returns the job id immediately)
 app.post('/api/bots/:id/message', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
-  const body = await c.req.json().catch(() => null) as
-    { message?: string; from?: string; attachments?: unknown } | null;
+  const body = await c.req.json<MessageBody>().catch(() => null);
+  const text = body?.message ?? '';
+  const from = body?.from ?? undefined;
+  if (typeof text !== 'string') return c.json({ error: 'message must be text' }, 400);
+  if (from !== undefined && typeof from !== 'string') return c.json({ error: 'from must be text' }, 400);
 
   // Bytes on the wire, written before the job exists: the queue stores paths, and a
   // bot turn reads them exactly like a channel attachment.
   const upload = storeInlineAttachments(body?.attachments);
   if (!upload.ok) return c.json({ error: upload.error }, 400);
 
-  const message = body?.message?.trim() ?? '';
+  const message = text.trim();
   if (!message && upload.attachments.length === 0) {
     for (const a of upload.attachments) rmSync(a.path, { force: true });
     return c.json({ error: 'message is required' }, 400);
@@ -415,7 +420,7 @@ app.post('/api/bots/:id/message', async (c) => {
   const result = botManager.enqueue(id, {
     trigger: 'api',
     prompt: message,
-    fromBot: body?.from,
+    fromBot: from,
     attachments: upload.attachments.length > 0 ? upload.attachments : undefined,
   });
   if (!result.accepted) {
@@ -532,11 +537,15 @@ app.post('/api/bots/:id/autocrew', (c) => {
   return c.json({ accepted: true, status: 'building' }, 202);
 });
 
+interface RunBody { routine?: unknown }
+
 // Fire a routine now (body { routine }) or send a bare wake turn
 app.post('/api/bots/:id/run', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
-  const body = await c.req.json().catch(() => null) as { routine?: string } | null;
-  const result = botManager.runNow(c.req.param('id'), body?.routine);
+  const body = await c.req.json<RunBody>().catch(() => null);
+  const routine = body?.routine ?? undefined;
+  if (routine !== undefined && typeof routine !== 'string') return c.json({ error: 'routine must be text' }, 400);
+  const result = botManager.runNow(c.req.param('id'), routine);
   if (!result.accepted) return c.json(result, result.reasonCode === 'routine_unknown' ? 404 : 409);
   return c.json({ ...result, status: 'accepted' }, 202);
 });
@@ -661,22 +670,27 @@ app.get('/api/bots/:id/permissions', (c) => {
   return c.json({ permissions: botManager.store.readPermissions(id) });
 });
 
+interface PermissionsBody { tier?: unknown; permissions?: unknown }
+
 app.put('/api/bots/:id/permissions', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   if (!botManager.store.exists(id)) return c.json({ error: 'Bot not found' }, 404);
-  const body = await c.req.json().catch(() => null) as { tier?: string; permissions?: any } | null;
-  const permWait = body?.permissions !== undefined
-    ? requireOwner(c, { id: `bots.permissions:${c.req.param('id')}`, title: `Rewrite the permissions of the bot “${c.req.param('id')}”` })
-    : gateTier(c, body?.tier, c.req.param('id'));
-  if (permWait) return permWait;
+  const body = await c.req.json<PermissionsBody>().catch(() => null);
   if (!body) return c.json({ error: 'Invalid JSON body' }, 400);
+  const { tier, permissions } = body;
+  if (tier !== undefined && typeof tier !== 'string') return c.json({ error: 'tier must be text' }, 400);
+  if (tier !== undefined && !isPermissionTier(tier)) return c.json({ error: `Unknown permission tier: ${tier}` }, 400);
+  if (permissions !== undefined && !isObject(permissions)) return c.json({ error: 'permissions must be an object' }, 400);
+  const permWait = permissions !== undefined
+    ? requireOwner(c, { id: `bots.permissions:${c.req.param('id')}`, title: `Rewrite the permissions of the bot “${c.req.param('id')}”` })
+    : gateTier(c, tier, c.req.param('id'));
+  if (permWait) return permWait;
   try {
-    if (body.tier !== undefined) {
-      if (!isPermissionTier(body.tier)) return c.json({ error: `Unknown permission tier: ${body.tier}` }, 400);
-      botManager.store.writePermissions(id, tierPermissionsFile(body.tier as PermissionTier));
-    } else if (body.permissions !== undefined) {
-      botManager.store.writePermissions(id, body.permissions);
+    if (tier !== undefined) {
+      botManager.store.writePermissions(id, tierPermissionsFile(tier));
+    } else if (permissions !== undefined) {
+      botManager.store.writePermissions(id, permissions as BotPermissionsFile);
     } else {
       return c.json({ error: 'Supply tier or permissions' }, 400);
     }
@@ -844,9 +858,9 @@ app.post('/api/bots/:id/hooks/:hook', async (c) => {
   }
   let text: string;
   if (contentTypeIsJson(c.req.header('content-type'))) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<unknown>().catch(() => null);
     if (!body) return c.json({ error: 'Invalid JSON body' }, 400);
-    text = typeof body.text === 'string' ? body.text : JSON.stringify(body);
+    text = isObject(body) && typeof body.text === 'string' ? body.text : JSON.stringify(body);
   } else {
     text = await c.req.text();
   }
