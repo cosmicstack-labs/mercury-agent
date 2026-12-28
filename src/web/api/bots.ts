@@ -156,8 +156,8 @@ app.post('/api/bots', async (c) => {
     // Routines in the new bot.yaml start now, not at the next restart.
     botManager.reconcileRoutines();
     return c.json({ bot: manifest }, 201);
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Failed to create bot' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Failed to create bot' }, 400);
   }
 });
 
@@ -296,8 +296,8 @@ app.post('/api/bots/import', async (c) => {
     const report = importBotBundle(botManager.store, bundle, c.req.query('overwrite') === '1' ? { overwrite: true } : {});
     for (const created of report.created) botManager.invalidateRuntime(created);
     return c.json({ report });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Invalid bundle' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Invalid bundle' }, 400);
   }
 });
 
@@ -362,8 +362,8 @@ app.patch('/api/bots/:id', async (c) => {
     // until some unrelated roster change happened — the edit looked like it had not been applied.
     broadcastRoster();
     return c.json({ bot: updated });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Failed to update bot' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Failed to update bot' }, 400);
   }
 });
 
@@ -441,8 +441,8 @@ app.post('/api/bots/:id/enable', (c) => {
   try {
     botManager.setEnabled(c.req.param('id'), true);
     return c.json({ ok: true });
-  } catch (err: any) {
-    return c.json({ error: err?.message }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message }, 400);
   }
 });
 
@@ -451,8 +451,8 @@ app.post('/api/bots/:id/disable', (c) => {
   try {
     botManager.setEnabled(c.req.param('id'), false);
     return c.json({ ok: true });
-  } catch (err: any) {
-    return c.json({ error: err?.message }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message }, 400);
   }
 });
 
@@ -467,8 +467,8 @@ app.post('/api/bots/:id/start', (c) => {
   try {
     const result = botManager.start(c.req.param('id'));
     return c.json({ ok: true, resumed: result.resumed, message: result.resumed > 0 ? `Resumed ${result.resumed} held job(s)` : 'Nothing held — bot is ready' });
-  } catch (err: any) {
-    return c.json({ error: err?.message }, 404);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message }, 404);
   }
 });
 
@@ -564,8 +564,8 @@ app.put('/api/bots/:id/persona', async (c) => {
     botManager.store.writePersona(c.req.param('id'), body.persona);
     botManager.invalidateRuntime(c.req.param('id'));
     return c.json({ ok: true });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Bot not found' }, 404);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Bot not found' }, 404);
   }
 });
 
@@ -611,8 +611,8 @@ app.put('/api/bots/:id/avatar', async (c) => {
     // changed without another request.
     broadcastRoster();
     return c.json({ ok: true, mime: avatar.mime, bytes: avatar.bytes.length });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Could not store the avatar' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Could not store the avatar' }, 400);
   }
 });
 
@@ -657,8 +657,8 @@ app.put('/api/bots/:id/permissions', async (c) => {
     }
     botManager.invalidateRuntime(id);
     return c.json({ permissions: botManager.store.readPermissions(id) });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Invalid permissions document' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Invalid permissions document' }, 400);
   }
 });
 
@@ -676,8 +676,8 @@ app.get('/api/bots/:id/bundle', (c) => {
         'Content-Disposition': `attachment; filename="${id}-bundle.json"`,
       },
     });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Failed to build bundle' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Failed to build bundle' }, 400);
   }
 });
 
@@ -798,8 +798,8 @@ app.delete('/api/bots/:id', (c) => {
     botManager.store.delete(id);
     botManager.invalidateRuntime(id);
     return c.json({ ok: true });
-  } catch (err: any) {
-    return c.json({ error: err?.message }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message }, 400);
   }
 });
 
