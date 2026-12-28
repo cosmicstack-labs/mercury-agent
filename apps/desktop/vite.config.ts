@@ -14,6 +14,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
+  // Mercury Cloud serves this same app under /app (MERCURY_APP_BASE=/app/).
+  base: process.env.MERCURY_APP_BASE || "/",
   plugins: [react()],
   clearScreen: false,
   resolve: {

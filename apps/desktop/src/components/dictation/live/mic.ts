@@ -1,4 +1,5 @@
 import { Pcm16Framer, toMono } from "./pcm";
+import { asset } from "~/lib/asset";
 
 /**
  * The microphone for live dictation: echo-cancelled, noise-suppressed, gain
@@ -15,7 +16,7 @@ export interface MicCapture {
   stop(): void;
 }
 
-const WORKLET_URL = "/pcm-capture-worklet.js";
+const WORKLET_URL = asset("pcm-capture-worklet.js");
 
 export async function startMic(onFrame: (frame: Int16Array) => void): Promise<MicCapture> {
   if (!navigator.mediaDevices?.getUserMedia) {

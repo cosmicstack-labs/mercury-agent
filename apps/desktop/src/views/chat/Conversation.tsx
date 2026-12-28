@@ -106,7 +106,7 @@ export function Conversation({ header, empty, composer }: { header: ReactNode; e
 
   return (
     <section className="flex min-w-0 flex-1 flex-col">
-      <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-line px-4" data-tauri-drag-region>
+      <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-line px-2 md:px-4" data-tauri-drag-region>
         <div className="flex min-w-0 flex-1 items-center gap-3">{header}</div>
         <StateLabel state={agent} detail={liveStep ? (liveStep.title || liveStep.tool) : step?.tool || undefined} />
       </header>
@@ -126,7 +126,7 @@ export function Conversation({ header, empty, composer }: { header: ReactNode; e
             is taller than the window, justify-center pushes its top under the
             header where it can't be scrolled to. Auto margins collapse instead. */}
         {isEmpty ? <div className="m-auto flex w-full justify-center py-8">{empty}</div> : (
-          <div ref={content} className="mx-auto flex w-full min-w-0 max-w-[780px] flex-col gap-7 px-8 py-8 [&>*]:min-w-0">
+          <div ref={content} className="mx-auto flex w-full min-w-0 max-w-[780px] flex-col gap-7 px-4 py-6 md:px-8 md:py-8 [&>*]:min-w-0">
             {loading && messages.length === 0 && <ThinkingDots label="Loading" />}
             {hiddenCount > 0 && (
               <button onClick={loadEarlier} className="self-center rounded-full border border-line px-3 py-1 text-xs text-ink3 hover:text-ink">

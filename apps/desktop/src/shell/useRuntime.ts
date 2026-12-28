@@ -5,6 +5,8 @@ import type { HealthInfo } from "~/api/types";
 import { checkCompat, type Compat } from "./compat";
 import { credentialFor, type Connection } from "./connections";
 import { desktop } from "./tauri";
+import { cloudAgentId } from "./cloud";
+import { http } from "~/api/client";
 
 /**
  * Bring one connection to life: resolve its credential, point the API
@@ -59,7 +61,9 @@ export function useRuntime(connection: Connection, onUnauthorized: () => void): 
         // Local runtimes are asked from the native side: works even before CORS existed.
         const health: HealthInfo = connection.kind === "local"
           ? ((await desktop.probeLocalHealth(portOf(connection.baseUrl))) as unknown as HealthInfo)
-          : await api.health.probe(connection.baseUrl, token);
+          : cloudAgentId(connection.baseUrl)
+            ? await http.get<HealthInfo>("/api/health")
+            : await api.health.probe(connection.baseUrl, token);
         if (cancelled) return;
         const compat = checkCompat(health.apiVersion);
         if (!compat.ok) { setStatus({ phase: "incompatible", compat, health }); return; }

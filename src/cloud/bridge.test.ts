@@ -111,8 +111,18 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('POST', '/api/brain/quarantine/q1/restore')).toBeNull();
   });
 
+  it('opens chat to the app at Cloud, never uploads or another thread shape', () => {
+    expect(matchBridgeRoute('POST', '/api/chat/send')).toMatchObject({ area: 'chat' });
+    expect(matchBridgeRoute('GET', '/api/chat/events')).toMatchObject({ area: 'chat', stream: true });
+    expect(matchBridgeRoute('GET', '/api/chat/threads/0b0c8a52-3f2e-4c1a-9d7e-1f2a3b4c5d6e')).toMatchObject({ area: 'chat' });
+    expect(matchBridgeRoute('GET', '/api/chat/threads/not-a-uuid')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/chat/uploads/2026-12/a.png')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/chat/favicon')).toBeNull();
+    expect(matchBridgeRoute('GET', '/api/health')).toMatchObject({ area: 'chat' });
+  });
+
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
-    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards', 'plugins', 'voice', 'channels', 'spotify', 'google', 'brain'] });
+    expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards', 'plugins', 'voice', 'channels', 'spotify', 'google', 'brain', 'chat'] });
     mode = 'off';
     expect(bridgeCapabilities()).toMatchObject({ mode: 'off', areas: [] });
   });

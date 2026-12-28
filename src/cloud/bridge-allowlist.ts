@@ -15,7 +15,7 @@
 export type BridgeMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A group of routes Cloud turns on together, reported in agent.state (bridge.areas). */
-export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards' | 'plugins' | 'voice' | 'channels' | 'spotify' | 'google' | 'brain';
+export type BridgeArea = 'status' | 'budget' | 'research' | 'artifacts' | 'media' | 'bots' | 'settings' | 'schedules' | 'tasks' | 'boards' | 'plugins' | 'voice' | 'channels' | 'spotify' | 'google' | 'brain' | 'chat';
 
 export interface BridgeRoute {
   method: BridgeMethod;
@@ -205,6 +205,34 @@ export const BRIDGE_ROUTES: readonly BridgeRoute[] = [
   { method: 'GET', path: '/api/brain/persons/:person/memories', area: 'brain' },
   { method: 'POST', path: '/api/brain/persons/:person/merge', area: 'brain' },
   { method: 'GET', path: '/api/brain/graph/v2', area: 'brain' },
+  // The app at Mercury Cloud's /app (the desktop app's own screens, in a
+  // browser): which agent this is and its API version, then chat itself.
+  // Sending, stopping and answering a permission prompt are what Cloud's chat
+  // already does over agent.command; these are the same actions as API calls.
+  // Not listed: uploads (attachments) and the favicon fetcher.
+  { method: 'GET', path: '/api/health', area: 'chat' },
+  { method: 'GET', path: '/api/chat/events', area: 'chat', stream: true },
+  { method: 'GET', path: '/api/chat/commands', area: 'chat' },
+  { method: 'GET', path: '/api/chat/running', area: 'chat' },
+  { method: 'GET', path: '/api/chat/models', area: 'chat' },
+  { method: 'GET', path: '/api/chat/threads', area: 'chat' },
+  { method: 'POST', path: '/api/chat/threads', area: 'chat' },
+  { method: 'GET', path: '/api/chat/threads/:uuid', area: 'chat' },
+  { method: 'GET', path: '/api/chat/threads/:uuid/live', area: 'chat' },
+  { method: 'PUT', path: '/api/chat/threads/:uuid/title', area: 'chat' },
+  { method: 'POST', path: '/api/chat/threads/:uuid/delete', area: 'chat' },
+  { method: 'POST', path: '/api/chat/threads/:uuid/save', area: 'chat' },
+  { method: 'POST', path: '/api/chat/threads/:uuid/undo', area: 'chat' },
+  { method: 'POST', path: '/api/chat/threads/:uuid/queue/first', area: 'chat' },
+  { method: 'POST', path: '/api/chat/send', area: 'chat' },
+  { method: 'POST', path: '/api/chat/stop', area: 'chat' },
+  { method: 'POST', path: '/api/chat/permission/:id', area: 'chat' },
+  { method: 'POST', path: '/api/chat/effort', area: 'chat' },
+  { method: 'POST', path: '/api/chat/models/switch', area: 'chat' },
+  { method: 'POST', path: '/api/chat/models/prefs', area: 'chat' },
+  { method: 'PUT', path: '/api/chat/concurrency', area: 'chat' },
+  { method: 'GET', path: '/api/suggestions', area: 'chat' },
+  { method: 'POST', path: '/api/suggestions/:id/used', area: 'chat' },
 ];
 
 /** A `:param` matches one path segment of ordinary characters, never a slash or "..". */
