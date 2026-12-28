@@ -476,7 +476,7 @@ export function getDefaultConfig(): MercuryConfig {
         name: 'mercuryCloud',
         apiKey: '',
         baseUrl: cloudApiUrl,
-        model: getEnv('MERCURY_CLOUD_MODEL', 'mercury-mini'),
+        model: getEnv('MERCURY_CLOUD_MODEL', 'mercury-flash'),
         enabled: getEnvBool('MERCURY_CLOUD_ENABLED', false),
       },
       openai: {

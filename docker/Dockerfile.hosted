@@ -30,11 +30,14 @@ RUN useradd --create-home --uid 10001 --shell /bin/bash mercury \
 USER mercury
 WORKDIR /home/mercury
 
+# LOG_LEVEL: the agent logs nothing by default. In a container its log (to
+# stderr, secrets redacted) is the only way to see why something failed.
 # Everything the agent keeps (config, memory, sessions, tokens) lives here:
 # mount the customer's disk on it.
 ENV MERCURY_HOME=/data \
     MERCURY_CLOUD_ENABLED=true \
     DEFAULT_PROVIDER=mercuryCloud \
+    LOG_LEVEL=info \
     NODE_ENV=production
 VOLUME /data
 

@@ -220,7 +220,7 @@ Persistent specialists that run beside the main agent without blocking it.
 
 | Provider | Default model | Key |
 |---|---|---|
-| Mercury Cloud | `mercury-mini` | paired with `mercury cloud connect` |
+| Mercury Cloud | `mercury-flash` | paired with `mercury cloud connect` |
 | DeepSeek | `deepseek-chat` | `DEEPSEEK_API_KEY` |
 | OpenAI (API or ChatGPT Plus/Pro sign-in) | `gpt-4o-mini` | `OPENAI_API_KEY` |
 | Anthropic | `claude-sonnet-4` | `ANTHROPIC_API_KEY` |

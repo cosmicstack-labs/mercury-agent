@@ -1,7 +1,7 @@
 import { requireOwner } from '../owner-gate.js';
 import { Hono } from 'hono';
 import { getActiveProviders, isProviderConfigured, loadConfig, updateConfig, type MercuryConfig, type ProviderName } from '../../utils/config.js';
-import { isChatModelId } from '../../utils/provider-models.js';
+import { isChatModelId, MERCURY_CLOUD_DEFAULT_MODEL } from '../../utils/provider-models.js';
 import { MERCURY_CLOUD_API_URL, MERCURY_CLOUD_WS_URL } from '../../cloud/endpoints.js';
 import { PairingFailureError, pollPairingComplete, startPairingFlow } from '../../cloud/pairing.js';
 import { clearCloudTokenStore, getCloudTokenStore } from '../../cloud/token-store.js';
@@ -229,7 +229,7 @@ export function finishSignIn(result: PairingResult): void {
     const p = latest.providers.mercuryCloud;
     p.apiKey = latest.cloud.accessKey || latest.cloud.jwt;
     p.enabled = true;
-    if (!p.model || !isChatModelId(p.model)) p.model = 'mercury-mini';
+    if (!p.model || !isChatModelId(p.model)) p.model = MERCURY_CLOUD_DEFAULT_MODEL;
     // Quick start: Cloud becomes the default unless another working default is already chosen.
     const def = latest.providers[latest.providers.default];
     if (latest.providers.default === 'mercuryCloud' || !def || !isProviderConfigured(def)) latest.providers.default = 'mercuryCloud';

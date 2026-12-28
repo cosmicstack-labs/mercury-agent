@@ -24,6 +24,7 @@ docker run --rm \
 | `MERCURY_CLOUD_AGENT_ID` | yes | The agent's id in Mercury Cloud. |
 | `MERCURY_CLOUD_AGENT_API_KEY` | yes | Its long-lived agent key. Cloud issues one per agent. |
 | `MERCURY_CLOUD_API_URL`, `MERCURY_CLOUD_WS_URL` | no | Cloud API and WebSocket addresses, when not production. Set both: the WebSocket address is not derived from the API one. |
+| `MERCURY_CLOUD_MODEL` | no | The model to start on, read on first boot only. Cloud sets it; the built-in default is `mercury-flash`. |
 | `MERCURY_OWNER_NAME`, `MERCURY_AGENT_NAME` | no | Names written on first boot only. |
 
 ## How it starts
@@ -39,4 +40,5 @@ docker run --rm \
   lost when the container is replaced.
 - It runs as uid 10001, not root.
 - The agent's own web app listens on 127.0.0.1 inside the container only.
+- Logs go to the container's output at `info` level (`LOG_LEVEL`), with secrets redacted.
 - No browser is installed, so browser automation is unavailable in this image.
