@@ -63,6 +63,20 @@ function parsePath(raw: string): URL | null {
   }
 }
 
+/**
+ * This agent runs on Mercury's servers for its owner (the hosted image sets
+ * MERCURY_HOSTED=1). Only then does a call Cloud marks as coming from the
+ * owner's own app get the owner's full access: on anyone's own computer the
+ * mark is ignored and the call is judged like any other from Cloud.
+ */
+export function isHostedAgent(): boolean {
+  return process.env.MERCURY_HOSTED === '1';
+}
+
+function fromOwnersApp(request: Record<string, unknown>): boolean {
+  return isHostedAgent() && typeof request.device === 'string' && request.device.length > 0;
+}
+
 /** Why Cloud can't make this call, or null when it can. */
 function refusal(method: string, url: URL | null, stream: boolean): { status: number; error: string } | null {
   const mode = bridgeMode();
@@ -97,14 +111,16 @@ function sendError(send: BridgeSender, requestId: string, status: number, error:
 }
 
 /** Answer Cloud's api.request. */
-export async function handleApiRequest(payload: unknown, send: BridgeSender, dispatch: BridgeDispatch): Promise<void> {
+export async function handleApiRequest(payload: unknown, send: BridgeSender, dispatch: BridgeDispatch, dispatchOwner?: BridgeDispatch): Promise<void> {
   const request = (payload ?? {}) as Record<string, unknown>;
   const requestId = text(request.requestId);
   if (!requestId) return;
   const method = text(request.method).toUpperCase();
   if (!METHODS.has(method)) return sendError(send, requestId, 400, 'Unsupported method.');
   const url = parsePath(text(request.path));
-  const refused = refusal(method, url, false);
+  const owner = dispatchOwner && fromOwnersApp(request) ? dispatchOwner : null;
+  if (owner) dispatch = owner;
+  const refused = owner ? null : refusal(method, url, false);
   if (refused || !url) return sendError(send, requestId, refused?.status ?? 400, refused?.error ?? 'Not an API path.');
 
   let body: string | undefined;
@@ -125,7 +141,7 @@ export async function handleApiRequest(payload: unknown, send: BridgeSender, dis
     logger.warn({ err: err instanceof Error ? err.message : String(err), method, path: url.pathname }, 'Mercury Cloud bridge request failed');
     return sendError(send, requestId, 502, 'The agent couldn\'t complete this request.');
   }
-  if (method !== 'GET' && response.status < 400) audit('cloud.bridge', { who: 'Mercury Cloud', detail: `${method} ${url.pathname}` });
+  if (method !== 'GET' && response.status < 400) audit('cloud.bridge', { who: owner ? 'the owner\'s app (through Mercury Cloud)' : 'Mercury Cloud', detail: `${method} ${url.pathname}` });
 
   const contentType = response.headers.get('content-type') ?? 'application/octet-stream';
   if (contentType.startsWith('text/event-stream')) {
@@ -207,7 +223,7 @@ async function readEvents(body: ReadableStream<Uint8Array>, onEvent: (event: str
  * Answer Cloud's api.subscribe: forward a listed event stream until Cloud
  * unsubscribes or stops renewing (it repeats api.subscribe within the lease).
  */
-export async function handleApiSubscribe(payload: unknown, send: BridgeSender, dispatch: BridgeDispatch): Promise<void> {
+export async function handleApiSubscribe(payload: unknown, send: BridgeSender, dispatch: BridgeDispatch, dispatchOwner?: BridgeDispatch): Promise<void> {
   const request = (payload ?? {}) as Record<string, unknown>;
   const subscriptionId = text(request.subscriptionId);
   if (!subscriptionId || subscriptionId.length > 100) return;
@@ -216,7 +232,9 @@ export async function handleApiSubscribe(payload: unknown, send: BridgeSender, d
 
   const ended = (status: number, error?: string) => send('api.event', { subscriptionId, ended: true, status, ...(error ? { error } : {}) });
   const url = parsePath(text(request.path));
-  const refused = refusal('GET', url, true);
+  const owner = dispatchOwner && fromOwnersApp(request) ? dispatchOwner : null;
+  if (owner) dispatch = owner;
+  const refused = owner ? null : refusal('GET', url, true);
   if (refused || !url) { await ended(refused?.status ?? 400, refused?.error); return; }
   if (subscriptions.size >= MAX_STREAMS) { await ended(429, 'Too many live views of this agent are open.'); return; }
 

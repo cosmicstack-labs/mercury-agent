@@ -35,6 +35,7 @@ WORKDIR /home/mercury
 # Everything the agent keeps (config, memory, sessions, tokens) lives here:
 # mount the customer's disk on it.
 ENV MERCURY_HOME=/data \
+    MERCURY_HOSTED=1 \
     MERCURY_CLOUD_ENABLED=true \
     DEFAULT_PROVIDER=mercuryCloud \
     LOG_LEVEL=info \

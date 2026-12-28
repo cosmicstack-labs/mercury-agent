@@ -6,7 +6,7 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { logger } from '../utils/logger.js';
-import { authGuard, cloudCallerEnv, errorHandler } from './middleware.js';
+import { authGuard, cloudCallerEnv, hostedOwnerEnv, errorHandler } from './middleware.js';
 import { apiCors } from './cors.js';
 import { retirePasswordSignIn, getWebPort } from './auth.js';
 import { loadConfig } from '../utils/config.js';
@@ -285,6 +285,11 @@ export { updateStatus, setUserMemory, setWebChannel, setScheduler, setAgentSuper
  */
 export async function dispatchAsCloud(request: Request): Promise<Response> {
   return app.fetch(request, cloudCallerEnv());
+}
+
+/** Run a request as a hosted agent's owner (their own app, through Mercury Cloud). Only the bridge calls this. */
+export async function dispatchAsHostedOwner(request: Request): Promise<Response> {
+  return app.fetch(request, hostedOwnerEnv());
 }
 
 let webServer: ReturnType<typeof createAdaptorServer> | null = null;

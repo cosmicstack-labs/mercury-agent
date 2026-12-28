@@ -121,6 +121,38 @@ describe('the bridge route list', () => {
     expect(matchBridgeRoute('GET', '/api/health')).toMatchObject({ area: 'chat' });
   });
 
+  it('gives the owner\'s own app full access on a hosted agent, and never anywhere else', async () => {
+    const asCloud = vi.fn(async () => new Response('{}', { headers: { 'content-type': 'application/json' } }));
+    const asOwner = vi.fn(async () => new Response('{"ok":true}', { headers: { 'content-type': 'application/json' } }));
+    // /api/terminal is on no list: Cloud itself can never call it.
+    const call = { requestId: 'r1', method: 'POST', path: '/api/terminal/exec', body: { command: 'pwd' }, device: 'd1' };
+
+    // On someone's own computer the mark means nothing.
+    delete process.env.MERCURY_HOSTED;
+    let { sent, send } = recorder();
+    await handleApiRequest(call, send, asCloud, asOwner);
+    expect(sent[0].payload.status).toBe(403);
+    expect(asOwner).not.toHaveBeenCalled();
+    expect(asCloud).not.toHaveBeenCalled();
+
+    process.env.MERCURY_HOSTED = '1';
+    try {
+      ({ sent, send } = recorder());
+      await handleApiRequest(call, send, asCloud, asOwner);
+      expect(sent[0].payload.status).toBe(200);
+      expect(asOwner).toHaveBeenCalledTimes(1);
+      expect(asCloud).not.toHaveBeenCalled();
+
+      // Without the mark it is Cloud asking, hosted or not.
+      ({ sent, send } = recorder());
+      await handleApiRequest({ ...call, device: undefined }, send, asCloud, asOwner);
+      expect(sent[0].payload.status).toBe(403);
+      expect(asOwner).toHaveBeenCalledTimes(1);
+    } finally {
+      delete process.env.MERCURY_HOSTED;
+    }
+  });
+
   it('reports what Cloud can use, and nothing when the owner turned it off', () => {
     expect(bridgeCapabilities()).toEqual({ version: 1, mode: 'full', areas: ['status', 'budget', 'settings', 'research', 'artifacts', 'media', 'bots', 'schedules', 'tasks', 'boards', 'plugins', 'voice', 'channels', 'spotify', 'google', 'brain', 'chat'] });
     mode = 'off';

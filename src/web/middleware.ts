@@ -32,6 +32,23 @@ export function cloudCallerEnv(): Record<symbol, true> {
   return { [CLOUD_CALLER]: true };
 }
 
+/**
+ * A hosted agent's owner, through Mercury Cloud. A hosted agent has no
+ * computer to sit at: its owner reaches it only through Cloud, from an app
+ * they allowed there, and that app acts as the owner here (as `attach` does
+ * on a personal computer). Only the bridge marks a request this way, and
+ * only when this agent runs hosted (src/cloud/bridge.ts).
+ */
+const HOSTED_OWNER = Symbol('mercury.hosted-owner');
+
+export function hostedOwnerEnv(): Record<symbol, true> {
+  return { [HOSTED_OWNER]: true };
+}
+
+function isHostedOwnerCall(c: Context): boolean {
+  return (c.env as Record<symbol, unknown> | undefined)?.[HOSTED_OWNER] === true;
+}
+
 function isCloudCall(c: Context): boolean {
   return (c.env as Record<symbol, unknown> | undefined)?.[CLOUD_CALLER] === true;
 }
@@ -83,6 +100,7 @@ export function authenticateRequest(c: Context): Principal | null {
 }
 
 function resolvePrincipal(c: Context): Principal | null {
+  if (isHostedOwnerCall(c)) return { kind: 'attach' };
   if (isCloudCall(c)) return { kind: 'cloud' };
   const cookieToken = getCookie(c, getSessionCookieName());
   if (cookieToken && validateSession(cookieToken)) return { kind: 'session', key: sessionKey(cookieToken), via: 'cookie' };
@@ -203,6 +221,9 @@ export async function authGuard(c: Context, next: Next) {
   // Mercury Cloud's bridge isn't an HTTP caller: the remote-access switch and
   // address rules don't apply (the bridge has its own switch, cloud.bridge,
   // and its own route list). Every route check still treats it as remote.
+  // A hosted agent's owner: nothing more to check, they are the owner here.
+  if (isHostedOwnerCall(c)) return next();
+
   if (isCloudCall(c)) {
     // The bridge checks its route list first; checked again here so nothing else in-process can widen it.
     if (!api || !matchBridgeRoute(c.req.method, path)) return c.json({ error: 'Mercury Cloud can\'t use this on your agent.', notAllowed: true }, 403);
