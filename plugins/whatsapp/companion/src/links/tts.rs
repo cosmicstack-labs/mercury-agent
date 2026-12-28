@@ -35,7 +35,7 @@ pub fn label(provider: &str) -> String {
 fn default_voice(provider: &str) -> &'static str {
     match provider {
         "cartesia" => "a0e99841-438c-4a64-b679-ae501e7d6091",
-        "elevenlabs" => "JBFqnCBsd6RMkjVDRZzb",
+        "elevenlabs" => "6WwXjDDEMyNmFG95zycZ",
         "minimax" => "English_expressive_narrator",
         "sarvam" => "shubh",
         "deepgram" => "aura-2-thalia-en",
