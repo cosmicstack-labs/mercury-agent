@@ -124,33 +124,60 @@ function gateTier(c: Context, tier: string | undefined, botId: string): Response
   return requireOwner(c, { id: `bots.tier:${botId}:${tier}`, title: `Give the bot “${botId}” ${tier === 'full' ? 'full access to this computer' : 'permission to run commands'}` });
 }
 
+interface NewBotBody { id?: unknown; name?: unknown; description?: unknown; persona?: unknown; tier?: unknown }
+interface CreateBotBody extends NewBotBody { manifest?: unknown }
+interface NewBot { id: string; name: string; description?: string; persona?: string; tier?: PermissionTier }
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function checkNewBot(body: NewBotBody | null): { ok: true; bot: NewBot } | { ok: false; error: string } {
+  const id = body?.id;
+  const name = body?.name;
+  const description = body?.description ?? undefined;
+  const persona = body?.persona ?? undefined;
+  const tier = body?.tier;
+  if (typeof id !== 'string' || !id || typeof name !== 'string' || !name) return { ok: false, error: 'id and name are required' };
+  if (description !== undefined && typeof description !== 'string') return { ok: false, error: 'description must be text' };
+  if (persona !== undefined && typeof persona !== 'string') return { ok: false, error: 'persona must be text' };
+  if (tier !== undefined && typeof tier !== 'string') return { ok: false, error: 'tier must be text' };
+  if (tier !== undefined && !isPermissionTier(tier)) return { ok: false, error: `Unknown permission tier: ${tier}` };
+  return { ok: true, bot: { id, name, description, persona, tier } };
+}
+
+const NEW_BOT_SETTINGS = ['enabled', 'model', 'memory', 'comms', 'schedules', 'autonomy', 'retention'];
+
+function checkNewBotSettings(manifest: unknown): { ok: true; settings: Partial<BotManifest> } | { ok: false; error: string } {
+  if (manifest === undefined || manifest === null) return { ok: true, settings: {} };
+  if (!isObject(manifest)) return { ok: false, error: 'manifest must be an object' };
+  const settings: Record<string, unknown> = {};
+  for (const key of NEW_BOT_SETTINGS) {
+    if (manifest[key] !== undefined && manifest[key] !== null) settings[key] = manifest[key];
+  }
+  const problem = settingsProblem(settings);
+  if (problem) return { ok: false, error: problem };
+  return { ok: true, settings: settings as Partial<BotManifest> };
+}
+
 app.post('/api/bots', async (c) => {
   if (!botManager) {
     return c.json({ error: 'Bots not available' }, 400);
   }
-  const body = await c.req.json().catch(() => null) as
-    { id?: string; name?: string; description?: string; persona?: string; tier?: string; manifest?: Partial<BotManifest> } | null;
-  if (!body?.id || !body?.name) {
-    return c.json({ error: 'id and name are required' }, 400);
-  }
-  if (body.tier !== undefined && !isPermissionTier(body.tier)) {
-    return c.json({ error: `Unknown permission tier: ${body.tier}` }, 400);
-  }
-  const tierWait = gateTier(c, body.tier, String(body.id));
+  const body = await c.req.json<CreateBotBody>().catch(() => null);
+  const checked = checkNewBot(body);
+  if (!checked.ok) return c.json({ error: checked.error }, 400);
+  const extra = checkNewBotSettings(body?.manifest);
+  if (!extra.ok) return c.json({ error: extra.error }, 400);
+  const { tier, ...bot } = checked.bot;
+  const tierWait = gateTier(c, tier, bot.id);
   if (tierWait) return tierWait;
   try {
-    const manifest = botManager.store.create({
-      id: body.id,
-      name: body.name,
-      description: body.description,
-      persona: body.persona,
-      manifest: body.manifest,
-    });
+    const manifest = botManager.store.create({ ...bot, manifest: extra.settings });
     // Tiers execute (§2.5): the chosen tier writes the full permissions.yaml
     // — tool gate AND path scopes. A tier choice that only flipped the tool
     // gate left bots unable to act.
-    if (body.tier) {
-      botManager.store.writePermissions(manifest.id, tierPermissionsFile(body.tier as PermissionTier));
+    if (tier) {
+      botManager.store.writePermissions(manifest.id, tierPermissionsFile(tier));
     }
     botManager.invalidateRuntime(manifest.id);
     // Routines in the new bot.yaml start now, not at the next restart.
@@ -529,19 +556,17 @@ app.get('/api/bots/:id/crew', (c) => {
 app.post('/api/bots/:id/crew', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
-  const body = await c.req.json().catch(() => null) as { id?: string; name?: string; description?: string; persona?: string; tier?: string } | null;
-  if (!body?.id || !body?.name) return c.json({ error: 'id and name are required' }, 400);
-  if (body.tier !== undefined && !isPermissionTier(body.tier)) {
-    return c.json({ error: `Unknown permission tier: ${body.tier}` }, 400);
-  }
-  const tierWait = gateTier(c, body.tier, String(body.id));
+  const checked = checkNewBot(await c.req.json<NewBotBody>().catch(() => null));
+  if (!checked.ok) return c.json({ error: checked.error }, 400);
+  const { tier, ...bot } = checked.bot;
+  const tierWait = gateTier(c, tier, bot.id);
   if (tierWait) return tierWait;
-  const result = botManager.addCrew(id, { id: body.id, name: body.name, description: body.description, persona: body.persona });
+  const result = botManager.addCrew(id, bot);
   if (!result.ok) return c.json({ error: result.error }, 400);
   // A tier choice overrides the crew's verbatim lead inheritance (§2.5:
   // inherit-unless-edited — an explicit tier IS an edit).
-  if (body.tier) {
-    botManager.store.writePermissions(result.manifest.id, tierPermissionsFile(body.tier as PermissionTier));
+  if (tier) {
+    botManager.store.writePermissions(result.manifest.id, tierPermissionsFile(tier));
   }
   return c.json({ bot: result.manifest }, 201);
 });
@@ -849,6 +874,14 @@ const MIME_BY_EXT: Record<string, string> = {
 };
 
 export default app;
+
+function settingsProblem(settings: Record<string, unknown>): string | null {
+  if (settings.enabled !== undefined && typeof settings.enabled !== 'boolean') return 'enabled must be true or false';
+  for (const key of ['model', 'memory', 'comms', 'autonomy', 'retention']) {
+    if (settings[key] !== undefined && !isObject(settings[key])) return `${key} must be an object`;
+  }
+  return settings.schedules === undefined ? null : scheduleProblem(settings.schedules);
+}
 
 /** What's wrong with an edited schedule list, or null. Each routine: a name, a valid cron, a prompt. */
 function scheduleProblem(schedules: unknown): string | null {

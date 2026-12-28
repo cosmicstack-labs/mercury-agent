@@ -539,3 +539,101 @@ describe('web bots API — ids that are not bot ids', () => {
     expect((await send('/api/bots/approvals/Q-ABC', 'POST', { answer: 'no' })).status).toBe(409);
   });
 });
+
+describe('web bots API — checking a new bot', () => {
+  const post = (path: string, body: unknown) =>
+    app.request(path, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
+  const refusal = async (path: string, body: unknown) => {
+    const res = await post(path, body);
+    const text = await res.text();
+    return { status: res.status, error: text.startsWith('{') ? (JSON.parse(text) as { error?: string }).error : text };
+  };
+  const ids = () => store.list().map((bot) => bot.id);
+
+  const badFields: Array<[Record<string, unknown>, string]> = [
+    [{ id: 5 }, 'id and name are required'],
+    [{ name: 5 }, 'id and name are required'],
+    [{ description: 5 }, 'description must be text'],
+    [{ persona: ['You are terse.'] }, 'persona must be text'],
+    [{ tier: 5 }, 'tier must be text'],
+    [{ tier: 'godmode' }, 'Unknown permission tier: godmode'],
+  ];
+  const badSettings: Array<[unknown, string]> = [
+    [[], 'manifest must be an object'],
+    ['enabled', 'manifest must be an object'],
+    [{ enabled: 'false' }, 'enabled must be true or false'],
+    [{ model: 'gpt-5' }, 'model must be an object'],
+    [{ memory: 'own' }, 'memory must be an object'],
+    [{ comms: [] }, 'comms must be an object'],
+    [{ autonomy: 5000 }, 'autonomy must be an object'],
+    [{ retention: true }, 'retention must be an object'],
+    [{ schedules: {} }, 'schedules must be a list'],
+    [{ schedules: [{ name: 'daily', cron: 'every day', prompt: 'post' }] }, '"daily": "every day" isn\'t a valid schedule'],
+  ];
+
+  it.each(badFields)('refuses a bot with %j and creates nothing', async (bad, error) => {
+    expect(await refusal('/api/bots', { id: 'scout', name: 'Scout', ...bad })).toEqual({ status: 400, error });
+    expect(ids()).toEqual([]);
+  });
+
+  it.each(badSettings)('refuses a bot with the manifest %j and creates nothing', async (manifest, error) => {
+    expect(await refusal('/api/bots', { id: 'scout', name: 'Scout', manifest })).toEqual({ status: 400, error });
+    expect(ids()).toEqual([]);
+  });
+
+  it.each(badFields)('refuses a crew member with %j and creates nothing', async (bad, error) => {
+    store.create({ id: 'editor', name: 'Editor' });
+    await post('/api/bots/editor/promote', {});
+    expect(await refusal('/api/bots/editor/crew', { id: 'scout', name: 'Scout', ...bad })).toEqual({ status: 400, error });
+    expect(ids()).toEqual(['editor']);
+  });
+
+  it('creates a bot from what the apps send', async () => {
+    const res = await post('/api/bots', {
+      id: 'scout', name: 'Scout', description: 'Finds news', persona: 'You are terse.', tier: 'readonly',
+      manifest: { model: { provider: 'openai', model: 'gpt-5' }, autonomy: { dailyTokenBudget: 5000 } },
+    });
+    expect(res.status).toBe(201);
+    expect(store.get('scout')).toMatchObject({
+      name: 'Scout', description: 'Finds news', enabled: true,
+      model: { provider: 'openai', model: 'gpt-5' }, autonomy: { dailyTokenBudget: 5000 },
+    });
+    expect(store.readPersona('scout')).toBe('You are terse.');
+    expect(store.readPermissions('scout').tools?.deny).toEqual(PERMISSION_TIERS.readonly.deny);
+  });
+
+  it('adds a crew member from what the apps send', async () => {
+    store.create({ id: 'editor', name: 'Editor' });
+    await post('/api/bots/editor/promote', {});
+    const res = await post('/api/bots/editor/crew', { id: 'scout', name: 'Scout', description: 'Finds news', persona: 'You are terse.', tier: 'readonly' });
+    expect(res.status).toBe(201);
+    expect(store.get('scout')).toMatchObject({ name: 'Scout', description: 'Finds news', fleetRole: 'crew', parent: 'editor' });
+    expect(store.readPersona('scout')).toBe('You are terse.');
+    expect(store.readPermissions('scout').tools?.deny).toEqual(PERMISSION_TIERS.readonly.deny);
+  });
+
+  it('treats null as not given', async () => {
+    const res = await post('/api/bots', { id: 'scout', name: 'Scout', description: null, persona: null, manifest: { enabled: null, model: null, schedules: null } });
+    expect(res.status).toBe(201);
+    const bot = store.get('scout');
+    expect(bot?.enabled).toBe(true);
+    expect(bot).not.toHaveProperty('model');
+    expect(bot).not.toHaveProperty('schedules');
+    expect((await post('/api/bots', { id: 'writer', name: 'Writer', manifest: null })).status).toBe(201);
+  });
+
+  it('keeps the settings Mercury manages itself', async () => {
+    const res = await post('/api/bots', {
+      id: 'scout', name: 'Scout',
+      manifest: { enabled: false, persona: 'other.md', deliverablesFolder: 'other', tools: { deny: [] }, fleetRole: 'crew', parent: 'editor' },
+    });
+    expect(res.status).toBe(201);
+    const bot = store.get('scout');
+    expect(bot?.enabled).toBe(false);
+    expect(bot?.persona).toBe('persona.md');
+    expect(bot?.tools?.deny).toContain('run_command');
+    expect(bot).not.toHaveProperty('deliverablesFolder');
+    expect(bot).not.toHaveProperty('fleetRole');
+    expect(bot).not.toHaveProperty('parent');
+  });
+});
