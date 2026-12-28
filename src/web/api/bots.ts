@@ -352,12 +352,12 @@ app.get('/api/bots/:id', (c) => {
 app.patch('/api/bots/:id', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
-  const patch = await c.req.json().catch(() => null) as Partial<BotManifest> | null;
-  if (!patch) return c.json({ error: 'Invalid JSON body' }, 400);
-  if (patch.schedules !== undefined) {
-    const problem = scheduleProblem(patch.schedules);
-    if (problem) return c.json({ error: problem }, 400);
-  }
+  const body = await c.req.json<unknown>().catch(() => null);
+  if (!isObject(body)) return c.json({ error: 'Invalid JSON body' }, 400);
+  if (body.description !== undefined && typeof body.description !== 'string') return c.json({ error: 'description must be text' }, 400);
+  const problem = settingsProblem({ ...body, model: body.model ?? undefined });
+  if (problem) return c.json({ error: problem }, 400);
+  const patch = body as Partial<BotManifest>;
   const previousRoutines = (botManager.store.get(id)?.schedules ?? []).map((r) => r.name);
   try {
     const updated = botManager.store.update(id, m => {
@@ -877,7 +877,7 @@ export default app;
 
 function settingsProblem(settings: Record<string, unknown>): string | null {
   if (settings.enabled !== undefined && typeof settings.enabled !== 'boolean') return 'enabled must be true or false';
-  for (const key of ['model', 'memory', 'comms', 'autonomy', 'retention']) {
+  for (const key of ['model', 'tools', 'memory', 'comms', 'autonomy', 'retention']) {
     if (settings[key] !== undefined && !isObject(settings[key])) return `${key} must be an object`;
   }
   return settings.schedules === undefined ? null : scheduleProblem(settings.schedules);

@@ -637,3 +637,57 @@ describe('web bots API — checking a new bot', () => {
     expect(bot).not.toHaveProperty('parent');
   });
 });
+
+describe('web bots API — checking an edit', () => {
+  const patch = (body: string) =>
+    app.request('/api/bots/scout', { method: 'PATCH', body, headers: { 'Content-Type': 'application/json' } });
+  const routine = { name: 'daily', cron: '0 9 * * *', prompt: 'post', deliver: 'none', minIntervalMinutes: 30 } as const;
+  const saved = () => structuredClone(store.get('scout'));
+
+  beforeEach(() => {
+    store.create({
+      id: 'scout', name: 'Scout', description: 'Finds news',
+      manifest: { model: { provider: 'openai', model: 'gpt-5' }, autonomy: { maxSteps: 10 }, schedules: [routine] },
+    });
+  });
+
+  const badEdits: Array<[Record<string, unknown>, string]> = [
+    [{ name: 5 }, 'Bot name must not be empty'],
+    [{ description: 5 }, 'description must be text'],
+    [{ description: null }, 'description must be text'],
+    [{ enabled: 'false' }, 'enabled must be true or false'],
+    [{ model: 'gpt-5' }, 'model must be an object'],
+    [{ tools: ['run_command'] }, 'tools must be an object'],
+    [{ memory: 'own' }, 'memory must be an object'],
+    [{ comms: [] }, 'comms must be an object'],
+    [{ autonomy: 5000 }, 'autonomy must be an object'],
+    [{ autonomy: null }, 'autonomy must be an object'],
+    [{ retention: true }, 'retention must be an object'],
+    [{ schedules: {} }, 'schedules must be a list'],
+  ];
+
+  it.each(badEdits)('refuses %j and changes nothing', async (bad, error) => {
+    const before = saved();
+    const res = await patch(JSON.stringify({ description: 'New', ...bad }));
+    expect({ status: res.status, body: await res.json() }).toEqual({ status: 400, body: { error } });
+    expect(saved()).toEqual(before);
+  });
+
+  it.each(['[]', '"enabled"', 'null', 'not json'])('refuses the body %s', async (body) => {
+    const res = await patch(body);
+    expect({ status: res.status, body: await res.json() }).toEqual({ status: 400, body: { error: 'Invalid JSON body' } });
+  });
+
+  it('saves what the apps send, with null for the default model', async () => {
+    const res = await patch(JSON.stringify({ model: null, autonomy: { maxSteps: 20, dailyTokenBudget: 5000 }, memory: { scope: 'own', learn: false } }));
+    expect(res.status).toBe(200);
+    expect(saved()).toMatchObject({ name: 'Scout', description: 'Finds news', autonomy: { maxSteps: 20, dailyTokenBudget: 5000 }, memory: { scope: 'own', learn: false } });
+    expect(saved()).not.toHaveProperty('model');
+  });
+
+  it('saves a new model, an off switch and whole routines', async () => {
+    const edit = { enabled: false, model: { provider: 'anthropic', model: 'claude' }, schedules: [routine, { ...routine, name: 'weekly', cron: '0 9 * * 1' }] };
+    expect((await patch(JSON.stringify(edit))).status).toBe(200);
+    expect(saved()).toMatchObject(edit);
+  });
+});
