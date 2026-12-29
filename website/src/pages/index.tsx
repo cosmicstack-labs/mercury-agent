@@ -8,6 +8,7 @@ import Terminal from '@site/src/components/Home/Terminal';
 import InstallCommand from '@site/src/components/Home/InstallCommand';
 import DesktopDownload from '@site/src/components/Download/DesktopDownload';
 import HeroInstall from '@site/src/components/Home/HeroInstall';
+import ArenaTicket from '@site/src/components/ArenaTicket';
 import {
   SITE_URL, GITHUB_URL, NPM_URL, SKILLS_URL, RELEASE, SEO, HERO_SCRIPT, CHAPTERS,
   SURFACES, CLOUD, CHANNELS, PROVIDERS, COMPARE, NOT_YET, FAQ,
@@ -390,6 +391,7 @@ export default function Home(): React.ReactElement {
         <Faq />
         <FinalCta />
       </main>
+      <ArenaTicket />
     </Layout>
   );
 }

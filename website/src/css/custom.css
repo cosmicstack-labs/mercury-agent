@@ -154,6 +154,20 @@
 }
 .theme-announcement-bar a { color: inherit; font-weight: 600; }
 .theme-announcement-bar button { color: inherit; }
+/* Temporary campaign (src/data/campaign.ts): a tape label, like the ticket on the home page. */
+.mx-arena-bar__tag {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 2px 8px 3px;
+  font: 600 10px/1 'Geist Mono', ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #3a2f0b;
+  background: #f2c94c;
+  transform: rotate(-2deg);
+  vertical-align: 1px;
+}
+.mx-arena-bar a { text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 
 /* ---- Footer: quiet, hairline ---- */
 .footer {
