@@ -134,7 +134,7 @@ describe('buildModelCatalog', () => {
     expect(catalog.recommendedModel).toBe('other-model:8b');
   });
 
-  it('uses the first model as recommended for OpenAI Compilations when no preferred list exists', () => {
+  it('uses the first model as recommended for OpenAI Compatible when no preferred list exists', () => {
     const catalog = buildModelCatalog('openaiCompat', [
       'my-custom-model',
       'another-model',
@@ -144,7 +144,7 @@ describe('buildModelCatalog', () => {
     expect(catalog.models).toContain('another-model');
   });
 
-  it('falls back to the current model for OpenAI Compilations', () => {
+  it('falls back to the current model for OpenAI Compatible', () => {
     const catalog = buildModelCatalog(
       'openaiCompat',
       ['model-a', 'model-b'],

@@ -3,17 +3,17 @@ id: provider-fallback
 title: Provider Fallback
 ---
 
-Configure multiple LLM providers. Mercury tries them in order and falls back automatically. When a provider fails, Mercury tries the next one and remembers the last successful provider.
+Configure multiple LLM providers. Mercury tries them in order and falls back automatically. When a provider fails, Mercury tries the next one for that turn. The next turn starts again from your default provider, so a fallback never sticks.
 
 ## Session Model Switching
 
 You can switch the active provider/model at runtime without restarting Mercury:
 
 - `/models` — shows configured providers and current active model
-- `/models use <provider>` — switches the active session model
+- `/models use <provider>` — switches the active model and saves it as your default
 - `/models doctor` — points to setup flow for adding/configuring providers
 
-This is a session-level switch for the running process. Use `mercury doctor` to change persisted defaults.
+The choice is saved to your config, so it survives a restart. `mercury doctor` changes it too.
 
 ## Supported Providers
 

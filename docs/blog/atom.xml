@@ -2,39 +2,39 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
     <id>https://mercuryagent.sh/blog</id>
     <title>Mercury Blog</title>
-    <updated>2026-12-25T00:00:00.000Z</updated>
+    <updated>2026-12-29T00:00:00.000Z</updated>
     <generator>https://github.com/jpmonette/feed</generator>
     <link rel="alternate" href="https://mercuryagent.sh/blog"/>
     <subtitle>News, engineering notes and field reports from the team building Mercury.</subtitle>
     <icon>https://mercuryagent.sh/img/logo-light.png</icon>
     <rights>© 2026 Cosmic Stack</rights>
     <entry>
-        <title type="html"><![CDATA[AI Agent Permissions Explained: Ask Me, Auto, Allow All]]></title>
-        <id>https://mercuryagent.sh/blog/ai-agent-permission-modes-explained</id>
-        <link href="https://mercuryagent.sh/blog/ai-agent-permission-modes-explained"/>
-        <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[How Mercury's three AI agent permission modes work, what still asks under Allow All, how Auto mode decides, and how Claude Code, Codex and Cursor compare.]]></summary>
+        <title type="html"><![CDATA[Vote for Mercury in the Hugging Face Harness Arena]]></title>
+        <id>https://mercuryagent.sh/blog/vote-for-mercury-in-the-harness-arena</id>
+        <link href="https://mercuryagent.sh/blog/vote-for-mercury-in-the-harness-arena"/>
+        <updated>2026-12-29T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Mercury is on the ballot in the Harness Arena on Hugging Face. How the vote works, who can vote, and how to vote for Mercury in under a minute.]]></summary>
         <author>
             <name>Mercury Engineering</name>
             <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
         </author>
-        <category label="Security" term="Security"/>
-        <category label="Product" term="Product"/>
+        <category label="News" term="News"/>
         <category label="AI Agents" term="AI Agents"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Which AI Agents Let You Undo Their Mistakes?]]></title>
-        <id>https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes</id>
-        <link href="https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes"/>
-        <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[AI agent undo compared from official docs: Claude Code, Cursor, Codex, Cline, Windsurf, Copilot CLI and Mercury. What each rolls back and what it can't.]]></summary>
+        <title type="html"><![CDATA[Mercury Weekly #6: AI Agents Get Smarter. Who's Watching Them?]]></title>
+        <id>https://mercuryagent.sh/blog/mercury-weekly-6</id>
+        <link href="https://mercuryagent.sh/blog/mercury-weekly-6"/>
+        <updated>2026-12-28T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[21 to 27 December 2026: OpenAI's EIM-1 incident, Claude Opus 5.6 and Sonnet 5.6, GPT-Ada, DeepMind's oversight agent, Meta's Muse Network and GPT-6.2 Cyber.]]></summary>
         <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
         </author>
-        <category label="Security" term="Security"/>
+        <category label="Mercury Weekly" term="Mercury Weekly"/>
+        <category label="News" term="News"/>
         <category label="AI Agents" term="AI Agents"/>
-        <category label="AI Agent Comparison" term="AI Agent Comparison"/>
+        <category label="Security" term="Security"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[Is Your AI Agent Safe? A 10-Point Security Checklist]]></title>
@@ -51,19 +51,18 @@
         <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Best AI Agents for Windows in 2027]]></title>
-        <id>https://mercuryagent.sh/blog/best-ai-agents-for-windows</id>
-        <link href="https://mercuryagent.sh/blog/best-ai-agents-for-windows"/>
+        <title type="html"><![CDATA[AI Agent Permissions Explained: Ask Me, Auto, Allow All]]></title>
+        <id>https://mercuryagent.sh/blog/ai-agent-permission-modes-explained</id>
+        <link href="https://mercuryagent.sh/blog/ai-agent-permission-modes-explained"/>
         <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.]]></summary>
+        <summary type="html"><![CDATA[How Mercury's three AI agent permission modes work, what still asks under Allow All, how Auto mode decides, and how Claude Code, Codex and Cursor compare.]]></summary>
         <author>
             <name>Mercury Engineering</name>
             <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
         </author>
-        <category label="Engineering" term="Engineering"/>
+        <category label="Security" term="Security"/>
+        <category label="Product" term="Product"/>
         <category label="AI Agents" term="AI Agents"/>
-        <category label="AI Agent Comparison" term="AI Agent Comparison"/>
-        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[Best AI Agents That Work With Ollama and Local Models]]></title>
@@ -71,49 +70,6 @@
         <link href="https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama"/>
         <updated>2026-12-25T00:00:00.000Z</updated>
         <summary type="html"><![CDATA[Nine AI agents whose official docs show Ollama or local model support, with each doc page quoted, the setup it expects and its context-window caveats.]]></summary>
-        <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
-        </author>
-        <category label="Engineering" term="Engineering"/>
-        <category label="AI Agents" term="AI Agents"/>
-        <category label="AI Agent Comparison" term="AI Agent Comparison"/>
-        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[The Cheapest Way to Run a Personal AI Agent in 2027]]></title>
-        <id>https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent</id>
-        <link href="https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent"/>
-        <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Subscriptions, pay-as-you-go APIs, OpenRouter, free tiers and local Ollama: real prices from official pages on 25 Dec 2026, and what a day of agent use costs.]]></summary>
-        <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
-        </author>
-        <category label="Engineering" term="Engineering"/>
-        <category label="AI Agents" term="AI Agents"/>
-        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[How to Control Your AI Agent From Your Phone]]></title>
-        <id>https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone</id>
-        <link href="https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone"/>
-        <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.]]></summary>
-        <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
-        </author>
-        <category label="Product" term="Product"/>
-        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
-        <category label="AI Agents" term="AI Agents"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[7 Best Open-Source AI Agents You Can Self-Host in 2027]]></title>
-        <id>https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents</id>
-        <link href="https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents"/>
-        <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.]]></summary>
         <author>
             <name>Mercury Engineering</name>
             <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
@@ -139,6 +95,64 @@
         <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
+        <title type="html"><![CDATA[Best AI Agents for Windows in 2027]]></title>
+        <id>https://mercuryagent.sh/blog/best-ai-agents-for-windows</id>
+        <link href="https://mercuryagent.sh/blog/best-ai-agents-for-windows"/>
+        <updated>2026-12-25T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Engineering" term="Engineering"/>
+        <category label="AI Agents" term="AI Agents"/>
+        <category label="AI Agent Comparison" term="AI Agent Comparison"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Which AI Agents Let You Undo Their Mistakes?]]></title>
+        <id>https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes</id>
+        <link href="https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes"/>
+        <updated>2026-12-25T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[AI agent undo compared from official docs: Claude Code, Cursor, Codex, Cline, Windsurf, Copilot CLI and Mercury. What each rolls back and what it can't.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Security" term="Security"/>
+        <category label="AI Agents" term="AI Agents"/>
+        <category label="AI Agent Comparison" term="AI Agent Comparison"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[7 Best Open-Source AI Agents You Can Self-Host in 2027]]></title>
+        <id>https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents</id>
+        <link href="https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents"/>
+        <updated>2026-12-25T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Engineering" term="Engineering"/>
+        <category label="AI Agents" term="AI Agents"/>
+        <category label="AI Agent Comparison" term="AI Agent Comparison"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[The Cheapest Way to Run a Personal AI Agent in 2027]]></title>
+        <id>https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent</id>
+        <link href="https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent"/>
+        <updated>2026-12-25T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Subscriptions, pay-as-you-go APIs, OpenRouter, free tiers and local Ollama: real prices from official pages on 25 Dec 2026, and what a day of agent use costs.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Engineering" term="Engineering"/>
+        <category label="AI Agents" term="AI Agents"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
+    <entry>
         <title type="html"><![CDATA[Claude Code, Codex, Cursor or Mercury Code? Compared]]></title>
         <id>https://mercuryagent.sh/blog/claude-code-vs-codex-vs-cursor-vs-mercury-code</id>
         <link href="https://mercuryagent.sh/blog/claude-code-vs-codex-vs-cursor-vs-mercury-code"/>
@@ -151,6 +165,20 @@
         <category label="Engineering" term="Engineering"/>
         <category label="AI Agents" term="AI Agents"/>
         <category label="AI Agent Comparison" term="AI Agent Comparison"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[How to Control Your AI Agent From Your Phone]]></title>
+        <id>https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone</id>
+        <link href="https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone"/>
+        <updated>2026-12-25T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+        <category label="AI Agents" term="AI Agents"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[How 8 AI Agents Defend Against Prompt Injection]]></title>
@@ -167,6 +195,20 @@
         <category label="AI Agent Comparison" term="AI Agent Comparison"/>
     </entry>
     <entry>
+        <title type="html"><![CDATA[How to Run an AI Agent 24/7 on a Spare Computer]]></title>
+        <id>https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer</id>
+        <link href="https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer"/>
+        <updated>2026-12-25T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Turn a spare Mac, Linux box or Windows PC into an always-on AI agent with Mercury: install, background service, logs, sleep settings and remote access.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Runtime" term="Runtime"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+        <category label="AI Agents" term="AI Agents"/>
+    </entry>
+    <entry>
         <title type="html"><![CDATA[Local vs Cloud AI Agents: Which Keeps Your Data Private?]]></title>
         <id>https://mercuryagent.sh/blog/local-vs-cloud-ai-agents-privacy</id>
         <link href="https://mercuryagent.sh/blog/local-vs-cloud-ai-agents-privacy"/>
@@ -181,18 +223,45 @@
         <category label="AI Agents" term="AI Agents"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[How to Run an AI Agent 24/7 on a Spare Computer]]></title>
-        <id>https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer</id>
-        <link href="https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer"/>
-        <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Turn a spare Mac, Linux box or Windows PC into an always-on AI agent with Mercury: install, background service, logs, sleep settings and remote access.]]></summary>
+        <title type="html"><![CDATA[How to Connect MCP Servers to Mercury Agent]]></title>
+        <id>https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent</id>
+        <link href="https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent"/>
+        <updated>2026-12-23T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Connect local or remote MCP servers to Mercury Agent, choose which tools it can use, protect secrets, and control which actions require approval.]]></summary>
         <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
         </author>
-        <category label="Runtime" term="Runtime"/>
+        <category label="Product" term="Product"/>
+        <category label="Security" term="Security"/>
         <category label="Self-Hosted AI" term="Self-Hosted AI"/>
         <category label="AI Agents" term="AI Agents"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[How to Use Mercury Agent With Ollama: Run Your AI Agent Locally]]></title>
+        <id>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</id>
+        <link href="https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama"/>
+        <updated>2026-12-23T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Which AI Models Does Mercury Agent Support?]]></title>
+        <id>https://mercuryagent.sh/blog/which-ai-models-does-mercury-agent-support</id>
+        <link href="https://mercuryagent.sh/blog/which-ai-models-does-mercury-agent-support"/>
+        <updated>2026-12-23T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Mercury supports Claude, OpenAI, DeepSeek, Grok, Ollama and more. See supported providers, local models, subscriptions and how to switch between them.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[How Mercury Agent Memory Works: Inside the Second Brain]]></title>
@@ -223,20 +292,6 @@
         <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
-        <id>https://mercuryagent.sh/blog/mercury-agent-features</id>
-        <link href="https://mercuryagent.sh/blog/mercury-agent-features"/>
-        <updated>2026-12-21T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></summary>
-        <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
-        </author>
-        <category label="Product" term="Product"/>
-        <category label="AI Agents" term="AI Agents"/>
-        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
-    </entry>
-    <entry>
         <title type="html"><![CDATA[What Is Mercury Code? How Mercury Handles Coding Tasks]]></title>
         <id>https://mercuryagent.sh/blog/what-is-mercury-code</id>
         <link href="https://mercuryagent.sh/blog/what-is-mercury-code"/>
@@ -262,6 +317,20 @@
         <category label="Mercury Weekly" term="Mercury Weekly"/>
         <category label="News" term="News"/>
         <category label="AI Agents" term="AI Agents"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
+        <id>https://mercuryagent.sh/blog/mercury-agent-features</id>
+        <link href="https://mercuryagent.sh/blog/mercury-agent-features"/>
+        <updated>2026-12-21T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="AI Agents" term="AI Agents"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[What is a soul-driven AI agent?]]></title>
