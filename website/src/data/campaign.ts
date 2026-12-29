@@ -1,8 +1,9 @@
 /**
- * A temporary call to action. While `active` is true the site shows it in
- * the announcement bar (every page, docs included) and as a ballot ticket on
- * the home page. Set `active: false` to take it down everywhere; the README
- * block sits between `<!-- campaign:arena -->` markers.
+ * A temporary call to action. While `active` is true the home page shows it
+ * as a ballot ticket in the bottom-right corner. It never takes the top
+ * announcement bar, which is for the latest release only. Set `active: false`
+ * to take it down; the README block sits between `<!-- campaign:arena -->`
+ * markers.
  *
  * The arena: the community vote on the Harness Leaderboard on Hugging Face.
  * Signed-in Hugging Face accounts at least 30 days old get one vote per UTC

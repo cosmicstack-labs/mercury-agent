@@ -2,7 +2,6 @@ import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import desktopRelease from './src/data/desktop-release.json';
-import { ARENA } from './src/data/campaign';
 
 const config: Config = {
   title: 'Mercury Agent',
@@ -136,19 +135,12 @@ const config: Config = {
       respectPrefersColorScheme: true,
     },
     // Bump with every release, together with RELEASE in src/components/Home/data.ts.
-    // A temporary campaign (src/data/campaign.ts) takes the bar while it runs; otherwise it
-    // follows the release the download page offers (scripts/release-site.mjs writes it).
-    announcementBar: ARENA.active
-      ? {
-          id: ARENA.id,
-          content: `<span class="mx-arena-bar"><span class="mx-arena-bar__tag">Temporary</span> Mercury is on the ballot in the Hugging Face <strong>Harness Arena</strong>. Search “Mercury”, sign in, and vote: one vote a day. <a href="${ARENA.url}" target="_blank" rel="noopener noreferrer">Vote for Mercury ↗</a></span>`,
-          isCloseable: true,
-        }
-      : {
-          id: `release-${desktopRelease.version.replace(/\./g, '-')}`,
-          content: `☿ Mercury ${desktopRelease.version} is out: <strong>Mercury Desktop</strong> for macOS, Windows and Linux, and the server for any machine. <a href="/download">Download it →</a>`,
-          isCloseable: true,
-        },
+    announcementBar: {
+      // The top bar is for the latest release only (scripts/release-site.mjs writes the version).
+      id: `release-${desktopRelease.version.replace(/\./g, '-')}`,
+      content: `☿ Mercury ${desktopRelease.version} is out: <strong>Mercury Desktop</strong> for macOS, Windows and Linux, and the server for any machine. <a href="/download">Download it →</a>`,
+      isCloseable: true,
+    },
     navbar: {
       title: 'Mercury',
       hideOnScroll: false,
