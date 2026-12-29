@@ -52,7 +52,7 @@
 
 .mx-home main { overflow-x: clip; }
 .mx-wrap { max-width: var(--mx-w); margin: 0 auto; padding: 0 24px; }
-.mx-home a:not(.mx-btn):not(.mx-cloud-row):not(.mx-pill):not(.mx-platforms__item) { color: var(--mx-accent); }
+.mx-home a:not(.mx-btn):not(.mx-cloud-row):not(.mx-pill):not(.mx-platforms__item):not([class^='mx-ticket__']) { color: var(--mx-accent); }
 .mx-home code, [data-theme] .mx-home code {
   font-family: var(--mx-mono);
   font-size: 0.88em;

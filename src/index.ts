@@ -225,7 +225,7 @@ const PROVIDER_OPTIONS: Array<{ key: ProviderName; label: string }> = [
   { key: 'ollamaLocal', label: 'Ollama Local' },
   { key: 'atomicChat', label: 'Atomic Chat' },
   { key: 'rapidMlx', label: 'Rapid-MLX' },
-  { key: 'openaiCompat', label: 'OpenAI Compilations' },
+  { key: 'openaiCompat', label: 'OpenAI Compatible' },
   { key: 'openrouter', label: 'OpenRouter' },
   { key: 'mimo', label: 'MiMo (Xiaomi)' },
   { key: 'mimoTokenPlan', label: 'MiMo Token Plan (Xiaomi)' },
@@ -655,7 +655,7 @@ async function promptOpenAICompatSetup(config: MercuryConfig, isReconfig: boolea
       apiKey: resolvedApiKey,
     });
     const model = await chooseProviderModel(
-      'OpenAI Compilations',
+      'OpenAI Compatible',
       catalog.recommendedModel,
       catalog.models,
     );

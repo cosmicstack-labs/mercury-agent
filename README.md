@@ -6,6 +6,20 @@
   </picture>
 </p>
 
+<!-- campaign:arena (temporary; remove this block when the vote ends) -->
+<p align="center">
+  <a href="https://harness-hub-harness-leaderboard.hf.space/arena">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cosmicstack-labs/mercury-agent/main/docs/img/readme-arena-dark.png">
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/cosmicstack-labs/mercury-agent/main/docs/img/readme-arena-light.png">
+      <img alt="Temporary: vote for Mercury as your favourite harness in the Hugging Face Harness Arena. Search “Mercury”, sign in with Hugging Face, vote once a day." src="https://raw.githubusercontent.com/cosmicstack-labs/mercury-agent/main/docs/img/readme-arena-light.png" width="760">
+    </picture>
+  </a>
+  <br/>
+  <sub><b>Like Mercury?</b> <a href="https://harness-hub-harness-leaderboard.hf.space/arena">Vote for it in the Hugging Face Harness Arena</a>: search “Mercury”, sign in, vote. One vote a day.</sub>
+</p>
+<!-- /campaign:arena -->
+
 <h3 align="center">Your own AI agent, running on your own computer, reachable from every screen you have.</h3>
 
 <p align="center">

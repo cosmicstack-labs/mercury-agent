@@ -5,37 +5,37 @@
     "description": "News, engineering notes and field reports from the team building Mercury.",
     "items": [
         {
-            "id": "https://mercuryagent.sh/blog/ai-agent-permission-modes-explained",
+            "id": "https://mercuryagent.sh/blog/vote-for-mercury-in-the-harness-arena",
             "content_html": null,
-            "url": "https://mercuryagent.sh/blog/ai-agent-permission-modes-explained",
-            "title": "AI Agent Permissions Explained: Ask Me, Auto, Allow All",
-            "summary": "How Mercury's three AI agent permission modes work, what still asks under Allow All, how Auto mode decides, and how Claude Code, Codex and Cursor compare.",
-            "date_modified": "2026-12-25T00:00:00.000Z",
+            "url": "https://mercuryagent.sh/blog/vote-for-mercury-in-the-harness-arena",
+            "title": "Vote for Mercury in the Hugging Face Harness Arena",
+            "summary": "Mercury is on the ballot in the Harness Arena on Hugging Face. How the vote works, who can vote, and how to vote for Mercury in under a minute.",
+            "date_modified": "2026-12-29T00:00:00.000Z",
             "author": {
                 "name": "Mercury Engineering",
                 "url": "https://github.com/cosmicstack-labs/mercury-agent"
             },
             "tags": [
-                "Security",
-                "Product",
+                "News",
                 "AI Agents"
             ]
         },
         {
-            "id": "https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes",
+            "id": "https://mercuryagent.sh/blog/mercury-weekly-6",
             "content_html": null,
-            "url": "https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes",
-            "title": "Which AI Agents Let You Undo Their Mistakes?",
-            "summary": "AI agent undo compared from official docs: Claude Code, Cursor, Codex, Cline, Windsurf, Copilot CLI and Mercury. What each rolls back and what it can't.",
-            "date_modified": "2026-12-25T00:00:00.000Z",
+            "url": "https://mercuryagent.sh/blog/mercury-weekly-6",
+            "title": "Mercury Weekly #6: AI Agents Get Smarter. Who's Watching Them?",
+            "summary": "21 to 27 December 2026: OpenAI's EIM-1 incident, Claude Opus 5.6 and Sonnet 5.6, GPT-Ada, DeepMind's oversight agent, Meta's Muse Network and GPT-6.2 Cyber.",
+            "date_modified": "2026-12-28T00:00:00.000Z",
             "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
             },
             "tags": [
-                "Security",
+                "Mercury Weekly",
+                "News",
                 "AI Agents",
-                "AI Agent Comparison"
+                "Security"
             ]
         },
         {
@@ -56,21 +56,20 @@
             ]
         },
         {
-            "id": "https://mercuryagent.sh/blog/best-ai-agents-for-windows",
+            "id": "https://mercuryagent.sh/blog/ai-agent-permission-modes-explained",
             "content_html": null,
-            "url": "https://mercuryagent.sh/blog/best-ai-agents-for-windows",
-            "title": "Best AI Agents for Windows in 2027",
-            "summary": "Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.",
+            "url": "https://mercuryagent.sh/blog/ai-agent-permission-modes-explained",
+            "title": "AI Agent Permissions Explained: Ask Me, Auto, Allow All",
+            "summary": "How Mercury's three AI agent permission modes work, what still asks under Allow All, how Auto mode decides, and how Claude Code, Codex and Cursor compare.",
             "date_modified": "2026-12-25T00:00:00.000Z",
             "author": {
                 "name": "Mercury Engineering",
                 "url": "https://github.com/cosmicstack-labs/mercury-agent"
             },
             "tags": [
-                "Engineering",
-                "AI Agents",
-                "AI Agent Comparison",
-                "Self-Hosted AI"
+                "Security",
+                "Product",
+                "AI Agents"
             ]
         },
         {
@@ -79,58 +78,6 @@
             "url": "https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama",
             "title": "Best AI Agents That Work With Ollama and Local Models",
             "summary": "Nine AI agents whose official docs show Ollama or local model support, with each doc page quoted, the setup it expects and its context-window caveats.",
-            "date_modified": "2026-12-25T00:00:00.000Z",
-            "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
-            },
-            "tags": [
-                "Engineering",
-                "AI Agents",
-                "AI Agent Comparison",
-                "Self-Hosted AI"
-            ]
-        },
-        {
-            "id": "https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent",
-            "title": "The Cheapest Way to Run a Personal AI Agent in 2027",
-            "summary": "Subscriptions, pay-as-you-go APIs, OpenRouter, free tiers and local Ollama: real prices from official pages on 25 Dec 2026, and what a day of agent use costs.",
-            "date_modified": "2026-12-25T00:00:00.000Z",
-            "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
-            },
-            "tags": [
-                "Engineering",
-                "AI Agents",
-                "Self-Hosted AI"
-            ]
-        },
-        {
-            "id": "https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone",
-            "title": "How to Control Your AI Agent From Your Phone",
-            "summary": "Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.",
-            "date_modified": "2026-12-25T00:00:00.000Z",
-            "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
-            },
-            "tags": [
-                "Product",
-                "Self-Hosted AI",
-                "AI Agents"
-            ]
-        },
-        {
-            "id": "https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents",
-            "title": "7 Best Open-Source AI Agents You Can Self-Host in 2027",
-            "summary": "Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.",
             "date_modified": "2026-12-25T00:00:00.000Z",
             "author": {
                 "name": "Mercury Engineering",
@@ -162,6 +109,76 @@
             ]
         },
         {
+            "id": "https://mercuryagent.sh/blog/best-ai-agents-for-windows",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/best-ai-agents-for-windows",
+            "title": "Best AI Agents for Windows in 2027",
+            "summary": "Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.",
+            "date_modified": "2026-12-25T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Engineering",
+                "AI Agents",
+                "AI Agent Comparison",
+                "Self-Hosted AI"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes",
+            "title": "Which AI Agents Let You Undo Their Mistakes?",
+            "summary": "AI agent undo compared from official docs: Claude Code, Cursor, Codex, Cline, Windsurf, Copilot CLI and Mercury. What each rolls back and what it can't.",
+            "date_modified": "2026-12-25T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Security",
+                "AI Agents",
+                "AI Agent Comparison"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents",
+            "title": "7 Best Open-Source AI Agents You Can Self-Host in 2027",
+            "summary": "Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.",
+            "date_modified": "2026-12-25T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Engineering",
+                "AI Agents",
+                "AI Agent Comparison",
+                "Self-Hosted AI"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/cheapest-way-to-run-a-personal-ai-agent",
+            "title": "The Cheapest Way to Run a Personal AI Agent in 2027",
+            "summary": "Subscriptions, pay-as-you-go APIs, OpenRouter, free tiers and local Ollama: real prices from official pages on 25 Dec 2026, and what a day of agent use costs.",
+            "date_modified": "2026-12-25T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Engineering",
+                "AI Agents",
+                "Self-Hosted AI"
+            ]
+        },
+        {
             "id": "https://mercuryagent.sh/blog/claude-code-vs-codex-vs-cursor-vs-mercury-code",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/claude-code-vs-codex-vs-cursor-vs-mercury-code",
@@ -176,6 +193,23 @@
                 "Engineering",
                 "AI Agents",
                 "AI Agent Comparison"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone",
+            "title": "How to Control Your AI Agent From Your Phone",
+            "summary": "Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.",
+            "date_modified": "2026-12-25T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Product",
+                "Self-Hosted AI",
+                "AI Agents"
             ]
         },
         {
@@ -196,6 +230,23 @@
             ]
         },
         {
+            "id": "https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer",
+            "title": "How to Run an AI Agent 24/7 on a Spare Computer",
+            "summary": "Turn a spare Mac, Linux box or Windows PC into an always-on AI agent with Mercury: install, background service, logs, sleep settings and remote access.",
+            "date_modified": "2026-12-25T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Runtime",
+                "Self-Hosted AI",
+                "AI Agents"
+            ]
+        },
+        {
             "id": "https://mercuryagent.sh/blog/local-vs-cloud-ai-agents-privacy",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/local-vs-cloud-ai-agents-privacy",
@@ -213,20 +264,53 @@
             ]
         },
         {
-            "id": "https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer",
+            "id": "https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent",
             "content_html": null,
-            "url": "https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer",
-            "title": "How to Run an AI Agent 24/7 on a Spare Computer",
-            "summary": "Turn a spare Mac, Linux box or Windows PC into an always-on AI agent with Mercury: install, background service, logs, sleep settings and remote access.",
-            "date_modified": "2026-12-25T00:00:00.000Z",
+            "url": "https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent",
+            "title": "How to Connect MCP Servers to Mercury Agent",
+            "summary": "Connect local or remote MCP servers to Mercury Agent, choose which tools it can use, protect secrets, and control which actions require approval.",
+            "date_modified": "2026-12-23T00:00:00.000Z",
             "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
             },
             "tags": [
-                "Runtime",
+                "Product",
+                "Security",
                 "Self-Hosted AI",
                 "AI Agents"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama",
+            "title": "How to Use Mercury Agent With Ollama: Run Your AI Agent Locally",
+            "summary": "Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.",
+            "date_modified": "2026-12-23T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Product",
+                "Self-Hosted AI"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/which-ai-models-does-mercury-agent-support",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/which-ai-models-does-mercury-agent-support",
+            "title": "Which AI Models Does Mercury Agent Support?",
+            "summary": "Mercury supports Claude, OpenAI, DeepSeek, Grok, Ollama and more. See supported providers, local models, subscriptions and how to switch between them.",
+            "date_modified": "2026-12-23T00:00:00.000Z",
+            "author": {
+                "name": "Tashir Khan",
+                "url": "https://github.com/tashiriskhan"
+            },
+            "tags": [
+                "Product",
+                "Self-Hosted AI"
             ]
         },
         {
@@ -264,23 +348,6 @@
             ]
         },
         {
-            "id": "https://mercuryagent.sh/blog/mercury-agent-features",
-            "content_html": null,
-            "url": "https://mercuryagent.sh/blog/mercury-agent-features",
-            "title": "Mercury Agent Features: Everything You Can Do With Mercury",
-            "summary": "Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.",
-            "date_modified": "2026-12-21T00:00:00.000Z",
-            "author": {
-                "name": "Mercury Engineering",
-                "url": "https://github.com/cosmicstack-labs/mercury-agent"
-            },
-            "tags": [
-                "Product",
-                "AI Agents",
-                "Self-Hosted AI"
-            ]
-        },
-        {
             "id": "https://mercuryagent.sh/blog/what-is-mercury-code",
             "content_html": null,
             "url": "https://mercuryagent.sh/blog/what-is-mercury-code",
@@ -311,6 +378,23 @@
                 "Mercury Weekly",
                 "News",
                 "AI Agents"
+            ]
+        },
+        {
+            "id": "https://mercuryagent.sh/blog/mercury-agent-features",
+            "content_html": null,
+            "url": "https://mercuryagent.sh/blog/mercury-agent-features",
+            "title": "Mercury Agent Features: Everything You Can Do With Mercury",
+            "summary": "Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.",
+            "date_modified": "2026-12-21T00:00:00.000Z",
+            "author": {
+                "name": "Mercury Engineering",
+                "url": "https://github.com/cosmicstack-labs/mercury-agent"
+            },
+            "tags": [
+                "Product",
+                "AI Agents",
+                "Self-Hosted AI"
             ]
         },
         {

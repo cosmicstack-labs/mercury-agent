@@ -1,0 +1,195 @@
+/* Temporary: the Hugging Face Harness Arena ballot ticket (src/data/campaign.ts). */
+.mx-ticket {
+  --tk-paper: #fffaf0;
+  --tk-ink: #1b1f22;
+  --tk-ink-2: #555d62;
+  --tk-rule: rgba(27, 31, 34, 0.16);
+  --tk-tape: rgba(242, 201, 76, 0.92);
+  --tk-hole: var(--mx-bg, #fbfbf8);
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 300;
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  width: 372px;
+  color: var(--tk-ink);
+  background: var(--tk-paper);
+  border-radius: 14px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 28px 60px -24px rgba(17, 20, 22, 0.45), 0 0 0 1px var(--tk-rule);
+  transform-origin: 90% 100%;
+  animation: mx-ticket-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+[data-theme='dark'] .mx-ticket {
+  --tk-paper: #161b20;
+  --tk-ink: #eef2f4;
+  --tk-ink-2: #a3adb3;
+  --tk-rule: rgba(255, 255, 255, 0.12);
+  --tk-hole: var(--mx-bg, #0a0d10);
+}
+@keyframes mx-ticket-in {
+  from { opacity: 0; transform: translateY(28px) rotate(2.5deg); }
+  to { opacity: 1; transform: translateY(0) rotate(-0.6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mx-ticket { animation: none; transform: rotate(-0.6deg); }
+}
+
+/* The masking tape that holds it on the page. */
+.mx-ticket__tape {
+  position: absolute;
+  top: -11px;
+  left: 64px;
+  padding: 3px 14px 4px;
+  font: 600 10.5px/1 var(--mx-mono, ui-monospace, monospace);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #3a2f0b;
+  background: var(--tk-tape);
+  transform: rotate(-3deg);
+  box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.25);
+  clip-path: polygon(3% 0, 97% 4%, 100% 50%, 97% 100%, 2% 96%, 0 50%);
+}
+
+.mx-ticket__close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tk-ink-2);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mx-ticket__close:hover { background: var(--tk-rule); color: var(--tk-ink); }
+.mx-ticket__close:focus-visible, .mx-ticket__vote:focus-visible, .mx-ticket__why:focus-visible {
+  outline: 2px solid var(--mx-accent, #0b7285);
+  outline-offset: 2px;
+}
+
+/* The stub, torn off along the perforation. */
+.mx-ticket__stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0;
+  border-right: 2px dashed var(--tk-rule);
+  font: 500 10px/1 var(--mx-mono, ui-monospace, monospace);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--tk-ink-2);
+}
+.mx-ticket__stub span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.mx-ticket__serial { color: var(--mx-accent, #0b7285); font-weight: 600; }
+.mx-ticket__stub::before, .mx-ticket__stub::after {
+  content: '';
+  position: absolute;
+  right: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--tk-hole);
+  box-shadow: inset 0 0 0 1px var(--tk-rule);
+}
+.mx-ticket__stub::before { top: -8px; }
+.mx-ticket__stub::after { bottom: -8px; }
+
+.mx-ticket__body { padding: 18px 20px 14px 18px; }
+.mx-ticket__kicker {
+  margin: 0 0 6px;
+  font: 500 11px/1.2 var(--mx-mono, ui-monospace, monospace);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mx-accent, #0b7285);
+}
+[data-theme='dark'] .mx-ticket__kicker, [data-theme='dark'] .mx-ticket__serial { color: var(--mx-cyan, #7fd8e8); }
+.mx-ticket__title {
+  margin: 0 0 6px;
+  font: 400 30px/1.05 var(--mx-serif, Georgia, serif);
+  letter-spacing: -0.01em;
+  color: var(--tk-ink);
+}
+.mx-ticket__title em { font-style: italic; }
+.mx-ticket__place { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--tk-ink-2); }
+.mx-ticket__place b { color: var(--tk-ink); }
+
+.mx-ticket__steps {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: tk;
+  font-size: 12px;
+  color: var(--tk-ink-2);
+}
+.mx-ticket__steps li {
+  flex: 1;
+  padding: 7px 8px;
+  border: 1px solid var(--tk-rule);
+  border-radius: 8px;
+  line-height: 1.3;
+  counter-increment: tk;
+}
+.mx-ticket__steps li::before {
+  content: counter(tk);
+  display: block;
+  margin-bottom: 3px;
+  font: 600 10px/1 var(--mx-mono, ui-monospace, monospace);
+  color: var(--mx-accent, #0b7285);
+}
+[data-theme='dark'] .mx-ticket__steps li::before { color: var(--mx-cyan, #7fd8e8); }
+.mx-ticket__steps b { color: var(--tk-ink); font-weight: 600; }
+
+.mx-ticket__actions { display: flex; align-items: center; gap: 14px; }
+.mx-ticket a.mx-ticket__vote {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--tk-ink);
+  color: var(--tk-paper);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.mx-ticket a.mx-ticket__vote:hover { color: var(--tk-paper); text-decoration: none; transform: translateY(-1px); }
+.mx-ticket a.mx-ticket__why { white-space: nowrap; font-size: 13px; color: var(--tk-ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.mx-ticket a.mx-ticket__why:hover { color: var(--tk-ink); }
+
+.mx-ticket__clock {
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--tk-rule);
+  font: 500 11px/1 var(--mx-mono, ui-monospace, monospace);
+  letter-spacing: 0.04em;
+  color: var(--tk-ink-2);
+}
+.mx-ticket__time { color: var(--tk-ink); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1366px) {
+  .mx-ticket { width: 344px; grid-template-columns: 38px 1fr; }
+  .mx-ticket__body { padding: 16px 16px 12px 16px; }
+  .mx-ticket__title { font-size: 26px; }
+  .mx-ticket__place { font-size: 13px; }
+  .mx-ticket a.mx-ticket__vote { padding: 8px 12px; font-size: 13.5px; }
+  .mx-ticket__actions { gap: 12px; }
+  .mx-ticket__clock { font-size: 10.5px; letter-spacing: 0; }
+}
+@media (max-width: 600px) {
+  .mx-ticket { left: 12px; right: 12px; bottom: 12px; width: auto; grid-template-columns: 1fr; }
+  .mx-ticket__stub { display: none; }
+  .mx-ticket__title { font-size: 26px; }
+  .mx-ticket__steps { font-size: 11.5px; }
+  .mx-ticket__place { display: none; }
+}

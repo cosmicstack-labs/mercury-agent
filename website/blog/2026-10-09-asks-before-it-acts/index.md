@@ -51,7 +51,7 @@ One detail we're careful about: Allow All applies to the session where you turne
 
 Allow All doesn't cover everything. Two exceptions were added after this model was first written:
 
-- **MCP tools.** Mercury can use tools from Model Context Protocol servers. Every MCP call asks first in Ask Me mode, and Allow All doesn't skip that prompt. A shell command that changes the MCP setup, or writes `mercury.yaml`, `.env` or `permissions.yaml`, also asks, even under Allow All. The only exception is a single tool you have listed under `tools.autoApprove` for that server.
+- **MCP tools.** Mercury can use tools from Model Context Protocol servers. Every MCP call asks first, and Allow All doesn't skip that prompt. The only exception is a single tool you have listed under `tools.autoApprove` for that server. A shell command that adds or changes an MCP server, or changes `mercury.yaml`, also asks every time, even under Allow All. Direct file writes to `mercury.yaml`, `.env` or `permissions.yaml` ask too, even under Allow All.
 - **Remote devices.** Mercury listens only on `127.0.0.1`. A request counts as local only when it comes from that address with no proxy headers and a `localhost` host. Anything else is remote. A new remote device needs your approval before it can connect, and sensitive actions from it ask you each time, including the terminal, Allow All, and restarts. Devices unused for 30 days stop working until you approve them again.
 
 ## Layer 4: the network
