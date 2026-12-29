@@ -10,6 +10,7 @@ import { Badge, Spinner } from "~/components/ui/bits";
 import { ConfirmButton, IconTile } from "~/components/ui/kit";
 import { desktop } from "~/shell/tauri";
 import { CloudCard } from "./Cloud";
+import { TraceEngineConnect } from "./TraceEngine";
 import { cx } from "~/lib/cx";
 
 /**
@@ -251,7 +252,7 @@ type CheckState = { status: "idle" } | { status: "checking" } | ({ status: "done
  * fetched) before anything is saved; a key that fails says which field is
  * wrong. Leaving the key empty keeps the saved one.
  */
-export function ProviderEditor({ provider: p, offerDefault, defaultOn = false, onSaved, onCancel, saveLabel }: {
+export function ProviderEditor({ provider, offerDefault, defaultOn = false, onSaved, onCancel, saveLabel }: {
   provider: ProviderInfo;
   offerDefault: boolean;
   defaultOn?: boolean;
@@ -259,6 +260,8 @@ export function ProviderEditor({ provider: p, offerDefault, defaultOn = false, o
   onCancel?: () => void;
   saveLabel?: string;
 }) {
+  // Connect Trace saves a key and address while the editor is open.
+  const [p, setP] = useState(provider);
   const showKey = !p.signInOnly && (p.needsKey || p.kind === "gateway" || p.hasKey);
   // A fixed-endpoint gateway (AI/ML API, Atlas Cloud, Runcrate…) says so with needsBaseUrl: false;
   // only those that point at your own endpoint, and local servers, show the address.
@@ -291,7 +294,7 @@ export function ProviderEditor({ provider: p, offerDefault, defaultOn = false, o
   }
 
   // Already connected: load its model list straight away with the saved key.
-  useEffect(() => { if (p.configured) void runCheck(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p.configured || p !== provider) void runCheck(); }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
   // A new key or address needs a new test: the last result was for different credentials.
   const typed = useRef(false);
   useEffect(() => {
@@ -331,6 +334,10 @@ export function ProviderEditor({ provider: p, offerDefault, defaultOn = false, o
             ? <>Signed in. Pick the model to use below.</>
             : <>{p.label} signs in with your account instead of a key. On the computer running Mercury, run <code className="rounded bg-ink/[0.06] px-1 font-mono text-xs">mercury doctor</code> and choose {p.label}, then come back here.</>}
         </div>
+      )}
+
+      {p.id === "traceEngine" && (
+        <TraceEngineConnect onConnected={(next) => { setKey(""); setBaseUrl(next.baseUrl); setP(next); }} />
       )}
 
       {showKey && (

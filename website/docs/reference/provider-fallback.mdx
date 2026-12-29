@@ -30,6 +30,7 @@ The choice is saved to your config, so it survives a restart. `mercury doctor` c
 | **LM Studio** | None, set `LM_STUDIO_MODEL` | Optional `LM_STUDIO_API_KEY` | Local LM Studio server (127.0.0.1:1234) |
 | **Atomic Chat** | Configurable | No key needed | Local Atomic Chat OpenAI API (127.0.0.1:1337/v1) |
 | **Rapid-MLX** | Configurable | No key needed | Local Rapid-MLX OpenAI API (127.0.0.1:8000/v1) |
+| **Trace Engine** | `default` | `TRACE_ENGINE_API_KEY`, or connect with a code | Models on the computers you own, through Trace Engine on this one (127.0.0.1:47631/v1) |
 | **OpenAI Compatible** | Configurable | `OPENAI_COMPAT_API_KEY` | Any OpenAI-compatible server |
 
 ### OAuth Providers (No API Key Needed)
@@ -134,5 +135,7 @@ You can also set environment variables directly or edit `~/.mercury/mercury.yaml
 Each provider has env vars for its API key, base URL, and model. For example, DeepSeek uses `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, and `DEEPSEEK_MODEL`. Ollama Local requires no API key — just set `OLLAMA_LOCAL_ENABLED=true` and `OLLAMA_LOCAL_MODEL` to your preferred local model. LM Studio uses `LM_STUDIO_ENABLED=true`, `LM_STUDIO_BASE_URL` (default `http://127.0.0.1:1234/v1`) and `LM_STUDIO_MODEL`. Atomic Chat uses `ATOMIC_CHAT_ENABLED=true`, `ATOMIC_CHAT_BASE_URL` (default `http://127.0.0.1:1337/v1`), and `ATOMIC_CHAT_MODEL`.
 
 Rapid-MLX uses `RAPID_MLX_ENABLED=true`, `RAPID_MLX_BASE_URL` (default `http://127.0.0.1:8000/v1`), and `RAPID_MLX_MODEL` (the model ID returned by `/v1/models`). Set `DEFAULT_PROVIDER=rapidMlx` to make it the default.
+
+Trace Engine uses `TRACE_ENGINE_ENABLED=true`, `TRACE_ENGINE_API_KEY`, `TRACE_ENGINE_BASE_URL` (default `http://127.0.0.1:47631/v1`), and `TRACE_ENGINE_MODEL` (default `default`, the model chosen in Trace Engine). Set `DEFAULT_PROVIDER=traceEngine` to make it the default.
 
 :::

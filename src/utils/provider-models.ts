@@ -125,6 +125,8 @@ const OPENAI_COMPAT_PREFERRED_MODELS = [] as const;
 const LM_STUDIO_PREFERRED_MODELS = [] as const;
 const ATOMIC_CHAT_PREFERRED_MODELS = [] as const;
 const RAPID_MLX_PREFERRED_MODELS = [] as const;
+// The model chosen in Trace Engine. It works as an id but isn't in /v1/models.
+const TRACE_ENGINE_PREFERRED_MODELS = ['default'] as const;
 
 const CHATGPT_WEB_PREFERRED_MODELS = [] as const;
 
@@ -187,6 +189,7 @@ export function getPreferredModelsForProvider(provider: ProviderName): string[] 
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
     atomicChat: ATOMIC_CHAT_PREFERRED_MODELS,
     rapidMlx: RAPID_MLX_PREFERRED_MODELS,
+    traceEngine: TRACE_ENGINE_PREFERRED_MODELS,
     openaiCompat: OPENAI_COMPAT_PREFERRED_MODELS,
     openrouter: OPENROUTER_PREFERRED_MODELS,
     litellm: OPENAI_COMPAT_PREFERRED_MODELS,
@@ -317,6 +320,7 @@ function chooseRecommendedModel(
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
     atomicChat: ATOMIC_CHAT_PREFERRED_MODELS,
     rapidMlx: RAPID_MLX_PREFERRED_MODELS,
+    traceEngine: TRACE_ENGINE_PREFERRED_MODELS,
     openaiCompat: OPENAI_COMPAT_PREFERRED_MODELS,
     openrouter: OPENROUTER_PREFERRED_MODELS,
     mimo: MIMO_PREFERRED_MODELS,
@@ -372,6 +376,7 @@ export function buildModelCatalog(
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
     atomicChat: ATOMIC_CHAT_PREFERRED_MODELS,
     rapidMlx: RAPID_MLX_PREFERRED_MODELS,
+    traceEngine: TRACE_ENGINE_PREFERRED_MODELS,
     openaiCompat: OPENAI_COMPAT_PREFERRED_MODELS,
     openrouter: OPENROUTER_PREFERRED_MODELS,
     mimo: MIMO_PREFERRED_MODELS,
@@ -415,6 +420,8 @@ async function fetchOpenAICompatModels(provider: ProviderName, config: ProviderC
     errorMessage = 'Mercury could not fetch models from OpenRouter. Please check your key and try again.';
   } else if (provider === 'openaiCompat' || provider === 'atomicChat' || provider === 'rapidMlx' || provider === 'lmStudio') {
     errorMessage = 'Mercury could not fetch models from this server. Please check the base URL and try again.';
+  } else if (provider === 'traceEngine') {
+    errorMessage = 'Mercury could not fetch models from Trace Engine. Check that it is running, then connect again.';
   } else if (provider === 'litellm') {
     errorMessage = 'Mercury could not fetch models from the LiteLLM proxy. Please check the base URL and ensure the proxy is running.';
   } else {
@@ -440,7 +447,7 @@ async function fetchOpenAICompatModels(provider: ProviderName, config: ProviderC
       if (provider === 'deepseek') {
         return id.startsWith('deepseek-');
       }
-      if (provider === 'openaiCompat' || provider === 'openrouter' || provider === 'litellm' || provider === 'atomicChat' || provider === 'rapidMlx' || provider === 'lmStudio') {
+      if (provider === 'openaiCompat' || provider === 'openrouter' || provider === 'litellm' || provider === 'atomicChat' || provider === 'rapidMlx' || provider === 'traceEngine' || provider === 'lmStudio') {
         return id.length > 0;
       }
       if (provider === 'atlascloud') {
@@ -474,6 +481,7 @@ async function fetchOpenAICompatModels(provider: ProviderName, config: ProviderC
     })
     .map(({ id }) => id);
 
+  if (provider === 'traceEngine') ids.unshift(...TRACE_ENGINE_PREFERRED_MODELS);
   return buildModelCatalog(provider, ids, config.model);
 }
 
@@ -746,7 +754,7 @@ async function fetchCatalog(provider: ProviderName, config: ProviderConfig, forc
     return fetchOllamaLocalModels(config);
   }
 
-  if (provider === 'openaiCompat' || provider === 'openrouter' || provider === 'litellm' || provider === 'atomicChat' || provider === 'rapidMlx') {
+  if (provider === 'openaiCompat' || provider === 'openrouter' || provider === 'litellm' || provider === 'atomicChat' || provider === 'rapidMlx' || provider === 'traceEngine') {
     return fetchOpenAICompatModels(provider, config);
   }
 

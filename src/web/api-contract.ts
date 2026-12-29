@@ -40,6 +40,7 @@ export const API_FEATURES: readonly string[] = Object.freeze([
   'brain.people',      // PATCH/merge persons, person checks, GET /api/brain/graph/v2
   'chat.stop',         // POST /api/chat/stop — interrupt the running turn (same as /stop)
   'providers.manage',  // GET /api/providers/settings, POST /api/providers/:id/check (live, unsaved), PUT /api/providers/roles; saves apply live; health.setupRequired
+  'providers.traceEngine', // POST/GET/DELETE /api/providers/traceEngine/connect — ask Trace Engine on the runtime's computer for a key (remote → 428 owner)
   'voice.check',
   'artifacts',         // GET /api/artifacts (paged), /:id, /:id/file (Range), POST /:id/export, DELETE /:id; SSE 'artifacts'; message.artifacts
   'chat.activity',     // GET /api/chat/activity (SSE: started, needs_you, resolved, done, stopped, failed per session), GET /api/chat/pending?sessionId

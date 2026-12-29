@@ -90,6 +90,15 @@ export const modelsApi = {
   roles: (body: { default?: { provider: string; model?: string }; learning?: string | null; crew?: string | null }) => http.put<SaveResult>("/api/providers/roles", body),
 };
 
+export interface TraceEngineConnect { status: "none" | "starting" | "pending" | "done" | "failed"; code?: string; error?: string | null }
+
+/** Connect Trace: the runtime asks Trace Engine on its computer for a key. */
+export const traceEngineApi = {
+  start: () => http.post<TraceEngineConnect>("/api/providers/traceEngine/connect"),
+  progress: () => http.get<TraceEngineConnect>("/api/providers/traceEngine/connect"),
+  cancel: () => http.delete<{ ok: boolean }>("/api/providers/traceEngine/connect"),
+};
+
 export const voiceApi = {
   check: (vendor: VoiceVendor, key?: string, endpoint?: string) => http.post<VoiceCheck>("/api/voice/check", { vendor, key, endpoint }),
   /** null when Optimus (which carries voice) isn't installed. */

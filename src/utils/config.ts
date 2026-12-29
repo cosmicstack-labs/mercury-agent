@@ -93,6 +93,7 @@ export type ProviderName =
   | 'ollamaLocal'
   | 'atomicChat'
   | 'rapidMlx'
+  | 'traceEngine'
   | 'openaiCompat'
   | 'openrouter'
   | 'mimo'
@@ -153,6 +154,7 @@ export interface MercuryConfig {
     ollamaLocal: ProviderConfig;
     atomicChat: ProviderConfig;
     rapidMlx: ProviderConfig;
+    traceEngine: ProviderConfig;
     openaiCompat: ProviderConfig;
     openrouter: ProviderConfig;
     mimo: ProviderConfig;
@@ -549,6 +551,13 @@ export function getDefaultConfig(): MercuryConfig {
         baseUrl: getEnv('RAPID_MLX_BASE_URL', 'http://127.0.0.1:8000/v1'),
         model: getEnv('RAPID_MLX_MODEL', ''),
         enabled: getEnvBool('RAPID_MLX_ENABLED', false),
+      },
+      traceEngine: {
+        name: 'traceEngine',
+        apiKey: getEnv('TRACE_ENGINE_API_KEY', ''),
+        baseUrl: getEnv('TRACE_ENGINE_BASE_URL', 'http://127.0.0.1:47631/v1'),
+        model: getEnv('TRACE_ENGINE_MODEL', 'default'),
+        enabled: getEnvBool('TRACE_ENGINE_ENABLED', false),
       },
       openaiCompat: {
         name: 'openaiCompat',

@@ -23,6 +23,7 @@ describe('supportsToolResultImages', () => {
       ['ollamaCloud', 'qwen2.5-vl', false],
       ['atomicChat', 'llava', false],
       ['rapidMlx', 'llava', false],
+      ['traceEngine', 'llava', false],
       ['aimlapi', 'gpt-4o', false],
       ['atlascloud', 'gpt-4o', false],
       ['openaiCompat', 'gpt-4o', false],

@@ -374,6 +374,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   lmStudio: 'LM Studio',
   atomicChat: 'Atomic Chat',
   rapidMlx: 'Rapid-MLX',
+  traceEngine: 'Trace Engine',
   openaiCompat: 'OpenAI-compatible',
   openrouter: 'OpenRouter',
   litellm: 'LiteLLM',

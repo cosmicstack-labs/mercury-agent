@@ -143,4 +143,20 @@ describe('ProviderRegistry.create registration', () => {
     expect(registry.isUsable('rapidMlx')).toBe(true);
     expect(registry.getDefault().getModel()).toBe('qwen3.5-4b-4bit');
   });
+
+  it('registers Trace Engine once it has a key', async () => {
+    const config = getDefaultConfig();
+    for (const provider of Object.values(config.providers)) {
+      if (typeof provider !== 'string') provider.enabled = false;
+    }
+    config.providers.default = 'traceEngine';
+    config.providers.traceEngine.enabled = true;
+    config.providers.traceEngine.apiKey = '';
+    expect((await ProviderRegistry.create(config)).listAvailable()).toEqual([]);
+
+    config.providers.traceEngine.apiKey = 'issued-key';
+    const registry = await ProviderRegistry.create(config);
+    expect(registry.listAvailable()).toEqual(['traceEngine']);
+    expect(registry.getDefault().getModel()).toBe('default');
+  });
 });

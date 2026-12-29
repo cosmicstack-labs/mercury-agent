@@ -200,6 +200,18 @@ describe('fetchProviderModelCatalog', () => {
     expect(catalog).toEqual({ recommendedModel: 'qwen3.5-4b-4bit', models: ['custom-chat'] });
   });
 
+  it("offers Trace Engine's own choice first, then the models it lists", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: [{ id: 'gemma4:e4b' }] })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const catalog = await fetchProviderModelCatalog('traceEngine', {
+      name: 'traceEngine', apiKey: 'issued-key', baseUrl: 'http://127.0.0.1:47631/v1', model: 'default', enabled: true,
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:47631/v1/models', expect.objectContaining({ headers: { Authorization: 'Bearer issued-key' } }));
+    expect(catalog).toEqual({ recommendedModel: 'default', models: ['gemma4:e4b'] });
+  });
+
   const grokConfig = {
     name: 'grok' as const,
     apiKey: 'test-grok-key',

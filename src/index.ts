@@ -113,6 +113,7 @@ import { clearCloudRuntimeOnline, markCloudRuntimeOnline } from './cloud/runtime
 import { setupPhoneReach, onBackgroundTaskDone, onBotInboxEntry } from './reach/wiring.js';
 import { startWebServer, stopWebServer, updateStatus as updateWebStatus, setUserMemory as setWebUserMemory, setWebChannel as setWebWebChannel, setScheduler as setWebScheduler, setAgentSupervisor as setWebSupervisor, setBackgroundTaskManager as setWebBgTasks, setSpotifyClient as setWebSpotify, setProgrammingMode as setWebProgrammingMode, setModelSwitchCallback as setWebModelSwitch, setCurrentProviderCallback as setWebCurrentProvider, setStatusSnapshotCallback as setWebStatusSnapshot, setKanbanSupervisor as setWebKanban, setKanbanBoardManager as setWebBoardManager, setKanbanProviders as setWebKanbanProviders, setIDEProviders as setWebIDEProviders, setSessionRepository as setWebSessions, setSessionSyncEnabledCallback as setWebSessionSyncEnabled, setBotManager as setWebBotManager, setBotsWebhookSecret, setShutdownHandler, setMcpManager as setWebMcpManager, setStopCallback as setWebStop, setSessionBusyLookup as setWebSessionBusy, setQueueControls as setWebQueueControls, setTurnControls as setWebTurnControls, setResearchControls as setWebResearchControls, setBudgetControls as setWebBudgetControls } from './web/server.js';
 import { validateApiKey, validateBaseUrl, validateModelName } from './providers/provider-meta.js';
+import { requestTraceEngineKey } from './auth/trace-engine.js';
 import { setFirstProviderHandler, setProvidersReload } from './web/api/providers.js';
 import { setCloudReload } from './web/api/cloud.js';
 import { spawnDetachedRestart } from './cli/daemon.js';
@@ -225,6 +226,7 @@ const PROVIDER_OPTIONS: Array<{ key: ProviderName; label: string }> = [
   { key: 'ollamaLocal', label: 'Ollama Local' },
   { key: 'atomicChat', label: 'Atomic Chat' },
   { key: 'rapidMlx', label: 'Rapid-MLX' },
+  { key: 'traceEngine', label: 'Trace Engine' },
   { key: 'openaiCompat', label: 'OpenAI Compatible' },
   { key: 'openrouter', label: 'OpenRouter' },
   { key: 'mimo', label: 'MiMo (Xiaomi)' },
@@ -567,6 +569,34 @@ async function promptLmStudioModelSelection(config: MercuryConfig, isReconfig: b
     }
 
     return { baseUrl, model: manualModel, skipped: false };
+  }
+}
+
+/** Connect with a code approved in Trace Engine, or a pasted key. */
+async function promptTraceEngineSetup(config: MercuryConfig, isReconfig: boolean): Promise<{ apiKey: string; baseUrl: string; model: string } | null> {
+  const saved = config.providers.traceEngine;
+  const keep = isReconfig && saved.apiKey ? `, "keep" for ${maskKey(saved.apiKey)}` : '';
+  const answer = await ask(chalk.white(`  Trace Engine: Enter to connect, or paste a key ("none" to skip${keep}): `));
+  if (answer.toLowerCase() === 'none') return null;
+
+  let { baseUrl, apiKey } = saved;
+  try {
+    if (!answer) {
+      console.log(chalk.dim('  Asking Trace Engine on this computer...'));
+      const request = await requestTraceEngineKey(new AbortController().signal);
+      console.log(chalk.white(`  Check that Trace Engine shows the code ${chalk.bold(request.code)}, then approve it there.`));
+      console.log(chalk.dim('  Waiting. Press Ctrl+C to stop.'));
+      ({ baseUrl, apiKey } = await request.approved());
+    } else if (!keep || answer.toLowerCase() !== 'keep') {
+      apiKey = answer;
+    }
+    const catalog = await fetchProviderModelCatalog('traceEngine', { ...saved, baseUrl, apiKey });
+    const model = await chooseProviderModel('Trace Engine', catalog.recommendedModel, catalog.models);
+    return { apiKey, baseUrl, model };
+  } catch (error) {
+    console.log(chalk.yellow(`  ${error instanceof Error ? error.message : String(error)}`));
+    console.log(chalk.dim('  You can run `mercury doctor` later to connect Trace Engine.'));
+    return null;
   }
 }
 
@@ -1590,6 +1620,12 @@ async function configure(existingConfig?: MercuryConfig): Promise<void> {
           config.providers[provider].model = result.model;
           config.providers[provider].enabled = true;
         }
+        continue;
+      }
+
+      if (provider === 'traceEngine') {
+        const result = await promptTraceEngineSetup(config, isReconfig);
+        if (result) Object.assign(config.providers.traceEngine, result, { enabled: true });
         continue;
       }
 
