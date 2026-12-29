@@ -37,20 +37,6 @@
         <category label="Security" term="Security"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Is Your AI Agent Safe? A 10-Point Security Checklist]]></title>
-        <id>https://mercuryagent.sh/blog/ai-agent-security-checklist</id>
-        <link href="https://mercuryagent.sh/blog/ai-agent-security-checklist"/>
-        <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[A vendor-neutral AI agent security checklist: permissions, sandboxing, secrets, egress, injection, logs, undo, signing, remote access and plugins.]]></summary>
-        <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
-        </author>
-        <category label="Security" term="Security"/>
-        <category label="AI Agents" term="AI Agents"/>
-        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
-    </entry>
-    <entry>
         <title type="html"><![CDATA[AI Agent Permissions Explained: Ask Me, Auto, Allow All]]></title>
         <id>https://mercuryagent.sh/blog/ai-agent-permission-modes-explained</id>
         <link href="https://mercuryagent.sh/blog/ai-agent-permission-modes-explained"/>
@@ -65,11 +51,40 @@
         <category label="AI Agents" term="AI Agents"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Best AI Agents That Work With Ollama and Local Models]]></title>
-        <id>https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama</id>
-        <link href="https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama"/>
+        <title type="html"><![CDATA[Is Your AI Agent Safe? A 10-Point Security Checklist]]></title>
+        <id>https://mercuryagent.sh/blog/ai-agent-security-checklist</id>
+        <link href="https://mercuryagent.sh/blog/ai-agent-security-checklist"/>
         <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Nine AI agents whose official docs show Ollama or local model support, with each doc page quoted, the setup it expects and its context-window caveats.]]></summary>
+        <summary type="html"><![CDATA[A vendor-neutral AI agent security checklist: permissions, sandboxing, secrets, egress, injection, logs, undo, signing, remote access and plugins.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Security" term="Security"/>
+        <category label="AI Agents" term="AI Agents"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[Best AI Agents for Windows in 2027]]></title>
+        <id>https://mercuryagent.sh/blog/best-ai-agents-for-windows</id>
+        <link href="https://mercuryagent.sh/blog/best-ai-agents-for-windows"/>
+        <updated>2026-12-25T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.]]></summary>
+        <author>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
+        </author>
+        <category label="Engineering" term="Engineering"/>
+        <category label="AI Agents" term="AI Agents"/>
+        <category label="AI Agent Comparison" term="AI Agent Comparison"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[7 Best Open-Source AI Agents You Can Self-Host in 2027]]></title>
+        <id>https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents</id>
+        <link href="https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents"/>
+        <updated>2026-12-25T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.]]></summary>
         <author>
             <name>Mercury Engineering</name>
             <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
@@ -95,11 +110,11 @@
         <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[Best AI Agents for Windows in 2027]]></title>
-        <id>https://mercuryagent.sh/blog/best-ai-agents-for-windows</id>
-        <link href="https://mercuryagent.sh/blog/best-ai-agents-for-windows"/>
+        <title type="html"><![CDATA[Best AI Agents That Work With Ollama and Local Models]]></title>
+        <id>https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama</id>
+        <link href="https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama"/>
         <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.]]></summary>
+        <summary type="html"><![CDATA[Nine AI agents whose official docs show Ollama or local model support, with each doc page quoted, the setup it expects and its context-window caveats.]]></summary>
         <author>
             <name>Mercury Engineering</name>
             <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
@@ -122,21 +137,6 @@
         <category label="Security" term="Security"/>
         <category label="AI Agents" term="AI Agents"/>
         <category label="AI Agent Comparison" term="AI Agent Comparison"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[7 Best Open-Source AI Agents You Can Self-Host in 2027]]></title>
-        <id>https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents</id>
-        <link href="https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents"/>
-        <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.]]></summary>
-        <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
-        </author>
-        <category label="Engineering" term="Engineering"/>
-        <category label="AI Agents" term="AI Agents"/>
-        <category label="AI Agent Comparison" term="AI Agent Comparison"/>
-        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[The Cheapest Way to Run a Personal AI Agent in 2027]]></title>
@@ -165,20 +165,6 @@
         <category label="Engineering" term="Engineering"/>
         <category label="AI Agents" term="AI Agents"/>
         <category label="AI Agent Comparison" term="AI Agent Comparison"/>
-    </entry>
-    <entry>
-        <title type="html"><![CDATA[How to Control Your AI Agent From Your Phone]]></title>
-        <id>https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone</id>
-        <link href="https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone"/>
-        <updated>2026-12-25T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.]]></summary>
-        <author>
-            <name>Mercury Engineering</name>
-            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
-        </author>
-        <category label="Product" term="Product"/>
-        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
-        <category label="AI Agents" term="AI Agents"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[How 8 AI Agents Defend Against Prompt Injection]]></title>
@@ -223,17 +209,16 @@
         <category label="AI Agents" term="AI Agents"/>
     </entry>
     <entry>
-        <title type="html"><![CDATA[How to Connect MCP Servers to Mercury Agent]]></title>
-        <id>https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent</id>
-        <link href="https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent"/>
-        <updated>2026-12-23T00:00:00.000Z</updated>
-        <summary type="html"><![CDATA[Connect local or remote MCP servers to Mercury Agent, choose which tools it can use, protect secrets, and control which actions require approval.]]></summary>
+        <title type="html"><![CDATA[How to Control Your AI Agent From Your Phone]]></title>
+        <id>https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone</id>
+        <link href="https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone"/>
+        <updated>2026-12-25T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.]]></summary>
         <author>
-            <name>Tashir Khan</name>
-            <uri>https://github.com/tashiriskhan</uri>
+            <name>Mercury Engineering</name>
+            <uri>https://github.com/cosmicstack-labs/mercury-agent</uri>
         </author>
         <category label="Product" term="Product"/>
-        <category label="Security" term="Security"/>
         <category label="Self-Hosted AI" term="Self-Hosted AI"/>
         <category label="AI Agents" term="AI Agents"/>
     </entry>
@@ -249,6 +234,21 @@
         </author>
         <category label="Product" term="Product"/>
         <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+    </entry>
+    <entry>
+        <title type="html"><![CDATA[How to Connect MCP Servers to Mercury Agent]]></title>
+        <id>https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent</id>
+        <link href="https://mercuryagent.sh/blog/how-to-connect-mcp-servers-to-mercury-agent"/>
+        <updated>2026-12-23T00:00:00.000Z</updated>
+        <summary type="html"><![CDATA[Connect local or remote MCP servers to Mercury Agent, choose which tools it can use, protect secrets, and control which actions require approval.]]></summary>
+        <author>
+            <name>Tashir Khan</name>
+            <uri>https://github.com/tashiriskhan</uri>
+        </author>
+        <category label="Product" term="Product"/>
+        <category label="Security" term="Security"/>
+        <category label="Self-Hosted AI" term="Self-Hosted AI"/>
+        <category label="AI Agents" term="AI Agents"/>
     </entry>
     <entry>
         <title type="html"><![CDATA[Which AI Models Does Mercury Agent Support?]]></title>
