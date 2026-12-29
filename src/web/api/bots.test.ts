@@ -143,6 +143,23 @@ describe('web bots API — cockpit', () => {
     expect(after.outputs).toHaveLength(0);
   });
 
+  it.each(['تقرير المبيعات', '销售报告', 'Q3 plan — final', 'Launch 🚀'])('downloads a deliverable titled "%s"', async (title) => {
+    store.create({ id: 'publisher', name: 'Publisher' });
+    mkdirSync(manager.store.sandboxDir('publisher'), { recursive: true });
+    const sandboxFile = join(manager.store.sandboxDir('publisher'), 'report.md');
+    writeFileSync(sandboxFile, '# Report');
+    expect((await manager.deliver('publisher', sandboxFile, { title, final: true })).accepted).toBe(true);
+
+    const { outputs } = await jreq(await app.request('/api/bots/publisher/outputs'));
+    const name: string = outputs[0].name;
+    expect(name).toContain(title);
+
+    const dl = await app.request(`/api/bots/publisher/outputs/${encodeURIComponent(name)}/download`);
+    expect(dl.status).toBe(200);
+    expect(dl.headers.get('content-disposition')).toContain(`filename*=UTF-8''${encodeURIComponent(name)}`);
+    expect(await dl.text()).toBe('# Report');
+  });
+
   it('promote makes the bot a fleet lead (TUI-parity fleet semantics)', async () => {
     store.create({ id: 'solo', name: 'Solo' });
     const res = await app.request('/api/bots/solo/promote', { method: 'POST' });

@@ -1,4 +1,5 @@
 import { requireOwner } from '../owner-gate.js';
+import { contentDisposition } from '../content-disposition.js';
 import { trackStream } from '../../security/live-streams.js';
 import { principalKey, principalOf } from '../middleware.js';
 import { Hono } from 'hono';
@@ -879,7 +880,7 @@ app.get('/api/boards/:boardId/cards/:cardId/attachments/:attachmentId/download',
     return new Response(content, {
       headers: {
         'Content-Type': mime,
-        'Content-Disposition': `attachment; filename="${att.name}"`,
+        'Content-Disposition': contentDisposition('attachment', att.name),
       },
     });
   } catch (err: any) {

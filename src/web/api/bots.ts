@@ -1,4 +1,5 @@
 import { requireOwner } from '../owner-gate.js';
+import { contentDisposition } from '../content-disposition.js';
 import { trackStream } from '../../security/live-streams.js';
 import { principalKey, principalOf } from '../middleware.js';
 import { Hono } from 'hono';
@@ -761,7 +762,7 @@ app.get('/api/bots/:id/outputs/:name/download', async (c: any) => {
     return new Response(new Uint8Array(buf), {
       headers: {
         'Content-Type': mime,
-        'Content-Disposition': `attachment; filename="${name}"`,
+        'Content-Disposition': contentDisposition('attachment', name),
       },
     });
   } catch {

@@ -9,6 +9,7 @@ import { commandCatalog } from '../../core/commands/catalog.js';
 import { getPluginManager } from '../../plugins/manager.js';
 import { artifactStore } from '../../artifacts/store.js';
 import { favicons } from '../favicons.js';
+import { contentDisposition } from '../content-disposition.js';
 import { scopedProgrammingState } from '../../core/programming-mode.js';
 import { isInsideWorkspace } from './workspace-ide.js';
 import { storeInlineAttachments, attachmentRefs, resolveUploadRef, uploadMime } from './uploads.js';
@@ -455,15 +456,13 @@ chat.get('/api/chat/uploads/:month/:file', (c) => {
   const mime = uploadMime(bytes, c.req.param('file'));
   if (!mime) return c.json({ error: 'Not found' }, 404);
   const name = c.req.param('file').slice(37);
-  const fallbackName = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
-  const encodedName = encodeURIComponent(name).replace(/['()*]/g, ch => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
   return new Response(bytes, {
     headers: {
       'Content-Type': mime,
       'Content-Length': String(bytes.length),
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'private, max-age=31536000, immutable',
-      'Content-Disposition': `inline; filename="${fallbackName}"; filename*=UTF-8''${encodedName}`,
+      'Content-Disposition': contentDisposition('inline', name),
     },
   });
 });
