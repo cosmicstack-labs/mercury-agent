@@ -761,7 +761,7 @@ app.get('/api/bots/:id/outputs/:name/download', async (c: any) => {
     return new Response(new Uint8Array(buf), {
       headers: {
         'Content-Type': mime,
-        'Content-Disposition': `attachment; filename="${name}"`,
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
       },
     });
   } catch {
