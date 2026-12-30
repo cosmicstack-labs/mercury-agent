@@ -71,6 +71,9 @@ import { registerDevicesCli } from './cli/devices-cli.js';
 import { registerUpdateCli, runUpgrade } from './cli/upgrade-cli.js';
 import { registerServerCli } from './cli/server-cli.js';
 import { registerUndoCli } from './cli/undo-cli.js';
+// Static on purpose: `await import('./cli/run.js')` made esbuild wrap the agent's
+// whole module graph for lazy init, and the bundle hung on an unsettled top-level await.
+import { runCommand } from './cli/run.js';
 import { SECOND_BRAIN_UNAVAILABLE_MESSAGE } from './memory/second-brain-db.js';
 import { isSqliteAvailable } from './utils/sqlite-driver.js';
 import { runStorageDoctor } from './utils/storage-doctor.js';
@@ -5443,6 +5446,23 @@ program
     // spawned, runAgent() is a terminal for the main agent only (ADR-024).
     autoDaemonize();
     await runAgent();
+  });
+
+program
+  .command('run')
+  .description('Run one task in the current directory without asking, print the answer, and exit (ADR-056)')
+  .argument('[prompt...]', 'The task. Use - (or leave it out and pipe it in) to read it from stdin')
+  .option('--cwd <dir>', 'Directory to work in (default: the current one)')
+  .option('--json', 'Print one JSON object at the end: { ok, answer, provider, model, tokens, durationMs, exitReason }')
+  .option('--permissions <mode>', 'allow-all (default), auto or ask-me; also MERCURY_PERMISSIONS. Applies to this run only')
+  .option('--max-steps <n>', 'Step budget for each model call (default 75)')
+  .option('--timeout <seconds>', 'Stop the run after this many seconds (exit code 124)')
+  .option('--max-output-tokens <n>', 'Output tokens per model call (overrides MAX_OUTPUT_TOKENS)')
+  .option('--context-window <n>', "The model's context window in tokens (overrides CONTEXT_WINDOW)")
+  .action(async (promptParts: string[], opts) => {
+    // No setup wizard, no daemon, no update check: one task, then exit.
+    const code = await runCommand(promptParts, opts);
+    process.exit(code);
   });
 
 program

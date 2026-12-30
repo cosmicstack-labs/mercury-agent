@@ -25,6 +25,19 @@ title: Full Command Reference
 | `mercury service status` | Show system service status |
 | `mercury --verbose` | Start with debug logging on stderr |
 
+## Headless runs
+
+`mercury run` does one task in the current folder without asking anything, prints the answer and exits. For scripts, CI and benchmark harnesses. See [Headless runs and benchmarks](../reference/headless-run).
+
+| Command | Description |
+|---------|-------------|
+| `mercury run "<task>"` | Do the task here, print the answer on stdout, exit (0 when done) |
+| `mercury run --json "<task>"` | Print one JSON result line instead |
+| `mercury run - < task.txt` | Read the task from stdin |
+| `mercury run --permissions auto "<task>"` | Refuse anything outside the task's folder instead of allowing it (default `allow-all`) |
+| `mercury run --timeout 1800 --max-steps 40 "<task>"` | Stop after 30 minutes; 40 steps per model round |
+| `mercury run --max-output-tokens 16384 --context-window 131072 "<task>"` | The model's limits, for this run |
+
 ## Updating
 
 Mercury updates itself safely: it waits for running work, downloads the new version and checks it, backs up, installs, and checks the new version starts. If it doesn't, the old version and your settings come back on their own. See [Updating Mercury](../desktop/updating).

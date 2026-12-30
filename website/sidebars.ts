@@ -81,6 +81,7 @@ const sidebars: SidebarsConfig = {
         'reference/built-in-tools',
         'reference/completion-architecture',
         'reference/configuration',
+        'reference/headless-run',
         'reference/permissions',
         'reference/plugins',
         'reference/second-brain',

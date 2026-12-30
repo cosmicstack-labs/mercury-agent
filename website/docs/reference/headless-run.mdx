@@ -1,0 +1,133 @@
+---
+id: headless-run
+title: Headless runs and benchmarks
+---
+
+`mercury run` gives Mercury one task, lets it work until the task is done, prints the answer and exits. Nothing asks you anything along the way. Use it from scripts, CI jobs and benchmark harnesses.
+
+```bash
+mercury run "Fix the failing test in tests/parser.test.ts"
+```
+
+The task runs in the current directory. The answer goes to stdout. Progress and tool activity go to stderr, one short line each, so stdout holds only the answer.
+
+## What it starts and what it doesn't
+
+`mercury run` builds the same agent, tools and providers that the terminal uses, from your normal settings in `~/.mercury`. It does not start the background daemon, the web server, bots, Telegram or other chat channels, plugins, MCP servers, the scheduler, the terminal UI or the update check.
+
+It works next to a running Mercury. It never takes over the background runtime, and its chat and work list live in a temporary folder that is removed when it exits, so the two never overwrite or resume each other's work. It does not read or write your Second Brain memories.
+
+## Flags
+
+| Flag | What it does |
+|------|--------------|
+| `<task>` | The task. Several words are joined with spaces. |
+| `-` | Read the task from stdin. When no task is given and stdin is piped, stdin is read too. |
+| `--cwd <dir>` | Folder to work in. Default: the current folder. |
+| `--json` | Print one JSON object at the end instead of the plain answer (see below). |
+| `--permissions <mode>` | `allow-all` (default), `auto` or `ask-me`. Also `MERCURY_PERMISSIONS`. |
+| `--max-steps <n>` | Step budget for each model call. Default 75 (or `MERCURY_MAX_STEPS`). |
+| `--timeout <seconds>` | Stop the run after this many seconds. Exit code 124. |
+| `--max-output-tokens <n>` | Output tokens per model call, for this run. Overrides `MAX_OUTPUT_TOKENS`. |
+| `--context-window <n>` | The model's context window in tokens, for this run. Overrides `CONTEXT_WINDOW`. |
+
+Your daily token budget never stops a `mercury run` partway. The tokens it uses still count toward the day's total.
+
+## Permissions
+
+The mode applies to this run only. It is never saved, so the mode you picked for the terminal and the apps stays as it is.
+
+| Mode | What happens when Mercury would ask |
+|------|-------------------------------------|
+| `allow-all` (default) | Mercury does the work without asking, as in Allow All. Anything that still asks (see the safety floors below) is refused. |
+| `auto` | Fail-closed, like an unattended bot. Mercury reads files, writes inside the task's folder (and folders you granted in `permissions.yaml`) and runs commands it can check as safe. Anything else is refused at once, and stderr says what was refused and why. This is not the reviewer-based Auto mode of the terminal and apps: no reviewer model is called. |
+| `ask-me` | Mercury asks on the terminal and waits for your answer. This needs stdin and stderr to be a terminal; without one, `mercury run` exits with code 2 before it starts. The task must be given as an argument, not on stdin. |
+
+When something is refused, the model is told, and it can try another way. With `--json`, the refusals are listed in `error` when the run does not finish.
+
+### Safety floors
+
+Some checks ask even in Allow All. In a headless run nobody can answer them, so they are refused, never approved:
+
+- Reading Mercury's keys file, `~/.mercury/.env`.
+- Writing Mercury's own config files, or changing MCP servers from a shell command.
+- The prompt-injection guard: a send, post or other outbound action after the task read outside content.
+- Commands Mercury can't check before they run (`eval "$X"`, `curl ... | sh`).
+- Blocked commands and protected paths stay blocked in every mode.
+
+## Model settings
+
+These keys go in `~/.mercury/.env` (or the environment). They work for every provider.
+
+| Key | What it does |
+|-----|--------------|
+| `DEFAULT_PROVIDER` | Which provider leads. Use `openaiCompat` for a custom endpoint. |
+| `OPENAI_COMPAT_ENABLED` | `true` to turn on the custom OpenAI-compatible endpoint. |
+| `OPENAI_COMPAT_BASE_URL` | The endpoint, for example `https://example.com/v1`. |
+| `OPENAI_COMPAT_API_KEY` | Its API key. |
+| `OPENAI_COMPAT_MODEL` | The model name to send. |
+| `MAX_OUTPUT_TOKENS` | The most output tokens Mercury asks for on each model call. A provider's own setting, such as `DEEPSEEK_MAX_OUTPUT_TOKENS`, is used for that provider instead. When it is not set, Mercury asks for up to 32,768, or a quarter of `CONTEXT_WINDOW` when that is smaller. |
+| `CONTEXT_WINDOW` | The model's context window in tokens. Mercury keeps each request inside it: less chat history, and older tool results are replaced by a short note (then the newest ones shortened) when a request would not fit. |
+| `MERCURY_NO_UPDATE_CHECK` | `1` turns off the automatic check for a newer version everywhere. `mercury upgrade` still checks when you run it. `mercury run` never checks. |
+| `MERCURY_PERMISSIONS` | Default mode for `mercury run`: `allow-all`, `auto` or `ask-me`. The `--permissions` flag wins. |
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | The task finished with an answer. |
+| `1` | The task failed, for example the provider kept returning errors. |
+| `2` | The command could not start: a bad flag, no task, no provider set up, or `ask-me` without a terminal. |
+| `3` | The task stopped before it was done: it ran out of steps, a final check did not pass, or a step needed an answer nobody could give. |
+| `124` | `--timeout` was reached. |
+| `130` | Interrupted with Ctrl+C (or SIGTERM). |
+
+## JSON output
+
+With `--json`, stdout holds exactly one line:
+
+```json
+{
+  "ok": true,
+  "answer": "The test failed because ...",
+  "provider": "openaiCompat",
+  "model": "my-model",
+  "tokens": { "input": 48211, "output": 1630 },
+  "durationMs": 73410,
+  "exitReason": "completed"
+}
+```
+
+- `ok`: `true` only when `exitReason` is `completed`.
+- `tokens`: every model call of the run added up.
+- `exitReason`: `completed`, `paused`, `stopped`, `failed`, `timeout`, `interrupted` or `usage`.
+- `error`: only when `ok` is `false`, a short reason.
+
+## For benchmark harnesses
+
+Pin the version, point Mercury at your endpoint, and run each task. On Linux:
+
+```bash
+npm install -g @cosmicstack/mercury-agent@1.5.7
+
+mkdir -p ~/.mercury
+cat > ~/.mercury/.env <<'EOF'
+DEFAULT_PROVIDER=openaiCompat
+OPENAI_COMPAT_ENABLED=true
+OPENAI_COMPAT_BASE_URL=https://your-endpoint.example/v1
+OPENAI_COMPAT_API_KEY=your-key
+OPENAI_COMPAT_MODEL=your-model
+MAX_OUTPUT_TOKENS=16384
+CONTEXT_WINDOW=131072
+MERCURY_NO_UPDATE_CHECK=1
+EOF
+chmod 600 ~/.mercury/.env
+
+cd /path/to/task/repo
+mercury run --json --timeout 1800 "$(cat task.txt)" > result.json
+echo "exit code: $?"
+```
+
+No setup wizard is needed: `mercury run` reads `~/.mercury/.env` directly. To read the task from a file instead, pipe it: `mercury run --json - < task.txt`.
+
+A task that starts with `/` is read as a Mercury chat command, the same as in the terminal.
