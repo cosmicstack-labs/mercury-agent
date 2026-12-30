@@ -1,7 +1,7 @@
 {
   "name": "mercury-desktop",
   "private": true,
-  "version": "1.5.7",
+  "version": "1.5.8",
   "description": "Mercury Desktop — native shell for the Mercury agent runtime",
   "type": "module",
   "scripts": {
