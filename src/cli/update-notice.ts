@@ -33,6 +33,16 @@ interface UpdateState {
 }
 
 const STATE_PATH = () => join(getMercuryHome(), 'update-state.json');
+
+/**
+ * MERCURY_NO_UPDATE_CHECK=1 (or true/yes): Mercury never looks for a newer
+ * version on its own (ADR-056), for pinned installs such as benchmark
+ * harnesses. `mercury upgrade` and "Check for updates" still check when asked.
+ */
+export function updateCheckDisabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = env.MERCURY_NO_UPDATE_CHECK?.trim().toLowerCase();
+  return value === '1' || value === 'true' || value === 'yes';
+}
 const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000; // at most one npm look-up per 12h
 
 export function loadUpdateState(): UpdateState {
@@ -145,6 +155,7 @@ export async function maybeCheckForUpdate(
   currentVersion: string,
   packageName = '@cosmicstack/mercury-agent',
 ): Promise<string | null> {
+  if (updateCheckDisabled()) return null;
   const state = loadUpdateState();
   const throttled = state.checkedAt !== undefined && Date.now() - state.checkedAt < CHECK_INTERVAL_MS;
 

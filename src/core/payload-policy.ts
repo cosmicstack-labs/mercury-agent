@@ -16,6 +16,9 @@
  *  4. Screenshots for models whose API takes images only from the user
  *     (ADR-043, route "user-message"): each tool call's images follow its
  *     results as an image message, under the same keep-the-newest rule.
+ *  5. With CONTEXT_WINDOW set (ADR-056), a step that would not fit the model
+ *     has its oldest tool results replaced by a one-line note, and, if that
+ *     is not enough, the newest ones shortened, until it fits.
  */
 
 export const KEEP_IMAGES = 2;
@@ -146,13 +149,92 @@ function withToolImageMessages(list: Message[], imagesFor: (toolCallId: string) 
   return out;
 }
 
+/** Tool results this close to the end are the last ones shortened, never replaced. */
+export const FIT_KEEP_RECENT_RESULTS = 2;
+const FIT_NOTE = '[An earlier tool result was removed so the request fits the model\'s context window. Run the tool again if you need it.]';
+/** Share of the context window left for tool schemas and estimate error. */
+const FIT_MARGIN = 0.9;
+
+/**
+ * Tokens the messages of one step may use, for a model with `contextWindow`
+ * tokens: the window less the output reserve (the configured output cap, at
+ * most half the window; a quarter when none is set) and a margin.
+ */
+export function contextBudgetTokens(contextWindow: number | undefined, maxOutputTokens?: number): number | undefined {
+  if (!contextWindow || contextWindow <= 0) return undefined;
+  const reserve = Math.min(maxOutputTokens ?? Math.floor(contextWindow / 4), Math.floor(contextWindow / 2));
+  return Math.max(256, Math.floor((contextWindow - reserve) * FIT_MARGIN));
+}
+
+/** Rough size of a message in tokens (4 characters a token, as everywhere in Mercury). */
+function messageTokens(m: Message): number {
+  const content = m.content;
+  const text = typeof content === 'string' ? content : JSON.stringify(content ?? '');
+  return Math.ceil(text.length / 4) + 4;
+}
+
+function resultTokens(output: unknown): number {
+  return Math.ceil(JSON.stringify(output ?? '').length / 4);
+}
+
+/**
+ * Fit `list` into `budgetTokens`: the oldest tool results first become a
+ * one-line note, then the newest FIT_KEEP_RECENT_RESULTS are cut to share
+ * what is left. Returns `list` itself when it already fits.
+ */
+export function fitToContext<T>(messages: readonly T[], budgetTokens: number): T[] {
+  const list = messages as unknown as Message[];
+  let total = list.reduce((sum, m) => sum + messageTokens(m), 0);
+  if (total <= budgetTokens) return list as unknown as T[];
+  const refs: Array<{ mi: number; pi: number }> = [];
+  list.forEach((m, mi) => {
+    if (m.role !== 'tool' || !Array.isArray(m.content)) return;
+    (m.content as Part[]).forEach((p, pi) => { if (p?.type === 'tool-result') refs.push({ mi, pi }); });
+  });
+  if (refs.length === 0) return list as unknown as T[];
+  const out = list.map((m) => (m.role === 'tool' && Array.isArray(m.content) ? { ...m, content: [...(m.content as Part[])] } : m));
+  const setOutput = ({ mi, pi }: { mi: number; pi: number }, output: unknown): void => {
+    const parts = out[mi].content as Part[];
+    const before = resultTokens(parts[pi].output);
+    parts[pi] = { ...parts[pi], output };
+    total -= before - resultTokens(output);
+  };
+  const recent = refs.slice(-FIT_KEEP_RECENT_RESULTS);
+  for (const ref of refs.slice(0, Math.max(0, refs.length - FIT_KEEP_RECENT_RESULTS))) {
+    if (total <= budgetTokens) break;
+    setOutput(ref, { type: 'text', value: FIT_NOTE });
+  }
+  if (total > budgetTokens) {
+    // Still too big: the newest results share what the rest leaves.
+    const recentTokens = recent.reduce((sum, { mi, pi }) => sum + resultTokens((out[mi].content as Part[])[pi].output), 0);
+    const room = Math.max(0, budgetTokens - (total - recentTokens));
+    const perResultChars = Math.max(400, Math.floor((room * 4) / recent.length));
+    for (const ref of recent) {
+      const part = (out[ref.mi].content as Part[])[ref.pi];
+      const serialized = typeof (part.output as { value?: unknown })?.value === 'string'
+        ? (part.output as { value: string }).value
+        : JSON.stringify(part.output ?? '');
+      if (serialized.length <= perResultChars) continue;
+      const edge = Math.floor(perResultChars / 2);
+      const hidden = serialized.length - 2 * edge;
+      setOutput(ref, { type: 'text', value: `${serialized.slice(0, edge)}\n\n[… ${hidden.toLocaleString('en-US')} characters left out to fit the model's context window …]\n\n${serialized.slice(-edge)}` });
+    }
+  }
+  return out as unknown as T[];
+}
+
 /**
  * The messages one step sends. Returns the input array itself when nothing
  * needs to change, so a step without images or oversize results costs nothing.
  */
 export function shapeStepMessages<T>(
   messages: readonly T[],
-  opts: { anthropicCache?: boolean; toolImages?: { route: 'tool-result' | 'user-message' | 'none'; imagesFor: (toolCallId: string) => HeldImage[] | undefined } } = {},
+  opts: {
+    anthropicCache?: boolean;
+    toolImages?: { route: 'tool-result' | 'user-message' | 'none'; imagesFor: (toolCallId: string) => HeldImage[] | undefined };
+    /** Fit the step into this many tokens (CONTEXT_WINDOW, ADR-056). */
+    contextBudgetTokens?: number;
+  } = {},
 ): T[] {
   const original = messages as unknown as Message[];
   const list = opts.toolImages?.route === 'user-message' ? withToolImageMessages(original, opts.toolImages.imagesFor) : original;
@@ -181,6 +263,14 @@ export function shapeStepMessages<T>(
     changed = true;
     return { ...m, content };
   });
+
+  if (opts.contextBudgetTokens) {
+    const fitted = fitToContext(shaped, opts.contextBudgetTokens);
+    if (fitted !== shaped) {
+      shaped.splice(0, shaped.length, ...fitted);
+      changed = true;
+    }
+  }
 
   if (opts.anthropicCache) {
     // The newest two non-system messages: this step's write and the

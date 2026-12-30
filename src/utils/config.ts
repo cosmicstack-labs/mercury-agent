@@ -389,9 +389,41 @@ export interface MercuryConfig {
    * while memory is tight.
    */
   concurrency?: { maxTurns?: number };
+  /**
+   * The model's limits, for every provider (ADR-056). `maxOutputTokens`
+   * (MAX_OUTPUT_TOKENS): the most output tokens asked for on each model call;
+   * a provider's own setting (DEEPSEEK_MAX_OUTPUT_TOKENS) is used for that
+   * provider instead. `contextWindow` (CONTEXT_WINDOW): the model's context
+   * size in tokens; history and tool results are trimmed to fit it.
+   */
+  modelLimits?: ModelLimits;
   /** Where the files Mercury makes go (default ~/mercury-artifacts): Research/ and one folder per chat. */
   artifacts?: {
     outputDir?: string;
+  };
+}
+
+export interface ModelLimits {
+  maxOutputTokens?: number;
+  contextWindow?: number;
+}
+
+/** A whole number above zero, or undefined ("1e3", "12abc", "0" and "-5" are not). */
+export function parsePositiveInt(value: string | number | undefined | null): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  const text = String(value).trim();
+  if (!/^\d+$/.test(text)) return undefined;
+  const n = Number(text);
+  return Number.isSafeInteger(n) && n > 0 ? n : undefined;
+}
+
+/** MAX_OUTPUT_TOKENS and CONTEXT_WINDOW from the environment (unset or invalid keys are left out). */
+export function modelLimitsFromEnv(env: NodeJS.ProcessEnv = process.env): ModelLimits {
+  const maxOutputTokens = parsePositiveInt(env.MAX_OUTPUT_TOKENS);
+  const contextWindow = parsePositiveInt(env.CONTEXT_WINDOW);
+  return {
+    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+    ...(contextWindow !== undefined ? { contextWindow } : {}),
   };
 }
 
@@ -720,6 +752,7 @@ export function getDefaultConfig(): MercuryConfig {
     tokens: {
       dailyBudget: getEnvNum('DAILY_TOKEN_BUDGET', 1_000_000),
     },
+    modelLimits: modelLimitsFromEnv(),
     subagents: {
       enabled: getEnvBool('SUBAGENTS_ENABLED', true),
       maxConcurrent: getEnvNum('SUBAGENTS_MAX_CONCURRENT', 0),
@@ -788,7 +821,7 @@ export function loadConfig(): MercuryConfig {
     const raw = readFileSync(CONFIG_PATH, 'utf-8');
     const fileConfig = parseYaml(raw) as Partial<MercuryConfig>;
     const defaults = getDefaultConfig();
-    return normalizeCloudConfig(migrateLegacyChatGPTModel(
+    return applyModelLimitsFromEnv(normalizeCloudConfig(migrateLegacyChatGPTModel(
       migrateLegacyDiscordAccess(
         migrateLegacyOllamaLocalBaseUrl(
           migrateLegacyOllamaCloudBaseUrl(
@@ -798,13 +831,19 @@ export function loadConfig(): MercuryConfig {
           ),
         ),
       ),
-    ));
+    )));
   }
   return normalizeCloudConfig(migrateLegacyChatGPTModel(
     migrateLegacyDiscordAccess(
       migrateLegacyTelegramAccess(getDefaultConfig()),
     ),
   ));
+}
+
+/** The env keys win over a saved mercury.yaml, so a harness can set the limits per run. */
+function applyModelLimitsFromEnv(config: MercuryConfig): MercuryConfig {
+  config.modelLimits = { ...(config.modelLimits ?? {}), ...modelLimitsFromEnv() };
+  return config;
 }
 
 // Older Mercury releases offered web-app GPT-5 IDs and used gpt-5.4-mini
