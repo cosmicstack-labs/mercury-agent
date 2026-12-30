@@ -92,7 +92,7 @@ export function ThreadList({ threads, activeId, onOpen, onNew, newLabel, searchL
   }
 
   return (
-    <aside className="flex h-full w-[300px] shrink-0 flex-col border-r border-line bg-soft">
+    <aside className="absolute inset-y-0 left-0 z-30 flex h-full w-[86vw] max-w-[320px] shrink-0 flex-col border-r border-line bg-soft shadow-2xl md:static md:z-auto md:w-[300px] md:max-w-none md:shadow-none">
       <div className="flex shrink-0 flex-col gap-2 px-3 pb-2 pt-3" data-tauri-drag-region>
         <button onClick={onNew} className="flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-base font-medium text-ink shadow-sm hover:border-line-strong" data-no-drag>
           <SquarePen size={17} aria-hidden="true" />

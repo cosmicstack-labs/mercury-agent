@@ -16,6 +16,7 @@ import { UpdateLayer } from "~/updates/UpdateLayer";
 // A remote Mercury asks its owner before some actions: wait for the answer, then carry on.
 installApprovalHandler();
 import { useRuntimeState } from "./store";
+import { isCloud } from "~/shell/cloud";
 
 /**
  * What fills the window:
@@ -45,6 +46,7 @@ function Root() {
   if (!loaded) return <Centered><Wordmark width={200} /></Centered>;
 
   const active = connections.find((c) => c.id === activeId) ?? null;
+  if (isCloud && (!active || switching)) return <CloudAgents onDone={() => setSwitching(false)} canCancel={Boolean(active)} />;
   if (!active || switching) return <Onboarding onDone={() => setSwitching(false)} canCancel={Boolean(active)} />;
   return <Connected key={active.id} connection={active} onSwitch={() => setSwitching(true)} />;
 }
@@ -106,6 +108,44 @@ function Connected({ connection, onSwitch }: { connection: Connection; onSwitch:
         <button className="text-xs text-ink4 hover:text-ink2 hover:underline" onClick={() => { configureApi({ baseUrl: "", token: null }); void setActive(null); }}>
           Forget this connection
         </button>
+      </div>
+    </Centered>
+  );
+}
+
+/** At Mercury Cloud: choose which of your agents this window talks to. */
+function CloudAgents({ onDone, canCancel }: { onDone: () => void; canCancel: boolean }) {
+  const connections = useConnections((s) => s.connections);
+  const activeId = useConnections((s) => s.activeId);
+  const setActive = useConnections((s) => s.setActive);
+  const load = useConnections((s) => s.load);
+  return (
+    <Centered>
+      <div className="flex w-[420px] max-w-[92vw] flex-col gap-5">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Wordmark width={200} />
+          <p className="text-sm text-ink3">{connections.length > 0 ? "Choose an agent to open." : "You have no agents on Mercury Cloud yet."}</p>
+        </div>
+        <ul className="flex flex-col gap-2">
+          {connections.map((c) => (
+            <li key={c.id}>
+              <button
+                onClick={() => { void setActive(c.id).then(onDone); }}
+                aria-current={c.id === activeId ? "true" : undefined}
+                className={"flex w-full items-center gap-3 rounded-xl border bg-surface px-4 py-3 text-left transition-colors hover:border-ink/25 " + (c.id === activeId ? "border-accent" : "border-line")}
+              >
+                <span className={"h-2 w-2 shrink-0 rounded-full " + (c.online ? "bg-ok" : "bg-ink4")} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{c.name}</span>
+                <span className="shrink-0 text-xs text-ink3">{c.online ? "Online" : "Offline"}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="flex justify-center gap-2">
+          <Button variant="outline" onClick={() => void load()}>Refresh</Button>
+          {canCancel && <Button variant="outline" onClick={onDone}>Cancel</Button>}
+          <Button variant="outline" onClick={() => window.location.assign("/dashboard")}>Back to the dashboard</Button>
+        </div>
       </div>
     </Centered>
   );

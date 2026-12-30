@@ -106,7 +106,7 @@ describe('Mercury Cloud sign-in from the app', () => {
     expect(saved).toContain('rt-new');
     expect(saved).toContain('agentApiKey: agent-key-1');
     expect(saved).toContain('sk-mc-new');
-    expect(saved).toContain('model: mercury-mini');
+    expect(saved).toContain('model: mercury-flash');
     expect(saved).not.toContain('rerank');
   });
 

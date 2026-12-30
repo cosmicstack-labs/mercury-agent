@@ -1,4 +1,5 @@
 import { requireOwner } from '../owner-gate.js';
+import { principalOf } from '../middleware.js';
 import { Hono } from 'hono';
 import {
   approveDiscordPendingRequest, approveSignalPendingRequest, approveSlackPendingRequest, approveTelegramPendingRequest,
@@ -185,6 +186,11 @@ channels.put('/api/channels/:type', async (c) => {
   const type = c.req.param('type');
   if (!isType(type)) return c.json({ error: 'Unknown channel' }, 400);
   const body = (await c.req.json().catch(() => ({}))) as Draft;
+  // Mercury Cloud turns channels on and off: tokens, ids and numbers are set on this computer.
+  if (principalOf(c)?.kind === 'cloud') {
+    const other = Object.keys(body).find((key) => key !== 'enabled' && key !== 'streaming');
+    if (other) return c.json({ error: 'Mercury Cloud can turn a channel on or off. Set its tokens and other settings in Mercury on this computer.', field: other, notAllowed: true }, 403);
+  }
   const bad = maskedProblem(body);
   if (bad) return c.json({ error: 'That is the hidden form of the saved key. Paste the full key, or leave it empty to keep the saved one.', field: bad }, 400);
   if (body.enabled !== undefined && typeof body.enabled !== 'boolean') return c.json({ error: 'enabled must be true or false' }, 400);
@@ -313,6 +319,10 @@ interface LinkState { status: 'starting' | 'waiting' | 'linked' | 'failed'; uri?
 let link: LinkState | null = null;
 
 channels.post('/api/channels/signal/link', async (c) => {
+  // Mercury Cloud never installs signal-cli here (that downloads and runs new software): it links with one already installed.
+  if (principalOf(c)?.kind === 'cloud' && !signalProbe().binary) {
+    return c.json({ status: 'failed', error: 'signal-cli isn\'t installed on your agent\'s computer. Set up Signal there once (mercury channels), then link from here.', needs: 'signal-cli' }, 409);
+  }
   const wait = requireOwner(c, { id: 'channels.signal.link', title: 'Link a Signal account to Mercury' });
   if (wait) return wait;
   if (link && (link.status === 'starting' || link.status === 'waiting') && Date.now() - link.startedAt < 120_000) return c.json(link);

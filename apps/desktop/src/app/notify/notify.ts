@@ -18,6 +18,7 @@ import { useVoice } from "../voice";
 import { playSound } from "./sounds";
 import { useNotify, worthTelling } from "./store";
 import { refreshPulse } from "../pulse";
+import { asset } from "~/lib/asset";
 
 export interface ActivityEvent {
   kind: "started" | "needs_you" | "resolved" | "done" | "stopped" | "failed" | "research";
@@ -126,7 +127,7 @@ async function systemNotify(title: string, body: string): Promise<boolean> {
       return true;
     }
     if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-      const n = new Notification(title, { body, silent: true, icon: "/notification-icon.png" });
+      const n = new Notification(title, { body, silent: true, icon: asset("notification-icon.png") });
       n.onclick = () => { window.focus(); n.close(); };
       return true;
     }

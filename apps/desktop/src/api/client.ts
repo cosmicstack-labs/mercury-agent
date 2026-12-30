@@ -9,6 +9,8 @@ export interface ApiTarget {
   token: string | null;
 }
 
+import { bridgeRequest, cloudAgentId } from "~/shell/cloud";
+
 let target: ApiTarget = { baseUrl: "", token: null };
 let unauthorizedHandler: (() => void) | null = null;
 
@@ -56,7 +58,9 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(apiUrl(path), {
+  // An agent reached through Mercury Cloud: Cloud carries the call (shell/cloud.ts).
+  const viaCloud = cloudAgentId(target.baseUrl);
+  const res = viaCloud ? await bridgeRequest(viaCloud, path, init) : await fetch(apiUrl(path), {
     ...init,
     headers: {
       Accept: "application/json",

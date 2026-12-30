@@ -94,3 +94,49 @@ describe('dictation', () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('dictation from Mercury Cloud (an uploaded recording)', () => {
+  const uploaded = async (bytes: Uint8Array = audio, mime = 'audio/webm') => {
+    const { mkdirSync } = await import('node:fs');
+    const { randomUUID } = await import('node:crypto');
+    const { cloudAttachmentsDir, shareFileWithCloud } = await import('../../cloud/files.js');
+    const dir = join(cloudAttachmentsDir(), randomUUID());
+    mkdirSync(dir, { recursive: true });
+    const path = join(dir, 'dictation.webm');
+    writeFileSync(path, bytes);
+    const ref = await shareFileWithCloud(path, mime, 'dictation.webm');
+    return { id: ref!.id, path };
+  };
+  const postCloud = (body: unknown) => transcribe.request('http://127.0.0.1/api/transcribe/cloud', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+  it('transcribes the upload, then deletes it', async () => {
+    process.env.DEEPGRAM_API_KEY = 'dg-key';
+    setTranscribeFetch(vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ results: { channels: [{ alternatives: [{ transcript: 'note to self' }] }] } }) }) as never);
+    const { existsSync } = await import('node:fs');
+    const { id, path } = await uploaded();
+    const res = await postCloud({ fileId: id });
+    expect(await res.json()).toEqual({ text: 'note to self', engine: 'Deepgram' });
+    expect(existsSync(path)).toBe(false);
+    expect((await postCloud({ fileId: id })).status).toBe(404);
+  });
+
+  it('deletes it with no speech service too, and says how to turn one on', async () => {
+    const { existsSync } = await import('node:fs');
+    const { id, path } = await uploaded();
+    const res = await postCloud({ fileId: id });
+    expect(res.status).toBe(412);
+    expect(await res.json()).toMatchObject({ needs: 'speech' });
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it('never touches a file the agent shared, only an upload from Cloud', async () => {
+    const { existsSync } = await import('node:fs');
+    const { shareFileWithCloud } = await import('../../cloud/files.js');
+    const own = join(home, 'voice-memo.webm');
+    writeFileSync(own, audio);
+    const ref = await shareFileWithCloud(own, 'audio/webm');
+    expect((await postCloud({ fileId: ref!.id })).status).toBe(404);
+    expect(existsSync(own)).toBe(true);
+    expect((await postCloud({ fileId: '../../etc/passwd' })).status).toBe(400);
+  });
+});

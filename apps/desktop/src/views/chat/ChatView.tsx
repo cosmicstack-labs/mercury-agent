@@ -13,6 +13,7 @@ import { OptimusFace } from "~/components/OptimusFace";
 import { useVoice, phaseOf, PHASE_LABEL, setOnCallTurn, useCall } from "~/app/voice";
 import { cx } from "~/lib/cx";
 import * as api from "~/api/mercury";
+import { isPhone } from "~/lib/phone";
 
 /**
  * Chat: sessions on the left (with New chat), one conversation. Its own
@@ -29,6 +30,10 @@ export function ChatView() {
   const setVoiceOpen = useUi((s) => s.setVoiceOpen);
   const voice = useVoice();
   const voicePhase = phaseOf(voice);
+
+  // On a phone the chat list covers the conversation: closed to begin with, and after a pick.
+  const closeOnPhone = () => { if (isPhone() && useUi.getState().sidebar) toggleSidebar(); };
+  useEffect(() => { if (isPhone() && useUi.getState().sidebar) toggleSidebar(); }, [toggleSidebar]);
 
   const title = threads.find((t) => t.id === activeId)?.title || (activeId ? "Untitled" : "New chat");
   const codeSet = new Set(codeIds.map((c) => c.id));
@@ -76,13 +81,14 @@ export function ChatView() {
 
   return (
     <ConversationContext.Provider value={conversations.chat}>
-      <div className="flex h-full min-h-0">
+      <div className="relative flex h-full min-h-0">
+        {sidebar && <button className="absolute inset-0 z-20 bg-black/50 md:hidden" onClick={toggleSidebar} aria-label="Close the chat list" />}
         {sidebar && (
           <ThreadList
             threads={threads.filter((t) => listOf(t, codeSet) === "chat")}
             activeId={activeId}
-            onOpen={(id) => { setVoiceOpen(false); void openThread("chat", id); }}
-            onNew={() => { setVoiceOpen(false); void openThread("chat", null); }}
+            onOpen={(id) => { setVoiceOpen(false); closeOnPhone(); void openThread("chat", id); }}
+            onNew={() => { setVoiceOpen(false); closeOnPhone(); void openThread("chat", null); }}
             newLabel="New chat"
             searchLabel={savedOnly ? "Search saved" : "Search chats"}
             savedOnly={savedOnly}

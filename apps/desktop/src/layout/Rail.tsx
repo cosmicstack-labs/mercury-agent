@@ -59,20 +59,20 @@ export function Rail({ connectionName }: { connectionName: string }) {
   }, [setView]);
 
   return (
-    <nav className="flex h-full w-[56px] shrink-0 flex-col items-center border-r border-line bg-soft pb-3 pt-[14px]" data-tauri-drag-region aria-label="Primary">
+    <nav className="flex w-full shrink-0 flex-row items-center border-t border-line bg-soft px-1 pb-[env(safe-area-inset-bottom)] md:h-full md:w-[56px] md:flex-col md:border-r md:border-t-0 md:px-0 md:pb-3 md:pt-[14px]" data-tauri-drag-region aria-label="Primary">
       <Tooltip label={`${LABELS[agent]} · ${connectionName}`}>
-        <button onClick={() => setView("chat")} className="mb-4 flex h-9 w-9 items-center justify-center rounded-md" aria-label="Mercury">
+        <button onClick={() => setView("chat")} className="mb-4 hidden h-9 w-9 items-center justify-center rounded-md md:flex" aria-label="Mercury">
           <Mark size={26} />
         </button>
       </Tooltip>
 
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-1 flex-row justify-around md:flex-none md:flex-col md:justify-start md:gap-1">
         {ITEMS.map(({ view: v, label, icon: Icon, key }) => (
           <Tooltip key={v} label={label} shortcut={`⌘${key}`}>
             <button
               onClick={() => setView(v)}
               aria-current={view === v ? "page" : undefined}
-              className={cx("relative flex h-9 w-9 items-center justify-center rounded-md transition-colors", view === v ? "bg-ink/[0.08] text-ink" : "text-ink3 hover:bg-ink/[0.05] hover:text-ink")}
+              className={cx("relative flex h-12 w-11 items-center justify-center rounded-md transition-colors md:h-9 md:w-9", view === v ? "bg-ink/[0.08] text-ink" : "text-ink3 hover:bg-ink/[0.05] hover:text-ink")}
             >
               <Icon size={18} strokeWidth={1.75} />
               {(v === "chat" || v === "code") && (() => {
@@ -90,13 +90,13 @@ export function Rail({ connectionName }: { connectionName: string }) {
         ))}
       </div>
 
-      <div className="flex-1" />
+      <div className="hidden flex-1 md:block" />
 
       <Tooltip label="Settings" shortcut="⌘,">
         <button
           onClick={() => setView("settings")}
           aria-current={view === "settings" ? "page" : undefined}
-          className={cx("flex h-9 w-9 items-center justify-center rounded-md transition-colors", view === "settings" ? "bg-ink/[0.08] text-ink" : "text-ink3 hover:bg-ink/[0.05] hover:text-ink")}
+          className={cx("flex h-12 w-11 items-center justify-center rounded-md transition-colors md:h-9 md:w-9", view === "settings" ? "bg-ink/[0.08] text-ink" : "text-ink3 hover:bg-ink/[0.05] hover:text-ink")}
         >
           <Settings size={18} strokeWidth={1.75} />
         </button>

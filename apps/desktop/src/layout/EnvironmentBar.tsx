@@ -7,6 +7,7 @@ import { useRuntimeState, useUi } from "~/app/store";
 import { useConnections, type Connection } from "~/shell/connections";
 import { StateOrb } from "~/components/indicators/StateOrb";
 import { UpdateButton } from "~/updates/UpdatesPanel";
+import { isTauri } from "~/shell/tauri";
 
 /**
  * Where am I? The strip across the top of the window answers it at a
@@ -46,26 +47,26 @@ export function EnvironmentBar({ connection, health }: { connection: Connection;
   const signedIn = connection.kind === "local" ? owner || "owner" : owner ? `${owner} · this device` : "this device";
 
   return (
-    <div className={cx("flex h-9 shrink-0 items-center gap-3 border-b border-line bg-soft pr-3 text-xs", IS_MAC ? "pl-[84px]" : "pl-3")} data-tauri-drag-region>
+    <div className={cx("flex h-9 shrink-0 items-center gap-3 border-b border-line bg-soft pr-3 text-xs", IS_MAC && isTauri ? "pl-[84px]" : "pl-3")} data-tauri-drag-region>
       <Switcher current={connection}>
         <button className="flex h-6 items-center gap-2 rounded-md px-1.5 hover:bg-ink/[0.06] data-[state=open]:bg-ink/[0.06]" data-no-drag aria-label="Switch environment">
           <StateOrb state={connected ? agent : "offline"} size={9} />
           <span className="font-medium text-ink">{agentName || "Mercury"}</span>
           <span className="text-ink4">on</span>
-          <span className="max-w-[200px] truncate font-medium text-ink">{connection.name}</span>
+          <span className="max-w-[38vw] truncate font-medium text-ink md:max-w-[200px]">{connection.name}</span>
           <ChevronDown size={12} className="text-ink4" />
         </button>
       </Switcher>
 
       <span className={cx("flex h-5 items-center gap-1 rounded-full px-2 font-medium", E.tone)}><E.icon size={11} />{E.label}</span>
-      <span className="flex items-center gap-1 text-ink3" title="Signed in as"><UserRound size={12} />{signedIn}</span>
-      <span className="font-mono text-ink4" title={connection.baseUrl} data-selectable>{host}</span>
+      <span className="hidden items-center gap-1 text-ink3 md:flex" title="Signed in as"><UserRound size={12} />{signedIn}</span>
+      <span className="hidden font-mono text-ink4 md:inline" title={connection.baseUrl} data-selectable>{host}</span>
 
       <div className="flex-1" data-tauri-drag-region />
 
       <UpdateButton />
 
-      <span className="font-mono text-ink4" title={`Runtime ${health.version} · API v${health.apiVersion ?? "?"} · pid ${health.pid}`}>
+      <span className="hidden font-mono text-ink4 md:inline" title={`Runtime ${health.version} · API v${health.apiVersion ?? "?"} · pid ${health.pid}`}>
         Mercury {health.version || "?"} · API v{health.apiVersion ?? "?"}
       </span>
     </div>
