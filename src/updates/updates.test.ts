@@ -411,8 +411,13 @@ describe('install kind', () => {
   it('tells a binary, a global npm install, a source checkout and a project install apart', () => {
     expect(detectInstall('1.4.2', { standalone: true, execPath: '/Users/a/.mercury/bin/mercury' })).toMatchObject({ kind: 'binary', canSelfUpdate: true, binaryPath: '/Users/a/.mercury/bin/mercury' });
     expect(detectInstall('1.4.2', { standalone: false, script: '/usr/local/lib/node_modules/@cosmicstack/mercury-agent/dist/index.js' })).toMatchObject({ kind: 'npm', packageDir: '/usr/local/lib/node_modules/@cosmicstack/mercury-agent' });
-    expect(detectInstall('1.4.2', { standalone: false, script: join(ROOT, 'dist', 'index.js') })).toMatchObject({ kind: 'source', canSelfUpdate: false });
-    expect(detectInstall('1.4.2', { standalone: false, script: '/srv/app/node_modules/@cosmicstack/mercury-agent/dist/index.js' })).toMatchObject({ kind: 'unknown', canSelfUpdate: false });
+    mkdirSync(join(home, '.git'));
+    expect(detectInstall('1.4.2', { standalone: false, script: join(home, 'dist', 'index.js') })).toMatchObject({ kind: 'source', canSelfUpdate: false });
+
+    const script = join(home, 'node_modules', '@cosmicstack', 'mercury-agent', 'dist', 'index.js');
+    const dependency = detectInstall('1.4.2', { standalone: false, script });
+    expect(dependency).toMatchObject({ kind: 'unknown', canSelfUpdate: false });
+    expect(dependency.cannotReason).toContain('package manager');
     expect(detectInstall('1.4.2-dev.20261103.abc', { standalone: true }).channel).toBe('dev');
   });
 });
