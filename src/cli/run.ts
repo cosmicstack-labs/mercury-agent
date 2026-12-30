@@ -35,6 +35,7 @@ import type { ChannelMessage, ChannelType } from '../types/channel.js';
 import { loadConfig, parsePositiveInt, type MercuryConfig } from '../utils/config.js';
 import { getManual } from '../utils/manual.js';
 import { TokenBudget, type TokenLogEntry } from '../utils/tokens.js';
+import { TrajectoryRecorder, type ObservedStep } from './trajectory.js';
 
 export type RunPermissionMode = 'allow-all' | 'auto' | 'ask-me';
 export const RUN_PERMISSION_MODES: readonly RunPermissionMode[] = ['allow-all', 'auto', 'ask-me'];
@@ -107,6 +108,8 @@ export interface RunOptions {
   timeout?: string | number;
   maxOutputTokens?: string | number;
   contextWindow?: string | number;
+  /** Write the run as an ATIF trajectory (JSON) to this file. */
+  trajectory?: string;
 }
 
 export interface RunResult {
@@ -141,6 +144,10 @@ export interface RunDeps {
   createProviders?: (config: MercuryConfig) => Promise<ProviderRegistry>;
   /** Aborts the run as if interrupted (Ctrl+C). */
   signal?: AbortSignal;
+  /** Mercury's version, for the trajectory's agent info. */
+  version?: string;
+  /** The trajectory's clock (tests). */
+  now?: () => Date;
 }
 
 function terminalAsk(stdin: NodeJS.ReadableStream, stderr: NodeJS.WritableStream): (question: string) => Promise<string> {
@@ -330,9 +337,40 @@ const sleep = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
 /**
  * Run one task and return its result. Never throws for a task that failed;
  * throws RunUsageError for bad input found before the agent starts.
+ * With --trajectory, the trajectory is written even when the run throws.
  */
 export async function runHeadless(promptArgs: string[] | string | undefined, opts: RunOptions = {}, deps: RunDeps = {}): Promise<RunResult> {
   const started = Date.now();
+  const trajectory: { recorder: TrajectoryRecorder | null } = { recorder: null };
+  try {
+    return await runOnce(promptArgs, opts, deps, started, trajectory);
+  } catch (err) {
+    if (trajectory.recorder) {
+      const error = err instanceof Error ? err.message : String(err);
+      try {
+        trajectory.recorder.finish({ answer: '', ok: false, exitReason: 'failed', error, durationMs: Date.now() - started });
+      } catch { /* the run's own error is the one to report */ }
+    }
+    throw err;
+  }
+}
+
+/** A trajectory path that can be written: not a folder. Relative paths are from where mercury was started, not --cwd. */
+export function resolveTrajectoryPath(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  if (!value.trim()) throw new RunUsageError('--trajectory needs a file path');
+  const path = resolve(value);
+  if (existsSync(path) && statSync(path).isDirectory()) throw new RunUsageError(`--trajectory: ${path} is a folder; give a file path such as ${join(path, 'trajectory.json')}`);
+  return path;
+}
+
+async function runOnce(
+  promptArgs: string[] | string | undefined,
+  opts: RunOptions,
+  deps: RunDeps,
+  started: number,
+  trajectory: { recorder: TrajectoryRecorder | null },
+): Promise<RunResult> {
   const io: RunIO = { ...defaultIO(), ...deps.io } as RunIO;
   const env = deps.env ?? process.env;
   // stderr: one line per event. The latest sent message waits until the next
@@ -354,6 +392,7 @@ export async function runHeadless(promptArgs: string[] | string | undefined, opt
   const contextWindow = parseCountFlag('--context-window', opts.contextWindow);
   const cwd = resolve(opts.cwd ?? process.cwd());
   if (!existsSync(cwd) || !statSync(cwd).isDirectory()) throw new RunUsageError(`--cwd: ${cwd} is not a folder`);
+  const trajectoryPath = resolveTrajectoryPath(opts.trajectory);
   const argText = (Array.isArray(promptArgs) ? promptArgs.join(' ') : promptArgs ?? '').trim();
   if (mode === 'ask-me' && (argText === '' || argText === '-')) {
     throw new RunUsageError('With --permissions ask-me the terminal is needed for questions: give the task as an argument, not on stdin.');
@@ -482,11 +521,26 @@ export async function runHeadless(promptArgs: string[] | string | undefined, opt
   const provider = providers.getDefault();
   log(`mercury run · ${provider.name} · ${provider.getModel()} · ${cwd} · permissions ${mode}`);
 
+  const runId = `run-${process.pid}-${Date.now().toString(36)}`;
+  const recorder = trajectoryPath
+    ? new TrajectoryRecorder(trajectoryPath, {
+      version: deps.version ?? 'unknown',
+      modelName: provider.getModel(),
+      sessionId: runId,
+      extra: { provider: provider.name, permissions: mode },
+    }, deps.now)
+    : null;
+  if (recorder) {
+    trajectory.recorder = recorder;
+    recorder.user(prompt, deps.now?.() ?? new Date(started));
+    agent.stepObserver = (step, by) => recorder.agentStep(step as ObservedStep, by);
+  }
+
   await agent.birth();
   await agent.wake();
 
   const message: ChannelMessage = {
-    id: `run-${process.pid}-${Date.now().toString(36)}`,
+    id: runId,
     channelId: RUN_CHANNEL_ID,
     channelType: 'cli',
     senderId: 'owner',
@@ -563,6 +617,14 @@ export async function runHeadless(promptArgs: string[] | string | undefined, opt
         : entry?.error || oneLine(answer, 400) || 'The task ended without an answer.';
     if (refusals.length) result.error += ` Refused without asking: ${refusals.slice(0, 5).join('; ')}`;
   }
+  if (recorder) {
+    trajectory.recorder = null; // written here; the caller's error path must not write it again
+    try {
+      recorder.finish({ answer, ok, exitReason, error: result.error, durationMs: result.durationMs, runTokens: result.tokens });
+    } catch (err) {
+      io.stderr.write(`✗ could not write the trajectory to ${trajectoryPath}: ${err instanceof Error ? err.message : String(err)}\n`);
+    }
+  }
   return result;
 }
 
@@ -571,7 +633,7 @@ function writeAndWait(stream: NodeJS.WritableStream, text: string): Promise<void
 }
 
 /** The `mercury run` command: prints the result and returns the exit code. */
-export async function runCommand(promptArgs: string[] | undefined, opts: RunOptions): Promise<number> {
+export async function runCommand(promptArgs: string[] | undefined, opts: RunOptions, version?: string): Promise<number> {
   const controller = new AbortController();
   const onSigint = () => controller.abort();
   process.once('SIGINT', onSigint);
@@ -579,7 +641,7 @@ export async function runCommand(promptArgs: string[] | undefined, opts: RunOpti
   const started = Date.now();
   let result: RunResult;
   try {
-    result = await runHeadless(promptArgs, opts, { signal: controller.signal });
+    result = await runHeadless(promptArgs, opts, { signal: controller.signal, version });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const exitReason: ExitReason = err instanceof RunUsageError ? 'usage' : 'failed';

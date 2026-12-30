@@ -5615,9 +5615,10 @@ program
   .option('--timeout <seconds>', 'Stop the run after this many seconds (exit code 124)')
   .option('--max-output-tokens <n>', 'Output tokens per model call (overrides MAX_OUTPUT_TOKENS)')
   .option('--context-window <n>', "The model's context window in tokens (overrides CONTEXT_WINDOW)")
+  .option('--trajectory <file>', 'Also write the run as an ATIF trajectory (JSON) to this file, even when it fails or times out')
   .action(async (promptParts: string[], opts) => {
     // No setup wizard, no daemon, no update check: one task, then exit.
-    const code = await runCommand(promptParts, opts);
+    const code = await runCommand(promptParts, opts, pkgVersion);
     process.exit(code);
   });
 
