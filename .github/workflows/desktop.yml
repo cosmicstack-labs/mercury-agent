@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, macos-latest, windows-latest]
+        os: [ubuntu-22.04, macos-15-intel, windows-latest]
     steps:
       - uses: actions/checkout@v4
       # tauri::generate_context! embeds frontendDist at compile time.
