@@ -125,6 +125,7 @@ import { whatsNewText } from '../utils/whats-new.js';
 import { handleBotsCommand as handleBotsCommandImpl } from './commands/bots-command.js';
 import { modelSeesImages, withAttachments } from './attachments.js';
 import { attachmentRefs } from '../web/api/uploads.js';
+import { cloudFileRefs } from '../cloud/files.js';
 import { AlertGate } from './alert-gate.js';
 import { setToolVision } from '../capabilities/tool-images.js';
 import { visionProfile } from './vision-profile.js';
@@ -1974,7 +1975,7 @@ export class Agent {
 
     if (choice.toLowerCase().startsWith('full')) {
       const planFirst = /plan first/i.test(choice);
-      this.researchMode.setOn(msg.content.trim().slice(0, 160), { sessionId: msg.channelId, planFirst });
+      this.researchMode.setOn(msg.content.trim().slice(0, 160), { sessionId: msg.channelId, canonicalSessionId: msg.sessionId, planFirst });
       if (channel instanceof WebChannel) {
         // The research chip says it from here on (state, phase, sources).
         channel.sendResearchArmed(true, msg.channelId, { topic: msg.content.trim().slice(0, 160), planFirst });
@@ -3828,7 +3829,7 @@ export class Agent {
     let chatFolder: string | null = null;
     let cwdBeforeChatFolder: string | null = null;
     // Research switched on for this chat: this message is the run.
-    const researchRun = !isSlashCommand && msg.channelType !== 'internal' && this.researchMode.armedForSession(msg.channelId)
+    const researchRun = !isSlashCommand && msg.channelType !== 'internal' && this.researchMode.armedForSession(msg.channelId, msg.sessionId)
       ? this.researchMode.beginRun(msg.channelId, msg.content, this.saverMode.adjustMaxSteps(this.maxSteps) * 3)
       : null;
     if (researchRun) this.emitResearch(msg, researchRun);
@@ -4074,6 +4075,8 @@ export class Agent {
           ...(msg.channelType === 'web' && typeof msg.metadata?.callId === 'string' ? { voiceCall: msg.metadata.callId, voiceRole: 'owner' } : {}),
           // Files the owner sent with this turn, as refs a client can fetch back.
           ...(() => { const refs = attachmentRefs(msg.metadata?.attachments); return refs.length ? { attachments: refs } : {}; })(),
+          // Files attached in Mercury Cloud, by the id Cloud loads them back with.
+          ...(() => { const files = cloudFileRefs(msg.metadata?.attachments); return files.length ? { cloudFiles: files } : {}; })(),
         },
       });
       // One read of the session per turn (it used to be re-read three times).

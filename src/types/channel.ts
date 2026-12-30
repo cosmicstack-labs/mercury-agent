@@ -50,6 +50,8 @@ export interface ChannelAttachment {
   path: string;
   mime?: string;
   name?: string;
+  /** For a file attached in Mercury Cloud chat: the id Cloud loads it back by (see cloud/files.ts). */
+  cloudFileId?: string;
 }
 
 export interface ChannelConfig {

@@ -9,6 +9,7 @@
 
 import { create } from "zustand";
 import { desktop, isTauri } from "./tauri";
+import { cloudAgentId, cloudBaseUrl, cloudToken, isCloud, listCloudAgents } from "./cloud";
 
 export type ConnectionKind = "local" | "remote";
 
@@ -22,6 +23,8 @@ export interface Connection {
   deviceId?: string;
   createdAt: string;
   lastUsedAt?: string;
+  /** At Mercury Cloud: whether the agent is connected to Cloud right now. */
+  online?: boolean;
 }
 
 interface PersistedShape {
@@ -45,6 +48,7 @@ export const LOCAL_CONNECTION_ID = "local";
 const STORE_FILE = "connections.json";
 const STORE_KEY = "state";
 const DEV_STORAGE_KEY = "mercury-desktop-connections";
+const CLOUD_ACTIVE_KEY = "mercury-app-agent";
 
 export function secretKeyFor(id: string): string {
   return `connection:${id}`;
@@ -93,6 +97,17 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
   activeId: null,
 
   async load() {
+    // At Mercury Cloud the connections are the person's Cloud agents, listed fresh each time.
+    if (isCloud) {
+      const agents = await listCloudAgents().catch(() => []);
+      const connections: Connection[] = agents.map((a) => ({ id: a.id, kind: "remote", name: a.name || "Mercury", baseUrl: cloudBaseUrl(a.id), online: a.online === true, createdAt: "" }));
+      // Opened from one agent's page in the dashboard (/app?agent=<id>): that agent, else the last one used.
+      let remembered: string | null = new URLSearchParams(window.location.search).get("agent");
+      try { remembered = remembered || localStorage.getItem(CLOUD_ACTIVE_KEY); } catch { /* private mode */ }
+      const activeId = connections.find((c) => c.id === remembered)?.id ?? (connections.length === 1 ? connections[0].id : null);
+      set({ loaded: true, connections, activeId });
+      return;
+    }
     const shape = await readPersisted();
     set({ loaded: true, connections: shape.connections, activeId: shape.activeId });
   },
@@ -121,6 +136,11 @@ export const useConnections = create<ConnectionsState>((set, get) => ({
   },
 
   async setActive(id) {
+    if (isCloud) {
+      try { if (id) localStorage.setItem(CLOUD_ACTIVE_KEY, id); else localStorage.removeItem(CLOUD_ACTIVE_KEY); } catch { /* private mode */ }
+      set({ activeId: id });
+      return;
+    }
     const connections = get().connections.map((c) => (c.id === id ? { ...c, lastUsedAt: new Date().toISOString() } : c));
     set({ activeId: id, connections });
     await writePersisted({ version: 1, connections, activeId: id });
@@ -141,6 +161,7 @@ export function newConnectionId(): string {
 
 /** Resolve the credential a connection needs right now. */
 export async function credentialFor(connection: Connection): Promise<string | null> {
+  if (cloudAgentId(connection.baseUrl)) return cloudToken();
   if (connection.kind === "local") return desktop.readAttachToken();
   return desktop.secretGet(secretKeyFor(connection.id));
 }

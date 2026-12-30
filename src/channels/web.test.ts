@@ -210,3 +210,44 @@ describe('WebChannel plan checklist', () => {
     expect(channel.plans.get('a')?.steps[0].label).toBe('Research');
   });
 });
+
+describe('WebChannel Cloud media and attachments', () => {
+  it('keeps a Cloud request attached after its turn until its background media is ready', async () => {
+    const channel = new WebChannel('Mercury');
+    const events: Array<{ type: string }> = [];
+    channel.emitCloudMessage('make a video', 'request-media', 'session-m', 'conversation-m', undefined, (event) => {
+      events.push(event);
+      return true;
+    });
+
+    channel.sendMediaPending({ id: 'job-1', kind: 'video', prompt: 'Kyoto in autumn', createdAt: Date.now() }, 'request-media');
+    await channel.send('Started your video.', 'request-media');
+    expect(channel.hasCloudEventHandler('request-media')).toBe(true);
+
+    channel.sendMediaReady('Your video is ready.', [{ name: 'kyoto.mp4', kind: 'video' }], 'request-media', 'job-1');
+
+    expect(events.map((event) => event.type)).toEqual(expect.arrayContaining(['media_pending', 'text_done', 'media_ready']));
+    expect(channel.hasCloudEventHandler('request-media')).toBe(false);
+  });
+
+  it('releases a Cloud request at the end of its turn when no media is pending', async () => {
+    const channel = new WebChannel('Mercury');
+    channel.emitCloudMessage('hello', 'request-plain', 'session-p', 'conversation-p', undefined, () => true);
+
+    await channel.send('Hi!', 'request-plain');
+
+    expect(channel.hasCloudEventHandler('request-plain')).toBe(false);
+  });
+
+  it('hands files attached in Cloud chat to the agent with the message', () => {
+    const channel = new WebChannel('Mercury');
+    const seen: unknown[] = [];
+    channel.onMessage((msg) => { seen.push(msg); });
+
+    channel.emitCloudMessage('what is in this photo?', 'request-att', 'session-a', 'conversation-a', undefined, () => true, [
+      { kind: 'image', path: '/tmp/photo.png', mime: 'image/png', name: 'photo.png' },
+    ]);
+
+    expect(seen[0]).toMatchObject({ content: 'what is in this photo?', metadata: { attachments: [{ kind: 'image', path: '/tmp/photo.png', name: 'photo.png' }] } });
+  });
+});

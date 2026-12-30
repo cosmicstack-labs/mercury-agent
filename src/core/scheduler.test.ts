@@ -146,6 +146,33 @@ describe('durable schedules', () => {
     expect(readFileSync(path, 'utf8')).toBe(invalid);
   });
 
+  it('runs a schedule now when the owner asks: a one-shot is used up, a paused one runs once', async () => {
+    const handler = vi.fn(async () => {});
+    const scheduler = create(handler);
+    scheduler.addDelayedTask(task({ delaySeconds: 600, executeAt: new Date(Date.now() + 600_000).toISOString() }));
+    expect(scheduler.runNow('reminder')).toBe('started');
+    expect(scheduler.getManifest('reminder')!.lastRun!.status).toBe('running');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(handler).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(handler).toHaveBeenCalledOnce(); // its later time no longer fires
+
+    scheduler.addPersistedTask(task({ id: 'daily', delaySeconds: undefined, executeAt: undefined, cron: '0 9 * * *', paused: true }));
+    expect(scheduler.runNow('daily')).toBe('started');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(scheduler.getManifest('daily')).toMatchObject({ paused: true, lastRun: { status: 'completed' } });
+    expect(scheduler.runNow('nope')).toBe('missing');
+  });
+
+  it('won\'t start a second run of a schedule that is running', async () => {
+    const scheduler = create(vi.fn(async () => 'queued' as const));
+    scheduler.addDelayedTask(task({ delaySeconds: 600, executeAt: new Date(Date.now() + 600_000).toISOString() }));
+    expect(scheduler.runNow('reminder')).toBe('started');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(scheduler.runNow('reminder')).toBe('running');
+  });
+
   it('validates before changing an existing schedule', () => {
     const scheduler = create();
     scheduler.addDelayedTask(task());

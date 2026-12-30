@@ -3,7 +3,8 @@
    so this is a fetch() stream parsed frame by frame, with reconnect.
    ═══════════════════════════════════════════════════════════════ */
 
-import { apiUrl, authHeaders } from "./client";
+import { apiUrl, authHeaders, getApiTarget } from "./client";
+import { cloudAgentId, openCloudStream } from "~/shell/cloud";
 
 export interface SseFrame {
   event: string;
@@ -26,6 +27,9 @@ const RECONNECT_MIN_MS = 1_000;
 const RECONNECT_MAX_MS = 15_000;
 
 export function openStream(path: string, handlers: StreamHandlers): StreamHandle {
+  // Through Mercury Cloud there is no HTTP stream to hold open: Cloud delivers the events.
+  const viaCloud = cloudAgentId(getApiTarget().baseUrl);
+  if (viaCloud) return openCloudStream(viaCloud, path, handlers);
   let closed = false;
   let open = false;
   let attempt = 0;

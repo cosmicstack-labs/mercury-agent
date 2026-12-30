@@ -12,6 +12,10 @@ interface SerializedSession extends Pick<Session, 'id' | 'alias' | 'title' | 'ti
   agentId: string;
   createdAt: string;
   updatedAt: string;
+  /** When the owner saved it to come back to; absent when it isn't saved. */
+  savedAt?: string;
+  /** Where it's used. `cloud` marks a Mercury Cloud chat (the web channel serves both); the channel's own conversation id stays here. */
+  bindings: Array<{ channelType: string; cloud?: boolean; createdAt: string; updatedAt: string }>;
 }
 
 interface SerializedMessage extends Omit<SessionMessage, 'timestamp' | 'externalMessageId'> {
@@ -44,6 +48,13 @@ export function buildSessionSyncBatches(agentId: string, sessions: Session[]): S
       agentId,
       createdAt: new Date(session.createdAt).toISOString(),
       updatedAt: new Date(session.updatedAt).toISOString(),
+      ...(session.savedAt ? { savedAt: new Date(session.savedAt).toISOString() } : {}),
+      bindings: (session.bindings ?? []).map((binding) => ({
+        channelType: binding.channelType,
+        ...(binding.externalConversationId.startsWith('cloud:') ? { cloud: true } : {}),
+        createdAt: new Date(binding.createdAt).toISOString(),
+        updatedAt: new Date(binding.updatedAt).toISOString(),
+      })),
     };
     const messages: SerializedMessage[] = session.messages.map(({ externalMessageId: _, ...message }) => ({
       ...message,

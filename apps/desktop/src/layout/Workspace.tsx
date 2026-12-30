@@ -57,9 +57,9 @@ export function Workspace({ connection, health, onSwitchConnection }: { connecti
       <EnvironmentBar connection={connection} health={health} />
       <CloudBanner supported={!!health.features?.includes("cloud.signin")} />
       <UpdateBanner />
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
         <Rail connectionName={connection.name} />
-        <main className="relative flex min-w-0 flex-1 flex-col">
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           {/* Each view behind its own crash boundary: one broken view never blanks the window. */}
           <Pane active={view === "chat"}><ErrorBoundary label="Chat"><ChatView /></ErrorBoundary></Pane>
           <Pane active={view === "artifacts"}><ErrorBoundary label="Artifacts"><ArtifactsView /></ErrorBoundary></Pane>

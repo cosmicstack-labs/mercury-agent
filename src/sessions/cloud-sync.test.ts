@@ -52,6 +52,25 @@ describe('buildSessionSyncBatches', () => {
     expect(buildSessionSyncBatches('agent-1', [])).toEqual([]);
   });
 
+  it('sends when a session was saved and where it is used, without channel conversation ids', () => {
+    const session = makeSession(1, 0);
+    session.savedAt = Date.parse('2026-07-20T09:00:00.000Z');
+    session.bindings = [
+      { channelType: 'telegram', externalConversationId: 'telegram:42', createdAt: 0, updatedAt: 1000 },
+      { channelType: 'web', externalConversationId: `cloud:${session.id}`, createdAt: 0, updatedAt: 0 },
+    ];
+
+    const sent = buildSessionSyncBatches('agent-1', [session, makeSession(2, 0)])[0].sessions.find((item) => item.id === session.id)!;
+
+    expect(sent.savedAt).toBe('2026-07-20T09:00:00.000Z');
+    expect(sent.bindings).toEqual([
+      { channelType: 'telegram', createdAt: '1970-01-01T00:00:00.000Z', updatedAt: '1970-01-01T00:00:01.000Z' },
+      { channelType: 'web', cloud: true, createdAt: '1970-01-01T00:00:00.000Z', updatedAt: '1970-01-01T00:00:00.000Z' },
+    ]);
+    expect(JSON.stringify(sent)).not.toContain('telegram:42');
+    expect(buildSessionSyncBatches('agent-1', [makeSession(3, 0)])[0].sessions[0]).not.toHaveProperty('savedAt');
+  });
+
   it('syncs in the background after debounce and retries transient failures', async () => {
     vi.useFakeTimers();
     const repository = new SessionRepository({ rootDir: mkdtempSync(join(tmpdir(), 'mercury-sync-')), autoMigrate: false });

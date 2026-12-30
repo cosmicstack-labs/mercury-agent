@@ -139,8 +139,14 @@ const GITHUB_COPILOT_PREFERRED_MODELS = [
   'gemini-3.1-pro-preview',
 ] as const;
 
+/**
+ * The Cloud model to fall back to when none is chosen. It must be one the
+ * Cloud gateway serves: `mercury-mini` was removed there, and an agent left
+ * on it fails every reply with "Unknown model".
+ */
+export const MERCURY_CLOUD_DEFAULT_MODEL = 'mercury-flash';
+
 const MERCURY_CLOUD_PREFERRED_MODELS = [
-  'mercury-mini',
   'mercury-flash',
   'mercury-pro',
   'mercury-reason',
@@ -677,7 +683,7 @@ async function fetchMercuryCloudModels(config: ProviderConfig): Promise<Provider
     return buildModelCatalog(
       'mercuryCloud',
       [...MERCURY_CLOUD_PREFERRED_MODELS],
-      config.model || 'mercury-mini',
+      config.model || MERCURY_CLOUD_DEFAULT_MODEL,
     );
   }
 
@@ -706,7 +712,7 @@ async function fetchMercuryCloudModels(config: ProviderConfig): Promise<Provider
   const ids = allowed.length > 0 ? allowed : allModels.map((m) => m.id);
   const models = uniq(ids).filter(isChatModelId);
   return {
-    recommendedModel: config.model && models.includes(config.model) ? config.model : models[0] || config.model || 'mercury-mini',
+    recommendedModel: config.model && models.includes(config.model) ? config.model : models[0] || config.model || MERCURY_CLOUD_DEFAULT_MODEL,
     models: limitModels(models.filter((model) => model !== config.model)),
   };
 }

@@ -8,6 +8,11 @@ import { outputRoot } from './artifacts/output-dir.js';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve as pathResolve } from 'node:path';
+import { ownerTasks, type OwnerTask } from './security/owner-tasks.js';
+import { ownerApprovals, type OwnerApproval } from './security/owner-approvals.js';
+import { shareFileWithCloud, cloudFileIdFor, cloudRenderers, resolveCloudFile, sendFileToCloud, receiveFileFromCloud, type CloudFileSender } from './cloud/files.js';
+import { bridgeCapabilities, endAllSubscriptions, handleApiRequest, handleApiSubscribe, handleApiUnsubscribe, type BridgeSender } from './cloud/bridge.js';
+import type { ChannelAttachment } from './types/channel.js';
 import { Command } from 'commander';
 import { publishStatus, setStatusPublisher } from './core/provider-status.js';
 import { loadPermissionMode, savePermissionMode } from './capabilities/permission-mode-store.js';
@@ -112,9 +117,10 @@ import { selectWithArrowKeys } from './utils/arrow-select.js';
 import { ProviderModelFetchError, fetchProviderModelCatalog } from './utils/provider-models.js';
 import { withBaseUrl } from './providers/basic-auth.js';
 import { initCloudTokenStore } from './cloud/token-store.js';
+import { signInWithAgentKey } from './cloud/hosted-auth.js';
 import { clearCloudRuntimeOnline, markCloudRuntimeOnline } from './cloud/runtime-status.js';
 import { setupPhoneReach, onBackgroundTaskDone, onBotInboxEntry } from './reach/wiring.js';
-import { startWebServer, stopWebServer, updateStatus as updateWebStatus, setUserMemory as setWebUserMemory, setWebChannel as setWebWebChannel, setScheduler as setWebScheduler, setAgentSupervisor as setWebSupervisor, setBackgroundTaskManager as setWebBgTasks, setSpotifyClient as setWebSpotify, setProgrammingMode as setWebProgrammingMode, setModelSwitchCallback as setWebModelSwitch, setCurrentProviderCallback as setWebCurrentProvider, setStatusSnapshotCallback as setWebStatusSnapshot, setKanbanSupervisor as setWebKanban, setKanbanBoardManager as setWebBoardManager, setKanbanProviders as setWebKanbanProviders, setIDEProviders as setWebIDEProviders, setSessionRepository as setWebSessions, setSessionSyncEnabledCallback as setWebSessionSyncEnabled, setBotManager as setWebBotManager, setBotsWebhookSecret, setShutdownHandler, setMcpManager as setWebMcpManager, setStopCallback as setWebStop, setSessionBusyLookup as setWebSessionBusy, setQueueControls as setWebQueueControls, setTurnControls as setWebTurnControls, setResearchControls as setWebResearchControls, setBudgetControls as setWebBudgetControls } from './web/server.js';
+import { dispatchAsCloud, dispatchAsHostedOwner, startWebServer, stopWebServer, updateStatus as updateWebStatus, setUserMemory as setWebUserMemory, setWebChannel as setWebWebChannel, setScheduler as setWebScheduler, setAgentSupervisor as setWebSupervisor, setBackgroundTaskManager as setWebBgTasks, setSpotifyClient as setWebSpotify, setProgrammingMode as setWebProgrammingMode, setModelSwitchCallback as setWebModelSwitch, setCurrentProviderCallback as setWebCurrentProvider, setStatusSnapshotCallback as setWebStatusSnapshot, setKanbanSupervisor as setWebKanban, setKanbanBoardManager as setWebBoardManager, setKanbanProviders as setWebKanbanProviders, setIDEProviders as setWebIDEProviders, setSessionRepository as setWebSessions, setSessionSyncEnabledCallback as setWebSessionSyncEnabled, setBotManager as setWebBotManager, setBotsWebhookSecret, setShutdownHandler, setMcpManager as setWebMcpManager, setStopCallback as setWebStop, setSessionBusyLookup as setWebSessionBusy, setQueueControls as setWebQueueControls, setTurnControls as setWebTurnControls, setResearchControls as setWebResearchControls, setBudgetControls as setWebBudgetControls } from './web/server.js';
 import { validateApiKey, validateBaseUrl, validateModelName } from './providers/provider-meta.js';
 import { setFirstProviderHandler, setProvidersReload } from './web/api/providers.js';
 import { setCloudReload } from './web/api/cloud.js';
@@ -144,6 +150,34 @@ import {
 import { runMcpDoctor, summarizeMcpConfig } from './capabilities/mcp/doctor.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+/**
+ * Give the files a Cloud turn made the id Cloud chat loads them by (fileId):
+ * their artifact id, which the session history keeps too. The files stay on
+ * this computer; Cloud asks for one (file.read) when a chat shows it.
+ * Anything that can't be shared (too large, gone) is passed on without an id.
+ */
+/**
+ * The Image / Video / Music switch of Cloud chat (agent.command `media`): this
+ * message asks for that kind of media, as the desktop's switch does.
+ */
+function cloudMedia(value: unknown): { media: { kind: 'image' | 'video' | 'music'; aspect?: string } } | undefined {
+  const raw = value && typeof value === 'object' ? value as { kind?: unknown; aspect?: unknown } : null;
+  if (raw?.kind !== 'image' && raw?.kind !== 'video' && raw?.kind !== 'music') return undefined;
+  const aspect = raw.aspect === 'square' || raw.aspect === 'landscape' || raw.aspect === 'portrait' ? raw.aspect : undefined;
+  return { media: { kind: raw.kind, ...(aspect ? { aspect } : {}) } };
+}
+
+async function withCloudFileIds(type: string, data: Record<string, unknown> | undefined): Promise<Record<string, unknown> | undefined> {
+  if (!data) return data;
+  const field = type === 'media_ready' ? 'artifacts' : 'items';
+  const items = Array.isArray(data[field]) ? data[field] as Array<Record<string, unknown>> : [];
+  const withIds = await Promise.all(items.map(async (item) => {
+    const fileId = item ? await cloudFileIdFor(item) : null;
+    return fileId ? { ...item, fileId } : item;
+  }));
+  return { ...data, [field]: withIds };
+}
+
 let pkgVersion: string;
 try {
   // Dev-channel builds are stamped at compile time (MERCURY_CHANNEL_VERSION →
@@ -2488,6 +2522,9 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
   if (daemonOwnsRuntime) logger.info({ daemonPid: getDaemonStatus().pid }, 'Background daemon owns channels, bots and web — this terminal runs the main agent only');
   const tokenBudget = new TokenBudget(config);
 
+  // A hosted agent starts with only its agent id and key: get a session first.
+  await signInWithAgentKey(config);
+
   // Initialize the shared cloud token store before providers so the
   // MercuryCloud provider can read from / write back to the single source of
   // truth for the access + (single-use) refresh token.
@@ -3020,7 +3057,11 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
       const { MercuryCloudClient } = await import('./cloud/client.js');
       cloudClient = new MercuryCloudClient(config.cloud.wsUrl, cloudTokenStore!, (connected) => {
         if (connected) markCloudRuntimeOnline(config.cloud.agentId, runtimeMode);
-        else clearCloudRuntimeOnline(process.pid);
+        else {
+          clearCloudRuntimeOnline(process.pid);
+          // Live views Cloud had open end with the connection; Cloud subscribes again when it's back.
+          endAllSubscriptions();
+        }
       });
       const activeSessionSynchronizer = new CloudSessionSynchronizer(sessions, () => ({
         apiUrl: config.cloud.apiUrl,
@@ -3076,6 +3117,44 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
         if (requestId) agent.acknowledgeCloudDelivery(requestId);
       });
 
+      // Files stay on this computer. Cloud asks for one when a chat shows it
+      // (file.read) and passes on files the owner attaches there (file.write).
+      const sendFileMessage: CloudFileSender = (type, payload) => cloudClient!.sendPaced({
+        type,
+        agentId: config.cloud.agentId,
+        payload,
+        timestamp: new Date().toISOString(),
+      });
+      cloudClient.on('file.read', async (msg) => {
+        if (msg.agentId && msg.agentId !== config.cloud.agentId) return;
+        await sendFileToCloud(msg.payload, sendFileMessage);
+      });
+      cloudClient.on('file.write', async (msg) => {
+        if (msg.agentId && msg.agentId !== config.cloud.agentId) return;
+        await receiveFileFromCloud(msg.payload, sendFileMessage);
+      });
+
+      // Cloud's bridge to this agent's own API (cloud/bridge.ts): listed routes
+      // only, run as a remote caller, and the owner's cloud.bridge setting applies.
+      const sendBridgeMessage: BridgeSender = (type, payload) => cloudClient!.sendPaced({
+        type,
+        agentId: config.cloud.agentId,
+        payload,
+        timestamp: new Date().toISOString(),
+      });
+      cloudClient.on('api.request', async (msg) => {
+        if (msg.agentId && msg.agentId !== config.cloud.agentId) return;
+        await handleApiRequest(msg.payload, sendBridgeMessage, dispatchAsCloud, dispatchAsHostedOwner);
+      });
+      cloudClient.on('api.subscribe', async (msg) => {
+        if (msg.agentId && msg.agentId !== config.cloud.agentId) return;
+        await handleApiSubscribe(msg.payload, sendBridgeMessage, dispatchAsCloud, dispatchAsHostedOwner);
+      });
+      cloudClient.on('api.unsubscribe', (msg) => {
+        if (msg.agentId && msg.agentId !== config.cloud.agentId) return;
+        handleApiUnsubscribe(msg.payload);
+      });
+
       cloudClient.on('agent.status', () => {
         cloudClient!.send({
           type: 'agent.state',
@@ -3085,9 +3164,49 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
             provider: getProviderLabel(config.providers.default),
             model: config.providers[config.providers.default]?.model ?? 'unknown',
             uptime: process.uptime(),
+            // Lets Mercury Cloud show the version and offer an update.
+            version: pkgVersion,
+            platform: `${process.platform}-${process.arch}`,
+            // Plugin renderers, so Cloud chat draws plugin blocks as this computer does.
+            renderers: cloudRenderers(),
+            // What Cloud can reach through its bridge to this agent's API.
+            bridge: bridgeCapabilities(),
           },
           timestamp: new Date().toISOString(),
         });
+      });
+
+      // Owner tasks (ADR-048) and owner approvals reach Mercury Cloud too, so the
+      // owner sees them there. Cloud may answer an owner task (owner.task.answer);
+      // approvals are shown only, with no code, and are answered on the owner's
+      // own device or channel as before.
+      const sendOwnerTask = async (t: OwnerTask, change: 'new' | 'settled') => {
+        let media: Record<string, unknown> | undefined;
+        if (change === 'new' && t.media) {
+          const ref = await shareFileWithCloud(t.media.path, t.media.mimeType);
+          media = ref ? { kind: t.media.kind, mimeType: t.media.mimeType, fileId: ref.id } : { kind: t.media.kind, mimeType: t.media.mimeType, unavailable: true };
+        }
+        cloudClient?.send({
+          type: 'owner.task',
+          agentId: config.cloud.agentId,
+          payload: { change, id: t.id, title: t.title, prompt: t.prompt, who: t.who, link: t.link, answerKind: t.answerKind, expiresAt: t.expiresAt, status: t.status, ...(media ? { media } : {}) },
+          timestamp: new Date().toISOString(),
+        });
+      };
+      const sendOwnerApproval = (a: OwnerApproval, change: 'new' | 'decided') => {
+        cloudClient?.send({
+          type: 'owner.approval',
+          agentId: config.cloud.agentId,
+          payload: { change, id: a.id, kind: a.kind, title: a.title, detail: a.detail, who: a.who, expiresAt: a.expiresAt, status: a.status },
+          timestamp: new Date().toISOString(),
+        });
+      };
+      ownerTasks().onChange((t, change) => { void sendOwnerTask(t, change); });
+      ownerApprovals().onChange((a, change) => sendOwnerApproval(a, change));
+      // On every (re)connect Cloud starts from what is still waiting.
+      cloudClient.onConnected(() => {
+        for (const t of ownerTasks().pending()) void sendOwnerTask(t, 'new');
+        for (const a of ownerApprovals().pending()) sendOwnerApproval(a, 'new');
       });
 
       cloudClient.on('skill.install', async (msg) => {
@@ -3315,7 +3434,7 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
 
         const allowedControlTypes = new Set([
           'session.create', 'session.delete', 'session.archive', 'permission.resolve', 'choice.resolve',
-          'interaction.cancel', 'permission.mode', 'model.list', 'model.select', 'task.stop',
+          'interaction.cancel', 'permission.mode', 'model.list', 'model.select', 'task.stop', 'owner.task.answer',
         ]);
         if ((msg.agentId && msg.agentId !== config.cloud.agentId)
           || (controlType && (!allowedControlTypes.has(controlType) || typeof message === 'string'))
@@ -3403,13 +3522,13 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
             return;
           }
           if (action === 'allow-all') {
-            // Acting without asking, switched on from Cloud: the owner confirms it first.
-            cloudClient!.sendStream({ conversationId, sessionId: suppliedSessionId, requestId, event: 'notice', data: { message: 'Waiting for the owner to approve Allow All on their own device…' } });
-            const { askOwner } = await import('./security/owner-approvals.js');
-            if (!(await askOwner({ title: 'Turn on Allow All for a chat, from Mercury Cloud', who: 'Mercury Cloud' }))) {
-              cloudClient!.sendStream({ conversationId, sessionId: suppliedSessionId, requestId, event: 'error', data: { message: 'The owner did not approve Allow All.' } });
-              return;
-            }
+            // Mercury Cloud is the owner's own paired account, so its choice of
+            // Allow All applies at once, as it does in the terminal or Mercury
+            // Desktop. Other remote requests (devices, skill installs from Cloud)
+            // still ask the owner. Kept in the security log either way.
+            const { audit } = await import('./security/audit.js');
+            audit('action.allowed', { who: 'Mercury Cloud', detail: `Turn on Allow All for chat ${suppliedSessionId}`, by: 'cloud' });
+            logger.info({ sessionId: suppliedSessionId }, 'Allow All turned on from Mercury Cloud');
           }
           webChannel.setSessionPermissionMode(suppliedSessionId, action);
           cloudClient!.sendStream({
@@ -3436,6 +3555,25 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
             requestId,
             event: 'task_stopped',
             data: { message: note },
+          });
+          return;
+        }
+
+        if (controlType === 'owner.task.answer') {
+          // The owner answering an owner task (a CAPTCHA, a code) from Mercury
+          // Cloud, their own account. Owner approvals are never answered here.
+          const taskId = typeof msg.payload?.taskId === 'string' ? msg.payload.taskId : '';
+          const answer = typeof msg.payload?.answer === 'string' ? msg.payload.answer : '';
+          const settled = !taskId ? null
+            : msg.payload?.decline === true ? ownerTasks().decline(taskId, 'cloud')
+            : ownerTasks().answer(taskId, answer, 'cloud');
+          cloudClient!.send({
+            type: 'owner.task.result',
+            agentId: config.cloud.agentId,
+            payload: settled
+              ? { requestId, taskId, ok: true, status: settled.status }
+              : { requestId, taskId, ok: false, error: 'This request is no longer waiting for an answer (it was answered, expired or cancelled).' },
+            timestamp: new Date().toISOString(),
           });
           return;
         }
@@ -3520,7 +3658,25 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
                 return;
               }
             }
+            // Files the owner attached in Cloud chat: Cloud passed them to this
+            // computer (file.write) before sending the message.
+            const attachments: ChannelAttachment[] = [];
+            const attached = Array.isArray(msg.payload?.attachments) ? (msg.payload.attachments as Array<Record<string, unknown>>).slice(0, 5) : [];
+            for (const file of attached) {
+              const saved = typeof file?.id === 'string' ? resolveCloudFile(file.id) : null;
+              if (saved && existsSync(saved.path)) attachments.push({ kind: saved.mimeType.startsWith('image/') ? 'image' : 'document', path: saved.path, mime: saved.mimeType, name: saved.name, cloudFileId: file.id as string });
+            }
+            if (attached.length > attachments.length) {
+              cloudClient!.sendStream({ conversationId, sessionId, requestId, event: 'notice', data: { message: `${attached.length - attachments.length} attached file(s) are no longer on the agent’s computer.`, level: 'warning' } });
+            }
             webChannel.emitCloudMessage(message, requestId, sessionId, externalConversationId, messageId, (event) => {
+              // Files the turn made: shared by id so Cloud chat can ask for them.
+              if (event.type === 'artifacts' || event.type === 'media_ready') {
+                void withCloudFileIds(event.type, event.data).then((data) => {
+                  cloudClient!.sendStream({ conversationId, sessionId, requestId, event: event.type, data });
+                });
+                return true;
+              }
               const delivered = cloudClient!.sendStream({
                 conversationId,
                 sessionId,
@@ -3556,7 +3712,7 @@ async function runAgent(isDaemon: boolean = false): Promise<void> {
                 agent.researchMode.setOff();
               }
               return delivered;
-            });
+            }, attachments, cloudMedia(msg.payload?.media));
             cloudClient!.sendCommandAck(requestId);
           } catch (err: any) {
             cloudClient!.sendStream({

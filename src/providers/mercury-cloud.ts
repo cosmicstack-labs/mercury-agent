@@ -6,6 +6,9 @@ import type { LLMResponse, LLMStreamChunk } from './base.js';
 import { logger } from '../utils/logger.js';
 import type { CloudTokenStore } from '../cloud/token-store.js';
 
+/** How often to ask Mercury Cloud again which models see images. */
+const VISION_RECHECK_MS = 30 * 60_000;
+
 export class MercuryCloudProvider extends BaseProvider {
   readonly name: string;
   readonly model: string;
@@ -14,6 +17,9 @@ export class MercuryCloudProvider extends BaseProvider {
   private tokenStore: CloudTokenStore | null;
   private removeTokenListener: (() => void) | null = null;
   private readonly usesAccessKey: boolean;
+  private cloudVision: boolean | undefined;
+  private visionLookup: Promise<void> | null = null;
+  private visionCheckedAt = 0;
 
   constructor(config: ProviderConfig, tokenStore: CloudTokenStore | null = null) {
     super(config);
@@ -39,6 +45,8 @@ export class MercuryCloudProvider extends BaseProvider {
         this.rebuildClient(tokens.jwt);
       });
     }
+    // Ask Cloud early which of its models see images, so the first turn knows.
+    if ((tokenStore || this.usesAccessKey) && config.vision === undefined) this.lookUpVision();
   }
 
   private cloudHeaders(): Record<string, string> | undefined {
@@ -177,6 +185,37 @@ export class MercuryCloudProvider extends BaseProvider {
       baseUrl: baseUrl.endsWith('/v1') ? baseUrl : `${baseUrl}/v1`,
       headers: { Authorization: `Bearer ${jwt}`, ...(this.cloudHeaders() ?? {}) },
     };
+  }
+
+  /**
+   * Whether this model sees images (photos, screenshots, images from tools):
+   * what the owner declared (`providers.mercuryCloud.vision`), else what
+   * Mercury Cloud's model list says (`vision`), else unknown and the model's
+   * name decides. The lookup runs in the background, so a turn never waits.
+   */
+  override get seesImages(): boolean | undefined {
+    if (this.config.vision !== undefined) return this.config.vision;
+    this.lookUpVision();
+    return this.cloudVision;
+  }
+
+  private lookUpVision(): void {
+    if (this.visionLookup || Date.now() - this.visionCheckedAt < VISION_RECHECK_MS) return;
+    this.visionLookup = (async () => {
+      const endpoint = await this.mediaEndpoint();
+      if (!endpoint) return;
+      const res = await fetch(`${endpoint.baseUrl}/models`, { headers: endpoint.headers, signal: AbortSignal.timeout(10_000) });
+      if (!res.ok) return;
+      const body = await res.json() as { data?: Array<{ id?: unknown; vision?: unknown }> };
+      const entry = Array.isArray(body.data) ? body.data.find((model) => model?.id === this.model) : undefined;
+      // An older Cloud doesn't say; then the name decides, as before.
+      if (typeof entry?.vision === 'boolean') this.cloudVision = entry.vision;
+    })()
+      .catch((err) => logger.debug({ err: err instanceof Error ? err.message : String(err) }, 'Could not ask Mercury Cloud which models see images'))
+      .finally(() => {
+        this.visionCheckedAt = Date.now();
+        this.visionLookup = null;
+      });
   }
 
   async getModelInstanceAsync(): Promise<any> {
