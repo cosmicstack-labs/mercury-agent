@@ -87,7 +87,7 @@
     "@types/node-cron": "^3.0.11",
     "@types/qrcode-terminal": "^0.12.2",
     "@types/react": "^19.3.0",
-    "@types/semver": "7.7.1",
+    "@types/semver": "7.8.0",
     "@types/ws": "^8.18.1",
     "ai": "^6.0.168",
     "aws4fetch": "^1.0.20",
