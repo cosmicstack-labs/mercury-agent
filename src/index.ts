@@ -7,7 +7,7 @@ import { setMediaService } from './media/runtime.js';
 import { outputRoot } from './artifacts/output-dir.js';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { basename, dirname, join, resolve as pathResolve } from 'node:path';
+import { dirname, join, resolve as pathResolve } from 'node:path';
 import { ownerTasks, type OwnerTask } from './security/owner-tasks.js';
 import { ownerApprovals, type OwnerApproval } from './security/owner-approvals.js';
 import { shareFileWithCloud, cloudFileIdFor, cloudRenderers, resolveCloudFile, sendFileToCloud, receiveFileFromCloud, type CloudFileSender } from './cloud/files.js';
