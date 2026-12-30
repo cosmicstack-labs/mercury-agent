@@ -4,11 +4,14 @@ import { ApiError, normalizeBaseUrl } from "~/api/client";
 import { Button } from "~/components/ui/Button";
 import { Field, Input } from "~/components/ui/Input";
 import { newConnectionId, useConnections } from "./connections";
+import { desktopDeviceName, pairWithCode, readConnectSecret } from "~/api/pair-code";
 
 /**
- * Pair with a runtime that is not on this computer: paste a device token
- * made there (`/server token <name>`, `mercury devices add`). Mercury has
- * no password sign-in; the token is kept in the OS keychain.
+ * Pair with a runtime that is not on this computer, with what its owner
+ * was shown there: a pairing code (`/server pair` on that computer, or
+ * "Connect a device" for an agent hosted on Mercury Cloud) or a device
+ * token (`/server token <name>`, `mercury devices add`). Mercury has no
+ * password sign-in; the device token is kept in the OS keychain.
  */
 /** Another machine over plain http (a tailnet address is encrypted by the VPN itself). */
 export function insecureRemote(baseUrl: string): boolean {
@@ -47,13 +50,15 @@ export function AddRemote({ onAdded }: { onAdded: () => void }) {
     }
     setBusy(true);
     try {
-      const credential = token.trim();
-      if (!/^mdt_[0-9a-f]{8}_[0-9a-f]{64}$/.test(credential)) throw new Error("That does not look like a device token (mdt_…).");
+      // A device token is used as it is; a pairing code is traded for one first.
+      const secret = readConnectSecret(token);
+      const { token: credential, deviceId } = secret.kind === "token"
+        ? secret
+        : await pairWithCode(baseUrl, secret.code, desktopDeviceName());
       const health = await api.health.probe(baseUrl, credential);
       if (!health.ok) throw new Error("The runtime answered, but not with a healthy status.");
-      const deviceId = credential.split("_")[1];
       const id = newConnectionId();
-      await add({ id, kind: "remote", name: name.trim() || new URL(baseUrl).host, baseUrl, deviceId }, credential);
+      await add({ id, kind: "remote", name: name.trim() || new URL(baseUrl).host, baseUrl, deviceId: deviceId ?? undefined }, credential);
       await setActive(id);
       setToken("");
       onAdded();
@@ -71,8 +76,8 @@ export function AddRemote({ onAdded }: { onAdded: () => void }) {
       <Field label="Address" htmlFor="remote-url">
         <Input id="remote-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://mercury.tail1234.ts.net" mono />
       </Field>
-      <Field label="Device token" htmlFor="remote-token" hint="Make one on that machine: /server token <name>  (or mercury devices add <name>)">
-        <Input id="remote-token" type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" mono />
+      <Field label="Pairing code or device token" htmlFor="remote-token" hint="A pairing code from /server pair on that machine, or from Connect a device in Mercury Cloud. Or a device token: /server token <name>">
+        <Input id="remote-token" type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder="XXXXX-XXXXX-… or mdt_…" autoComplete="off" mono />
       </Field>
       <Field label="Name (optional)" htmlFor="remote-name"><Input id="remote-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Home server" /></Field>
       {error && <div className="rounded-md border border-red/30 bg-red/[0.06] px-2.5 py-1.5 text-xs text-red">{error}</div>}
