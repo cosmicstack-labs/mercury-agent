@@ -92,8 +92,9 @@ On this computer the app signs in with Mercury's local attach token, so there is
 
 ## Connecting to a Mercury elsewhere
 
-You need the address the other Mercury is reachable at, usually through a tunnel such as Tailscale or Cloudflare Tunnel (Mercury itself only listens on `127.0.0.1`). Then connect with a device token (Mercury has no password):
+You need the address the other Mercury is reachable at, usually through a tunnel such as Tailscale or Cloudflare Tunnel (Mercury itself only listens on `127.0.0.1`). Then enter its address and one of these in **Pairing code or device token** (Mercury has no password):
 
+- **Pairing code.** 25 letters and numbers, shown as `XXXXX-XXXXX-…`. On a computer, the owner makes one with `/server pair`. For an agent hosted on Mercury Cloud, choose **Connect a device** on the agent's page and use the address shown there. A hosted agent asks you to allow the device in Mercury Cloud first; press **Connect** again with the same code after that. A code works once, for a few minutes.
 - **Device token.** The owner makes a token on that computer with `/server token <name>` (or `mercury devices add "<name>"`) and gives it to you. It starts with `mdt_` and is shown once.
 
 The app keeps each connection's credentials in your system keychain. Removing a connection in **Settings → Connections** also revokes its token on that Mercury.
