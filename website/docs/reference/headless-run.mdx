@@ -30,6 +30,7 @@ It works next to a running Mercury. It never takes over the background runtime, 
 | `--timeout <seconds>` | Stop the run after this many seconds. Exit code 124. |
 | `--max-output-tokens <n>` | Output tokens per model call, for this run. Overrides `MAX_OUTPUT_TOKENS`. |
 | `--context-window <n>` | The model's context window in tokens, for this run. Overrides `CONTEXT_WINDOW`. |
+| `--trajectory <file>` | Also write the whole run to this file as an ATIF trajectory (see below). |
 
 Your daily token budget never stops a `mercury run` partway. The tokens it uses still count toward the day's total.
 
@@ -103,6 +104,29 @@ With `--json`, stdout holds exactly one line:
 - `exitReason`: `completed`, `paused`, `stopped`, `failed`, `timeout`, `interrupted` or `usage`.
 - `error`: only when `ok` is `false`, a short reason.
 
+## Trajectory (ATIF)
+
+`--trajectory <file>` writes a record of the run as JSON in ATIF, the Agent Trajectory Interchange Format that Harbor and the Hugging Face Harness Leaderboard read. Mercury writes `ATIF-v1.7`.
+
+```bash
+mercury run --json --trajectory logs/trajectory.json "Fix the failing test"
+```
+
+The file holds:
+
+- `agent`: name `mercury-agent`, the Mercury version, and the model.
+- `steps`, in order:
+  - the task, as a `user` step;
+  - one `agent` step for each model call: its text, its reasoning when the model returns it, each tool call with its arguments, each tool result (`observation`, with `extra.is_error` when the tool failed), the time, and the tokens (`metrics`: prompt, completion and cached tokens);
+  - the final answer, as its own `agent` step only when Mercury changed it after the model (for example a note that the steps ran out);
+  - when the run did not finish, a last `system` step that says why (`Run ended: timeout`).
+- `final_metrics`: the tokens of all steps added up, and the step count. `extra.run_input_tokens` and `extra.run_output_tokens` add the model calls outside the steps, the same numbers as `tokens` in the JSON output.
+- `extra`: `exit_reason`, `ok`, `error`, `duration_ms`, the provider and the permission mode. `partial` is `true` when the run did not finish.
+
+The file is written while the run goes (at most once a second) and once more at the end, so a run that fails, times out or is stopped still leaves what happened so far. A relative path is read from the folder you ran `mercury run` in, not from `--cwd`. Missing folders are created. When the command could not start (exit code 2), no file is written.
+
+Each write replaces the whole file, through a temporary file next to it, so a reader never sees half a document.
+
 ## For benchmark harnesses
 
 Pin the version, point Mercury at your endpoint, and run each task. On Linux:
@@ -129,5 +153,13 @@ echo "exit code: $?"
 ```
 
 No setup wizard is needed: `mercury run` reads `~/.mercury/.env` directly. To read the task from a file instead, pipe it: `mercury run --json - < task.txt`.
+
+A harness that collects a trajectory, such as the Harness Leaderboard, runs each task like this:
+
+```bash
+mercury run --json --trajectory <logs>/trajectory.json - < <task_file> > <logs>/result.json 2> <logs>/stderr.txt
+```
+
+Running as root inside a container works: `~/.mercury` is then `/root/.mercury`, and nothing in `mercury run` checks the user. `sudo`, `su` and the other blocked commands stay blocked in every mode, even for root.
 
 A task that starts with `/` is read as a Mercury chat command, the same as in the terminal.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Headless runs
+- **`mercury run --trajectory <file>`** writes the run as an ATIF trajectory (`ATIF-v1.7`, the format Harbor and the Hugging Face Harness Leaderboard read): the task, each model call with its text, reasoning, tool calls and tool results, tokens per step and in total, times, and the final answer. It is written as the run goes and at the end, also when the run fails or times out. See [Headless runs and benchmarks](https://mercuryagent.sh/docs/reference/headless-run).
+
 ## 1.5.8 — Headless runs for scripts and benchmarks, hosted agents, the web app
 
 ### Headless runs: `mercury run`

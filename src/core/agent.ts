@@ -615,6 +615,12 @@ export function looksLikeCodingTask(text: string): boolean {
 export type AbortReason = 'stalled' | 'time-limit' | 'memory-pressure' | 'backgrounded' | 'stopped' | 'halted';
 /** Aborts that come from the owner: final for the turn, never retried or resumed (ADR-038). */
 export type CancelReason = 'stopped' | 'halted' | 'backgrounded';
+/**
+ * Agent.stepObserver: one AI SDK step result (text, reasoningText, content,
+ * toolCalls, toolResults, usage, finishReason, response) and the provider
+ * that ran it. Typed loosely: the call sites have different tool sets.
+ */
+export type AgentStepObserver = (step: unknown, provider: { name: string; model: string } | null) => void;
 
 /** What the chat is told when the owner ended its turn. */
 export function stopNoteFor(reason: CancelReason): string {
@@ -851,6 +857,12 @@ export class Agent {
   permissionModeOverride: SavedPermissionMode | null = null;
   /** One-shot run with no one to answer a choice (`mercury run`): the research-mode offer is skipped. */
   headless = false;
+  /**
+   * Sees every model step of the agent loop, in order, with the provider
+   * that ran it (`mercury run --trajectory`, ADR-056). Null (the default):
+   * nothing is collected and the loop is unchanged.
+   */
+  stepObserver: AgentStepObserver | null = null;
   pendingPersonaFor: string | null = null;
   /** The chat whose next message is the persona (Telegram/web/Discord — channels without a bot thread). */
   pendingPersonaChannelId: string | null = null;
@@ -2695,6 +2707,12 @@ export class Agent {
     await channel.send(text, channelId);
   }
 
+  /** Hands a finished model step to stepObserver; an observer that throws never breaks the turn. */
+  private observeStep(step: unknown, provider: { name: string; model: string } | null): void {
+    if (!this.stepObserver) return;
+    try { this.stepObserver(step, provider); } catch (err) { logger.warn({ err }, 'step observer failed'); }
+  }
+
   /**
    * Where a stream's reasoning goes: the terminal's thinking preview, the
    * desktop's live thought process, and the turn's trace (kept with the
@@ -3236,8 +3254,9 @@ export class Agent {
       },
       abortSignal: opts.abortController.signal,
       experimental_include: { requestBody: false },
-      onStepFinish: async ({ toolCalls, toolResults, usage }) => {
-        await opts.onStep(toolCalls as any[], toolResults as any[], usage);
+      onStepFinish: async (step) => {
+        this.observeStep(step, { name: opts.provider.name, model: opts.provider.getModel() });
+        await opts.onStep(step.toolCalls as any[], step.toolResults as any[], step.usage);
       },
     });
     const text = (opts.channel
@@ -4428,7 +4447,9 @@ export class Agent {
       // non-streaming): they were two ~295-line copies that differed only
       // in their memory-checkpoint label and drifted on every change. The
       // continuation rounds (resume / verification) share a lighter handler.
-      const stepHandler = (path: 'stream' | 'gen') => async ({ toolCalls, toolResults, usage }: { toolCalls?: any[]; toolResults?: any[]; usage?: StepUsageLike }): Promise<void> => {
+      const stepHandler = (path: 'stream' | 'gen') => async (step: { toolCalls?: any[]; toolResults?: any[]; usage?: StepUsageLike }): Promise<void> => {
+                const { toolCalls, toolResults, usage } = step;
+                this.observeStep(step, attemptedProvider);
                 this.completedStepCount++;
                 turnUsage.add(usage, attemptedProvider);
                 // Completion-contract tracking: per-round step usage and how
@@ -4944,7 +4965,7 @@ export class Agent {
                     abortSignal: loopAbortController.signal,
                     experimental_include: { requestBody: false },
                     // Billed like any other step: count it in the turn total.
-                    onStepFinish: ({ usage }) => { turnUsage.add(usage, attemptedProvider); },
+                    onStepFinish: (step) => { turnUsage.add(step.usage, attemptedProvider); this.observeStep(step, attemptedProvider); },
                   })),
                   loopAbortController,
                   providerDeadlineAt,
@@ -5372,7 +5393,9 @@ export class Agent {
             },
             abortSignal: loopAbortController.signal,
             experimental_include: { requestBody: false },
-            onStepFinish: async ({ toolCalls, toolResults, usage }) => {
+            onStepFinish: async (step) => {
+              const { toolCalls, toolResults, usage } = step;
+              this.observeStep(step, attemptedProvider);
               this.completedStepCount++;
               turnUsage.add(usage, attemptedProvider);
               // Completion-contract tracking for the guard round.
