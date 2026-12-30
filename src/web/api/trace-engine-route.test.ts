@@ -80,6 +80,24 @@ describe('Connect Trace', () => {
     expect(yaml()).not.toContain('issued-key');
   });
 
+  it('a client that closed without stopping saves nothing, even after a late approval', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      await call('POST');
+      await vi.waitFor(() => expect(release).not.toBeNull());
+      vi.advanceTimersByTime(14_000);
+      expect(await call('GET')).toMatchObject({ status: 'pending' });
+      vi.advanceTimersByTime(14_000);
+      expect(await call('GET')).toMatchObject({ status: 'pending' });
+      vi.advanceTimersByTime(16_000);
+      release!(approved());
+      expect(await call('GET')).toEqual({ status: 'none' });
+      expect(yaml()).not.toContain('issued-key');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the code, then saves the address and key without returning the key', async () => {
     await call('POST');
     await vi.waitFor(() => expect(release).not.toBeNull());
