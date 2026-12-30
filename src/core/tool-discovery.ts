@@ -25,6 +25,8 @@ export class ToolDiscovery {
   constructor(
     private readonly getTools: () => Record<string, Tool>,
     private readonly enabled: boolean,
+    /** Fit each step into this many tokens (CONTEXT_WINDOW, ADR-056). */
+    private readonly contextBudgetTokens?: number,
   ) {}
 
   request(activeTools?: string[], options: RequestOptions = {}) {
@@ -111,7 +113,11 @@ export class ToolDiscovery {
       // oversize results capped, Anthropic conversation cache markers.
       prepareStep: ({ stepNumber, messages, model }: { stepNumber: number; messages?: ModelMessage[]; model?: unknown }) => {
         const shaped = messages
-          ? shapeStepMessages(messages, { anthropicCache: isAnthropicModel(model), toolImages: { route: toolImageRoute(), imagesFor: heldImages } })
+          ? shapeStepMessages(messages, {
+            anthropicCache: isAnthropicModel(model),
+            toolImages: { route: toolImageRoute(), imagesFor: heldImages },
+            ...(this.contextBudgetTokens ? { contextBudgetTokens: this.contextBudgetTokens } : {}),
+          })
           : messages;
         return {
           ...(discover ? { activeTools: active() } : {}),

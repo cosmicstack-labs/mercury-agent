@@ -44,7 +44,7 @@ export const PERMISSION_TIERS: Record<PermissionTier, { label: string; descripti
 };
 
 export function isPermissionTier(value: string): value is PermissionTier {
-  return value in PERMISSION_TIERS;
+  return Object.hasOwn(PERMISSION_TIERS, value);
 }
 
 /**

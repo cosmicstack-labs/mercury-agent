@@ -61,6 +61,11 @@ export abstract class BaseProvider {
     return this.config.maxOutputTokens;
   }
 
+  /** The owner's own output limit for this provider (e.g. DEEPSEEK_MAX_OUTPUT_TOKENS), if set. */
+  configuredMaxOutputTokens(): number | undefined {
+    return this.config.maxOutputTokens;
+  }
+
   supportsToolResultImages(): boolean {
     return false;
   }

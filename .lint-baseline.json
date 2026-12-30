@@ -1,11 +1,11 @@
 {
   "$comment": "ESLint ratchet baseline. Per-rule counts (errors + warnings) may only go down. Refresh with `npm run lint:ratchet -- --update` after a clean-up.",
   "provisional": false,
-  "generatedAt": "2026-12-30T09:39:15.394Z",
+  "generatedAt": "2026-12-30T09:44:34.984Z",
   "target": "src",
   "rules": {
     "(unknown)": 1,
-    "@typescript-eslint/no-explicit-any": 1114,
+    "@typescript-eslint/no-explicit-any": 1063,
     "@typescript-eslint/no-require-imports": 5,
     "@typescript-eslint/no-this-alias": 5,
     "@typescript-eslint/no-unused-expressions": 100,

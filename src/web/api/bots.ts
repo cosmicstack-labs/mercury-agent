@@ -6,9 +6,9 @@ import { openFolder, tildify } from '../../bots/open-folder.js';
 import type { Context } from 'hono';
 import { readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import type { BotManager } from '../../bots/bot-manager.js';
-import type { BotManifest } from '../../bots/types.js';
+import type { BotManifest, BotPermissionsFile } from '../../bots/types.js';
 import { PERMISSION_TIERS, tierPermissionsFile, isPermissionTier, type PermissionTier } from '../../bots/permission-tiers.js';
-import { buildBotBundle, importBotBundle } from '../../bots/bundle.js';
+import { buildBotBundle, importBotBundle, type BotBundle } from '../../bots/bundle.js';
 import { assertValidBotId, isValidCronExpression } from '../../bots/store.js';
 import { decodeAvatarInput, detectImage } from '../../bots/avatar.js';
 import { storeInlineAttachments } from './uploads.js';
@@ -43,7 +43,7 @@ export function setBotsWebhookSecret(secret: string | undefined): void {
 }
 
 // Fleet roster with live states
-app.get('/api/bots', (c: any) => {
+app.get('/api/bots', (c) => {
   if (!botManager) {
     return c.json({ bots: [], available: false });
   }
@@ -119,45 +119,72 @@ app.post('/api/bots/inbox/read', async (c: Context) => {
 // Onboard a bot
 /** Tiers that run commands or reach the whole home folder: from another device, the owner decides. */
 const POWERFUL_TIERS = new Set(['operator', 'full']);
-function gateTier(c: any, tier: string | undefined, botId: string): Response | null {
+function gateTier(c: Context, tier: string | undefined, botId: string): Response | null {
   if (!tier || !POWERFUL_TIERS.has(tier)) return null;
   return requireOwner(c, { id: `bots.tier:${botId}:${tier}`, title: `Give the bot “${botId}” ${tier === 'full' ? 'full access to this computer' : 'permission to run commands'}` });
 }
 
-app.post('/api/bots', async (c: any) => {
+interface NewBotBody { id?: unknown; name?: unknown; description?: unknown; persona?: unknown; tier?: unknown }
+interface CreateBotBody extends NewBotBody { manifest?: unknown }
+interface NewBot { id: string; name: string; description?: string; persona?: string; tier?: PermissionTier }
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function checkNewBot(body: NewBotBody | null): { ok: true; bot: NewBot } | { ok: false; error: string } {
+  const id = body?.id;
+  const name = body?.name;
+  const description = body?.description ?? undefined;
+  const persona = body?.persona ?? undefined;
+  const tier = body?.tier;
+  if (typeof id !== 'string' || !id || typeof name !== 'string' || !name) return { ok: false, error: 'id and name are required' };
+  if (description !== undefined && typeof description !== 'string') return { ok: false, error: 'description must be text' };
+  if (persona !== undefined && typeof persona !== 'string') return { ok: false, error: 'persona must be text' };
+  if (tier !== undefined && typeof tier !== 'string') return { ok: false, error: 'tier must be text' };
+  if (tier !== undefined && !isPermissionTier(tier)) return { ok: false, error: `Unknown permission tier: ${tier}` };
+  return { ok: true, bot: { id, name, description, persona, tier } };
+}
+
+const NEW_BOT_SETTINGS = ['enabled', 'model', 'memory', 'comms', 'schedules', 'autonomy', 'retention'];
+
+function checkNewBotSettings(manifest: unknown): { ok: true; settings: Partial<BotManifest> } | { ok: false; error: string } {
+  if (manifest === undefined || manifest === null) return { ok: true, settings: {} };
+  if (!isObject(manifest)) return { ok: false, error: 'manifest must be an object' };
+  const settings: Record<string, unknown> = {};
+  for (const key of NEW_BOT_SETTINGS) {
+    if (manifest[key] !== undefined && manifest[key] !== null) settings[key] = manifest[key];
+  }
+  const problem = settingsProblem(settings);
+  if (problem) return { ok: false, error: problem };
+  return { ok: true, settings: settings as Partial<BotManifest> };
+}
+
+app.post('/api/bots', async (c) => {
   if (!botManager) {
     return c.json({ error: 'Bots not available' }, 400);
   }
-  const body = await c.req.json().catch(() => null) as
-    { id?: string; name?: string; description?: string; persona?: string; tier?: string; manifest?: Partial<BotManifest> } | null;
-  if (!body?.id || !body?.name) {
-    return c.json({ error: 'id and name are required' }, 400);
-  }
-  if (body.tier !== undefined && !isPermissionTier(body.tier)) {
-    return c.json({ error: `Unknown permission tier: ${body.tier}` }, 400);
-  }
-  const tierWait = gateTier(c, body.tier, String(body.id));
+  const body = await c.req.json<CreateBotBody>().catch(() => null);
+  const checked = checkNewBot(body);
+  if (!checked.ok) return c.json({ error: checked.error }, 400);
+  const extra = checkNewBotSettings(body?.manifest);
+  if (!extra.ok) return c.json({ error: extra.error }, 400);
+  const { tier, ...bot } = checked.bot;
+  const tierWait = gateTier(c, tier, bot.id);
   if (tierWait) return tierWait;
   try {
-    const manifest = botManager.store.create({
-      id: body.id,
-      name: body.name,
-      description: body.description,
-      persona: body.persona,
-      manifest: body.manifest,
-    });
+    const manifest = botManager.store.create({ ...bot, manifest: extra.settings });
     // Tiers execute (§2.5): the chosen tier writes the full permissions.yaml
     // — tool gate AND path scopes. A tier choice that only flipped the tool
     // gate left bots unable to act.
-    if (body.tier) {
-      botManager.store.writePermissions(manifest.id, tierPermissionsFile(body.tier as PermissionTier));
+    if (tier) {
+      botManager.store.writePermissions(manifest.id, tierPermissionsFile(tier));
     }
     botManager.invalidateRuntime(manifest.id);
     // Routines in the new bot.yaml start now, not at the next restart.
     botManager.reconcileRoutines();
     return c.json({ bot: manifest }, 201);
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Failed to create bot' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Failed to create bot' }, 400);
   }
 });
 
@@ -188,7 +215,7 @@ function broadcastRoster(): void {
   }
 }
 
-app.get('/api/bots/events', (c: any) => {
+app.get('/api/bots/events', (c) => {
   const bm = botManager;
   if (!bm) return c.json({ error: 'Bots not available' }, 400);
   const stream = new ReadableStream({
@@ -270,14 +297,14 @@ app.post('/api/bots/:id/folder/open', async (c: Context) => {
 });
 
 // Fleet-wide inbox, newest first.
-app.get('/api/bots/outputs', async (c: any) => {
+app.get('/api/bots/outputs', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   await botManager.ensureDeliverables();
   return c.json({ outputs: botManager.listDeliverables() });
 });
 
 // ── Tier catalog for the onboarding wizard ──────────────────────────────────
-app.get('/api/bots/tiers', (c: any) => {
+app.get('/api/bots/tiers', (c) => {
   const tiers = Object.entries(PERMISSION_TIERS).map(([id, t]) => ({
     id, label: t.label, description: t.description, deny: t.deny,
   }));
@@ -285,24 +312,24 @@ app.get('/api/bots/tiers', (c: any) => {
 });
 
 // Import a shared bundle (bots start disabled — review before enabling).
-app.post('/api/bots/import', async (c: any) => {
+app.post('/api/bots/import', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
-  const bundle = await c.req.json().catch(() => null) as any;
-  if (!bundle) return c.json({ error: 'Invalid JSON body' }, 400);
+  const bundle = await c.req.json<unknown>().catch(() => null);
+  if (!isObject(bundle)) return c.json({ error: 'Invalid JSON body' }, 400);
   // A bundle brings its own permissions and schedules.
   const importWait = requireOwner(c, { id: 'bots.import', title: 'Import bots (with their own permissions and schedules)' });
   if (importWait) return importWait;
   try {
-    const report = importBotBundle(botManager.store, bundle, c.req.query('overwrite') === '1' ? { overwrite: true } : {});
+    const report = importBotBundle(botManager.store, bundle as unknown as BotBundle, c.req.query('overwrite') === '1' ? { overwrite: true } : {});
     for (const created of report.created) botManager.invalidateRuntime(created);
     return c.json({ report });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Invalid bundle' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Invalid bundle' }, 400);
   }
 });
 
 // Single bot detail (manifest + live state + journal tail)
-app.get('/api/bots/:id', (c: any) => {
+app.get('/api/bots/:id', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   let manifest;
@@ -322,15 +349,15 @@ app.get('/api/bots/:id', (c: any) => {
 });
 
 // Patch config (enable/disable, model, tools, memory, comms, schedules)
-app.patch('/api/bots/:id', async (c: any) => {
+app.patch('/api/bots/:id', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
-  const patch = await c.req.json().catch(() => null) as Partial<BotManifest> | null;
-  if (!patch) return c.json({ error: 'Invalid JSON body' }, 400);
-  if (patch.schedules !== undefined) {
-    const problem = scheduleProblem(patch.schedules);
-    if (problem) return c.json({ error: problem }, 400);
-  }
+  const body = await c.req.json<unknown>().catch(() => null);
+  if (!isObject(body)) return c.json({ error: 'Invalid JSON body' }, 400);
+  if (body.description !== undefined && typeof body.description !== 'string') return c.json({ error: 'description must be text' }, 400);
+  const problem = settingsProblem({ ...body, model: body.model ?? undefined });
+  if (problem) return c.json({ error: problem }, 400);
+  const patch = body as Partial<BotManifest>;
   const previousRoutines = (botManager.store.get(id)?.schedules ?? []).map((r) => r.name);
   try {
     const updated = botManager.store.update(id, m => {
@@ -362,24 +389,29 @@ app.patch('/api/bots/:id', async (c: any) => {
     // until some unrelated roster change happened — the edit looked like it had not been applied.
     broadcastRoster();
     return c.json({ bot: updated });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Failed to update bot' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Failed to update bot' }, 400);
   }
 });
 
+interface MessageBody { message?: unknown; from?: unknown; attachments?: unknown }
+
 // Message a bot (durable enqueue; returns the job id immediately)
-app.post('/api/bots/:id/message', async (c: any) => {
+app.post('/api/bots/:id/message', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
-  const body = await c.req.json().catch(() => null) as
-    { message?: string; from?: string; attachments?: unknown } | null;
+  const body = await c.req.json<MessageBody>().catch(() => null);
+  const text = body?.message ?? '';
+  const from = body?.from ?? undefined;
+  if (typeof text !== 'string') return c.json({ error: 'message must be text' }, 400);
+  if (from !== undefined && typeof from !== 'string') return c.json({ error: 'from must be text' }, 400);
 
   // Bytes on the wire, written before the job exists: the queue stores paths, and a
   // bot turn reads them exactly like a channel attachment.
   const upload = storeInlineAttachments(body?.attachments);
   if (!upload.ok) return c.json({ error: upload.error }, 400);
 
-  const message = body?.message?.trim() ?? '';
+  const message = text.trim();
   if (!message && upload.attachments.length === 0) {
     for (const a of upload.attachments) rmSync(a.path, { force: true });
     return c.json({ error: 'message is required' }, 400);
@@ -388,7 +420,7 @@ app.post('/api/bots/:id/message', async (c: any) => {
   const result = botManager.enqueue(id, {
     trigger: 'api',
     prompt: message,
-    fromBot: body?.from,
+    fromBot: from,
     attachments: upload.attachments.length > 0 ? upload.attachments : undefined,
   });
   if (!result.accepted) {
@@ -410,25 +442,25 @@ app.post('/api/bots/:id/message', async (c: any) => {
 });
 
 // Inbox (pending bot-to-bot mail)
-app.get('/api/bots/:id/inbox', (c: any) => {
+app.get('/api/bots/:id/inbox', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   return c.json({ inbox: botManager.peekMailbox(c.req.param('id')) });
 });
 
 // Run journal
-app.get('/api/bots/:id/journal', (c: any) => {
+app.get('/api/bots/:id/journal', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const limit = parseInt(c.req.query('limit') ?? '20', 10);
   return c.json({ journal: botManager.getJournal(c.req.param('id'), limit) });
 });
 
 // Dead-letter queue + replay
-app.get('/api/bots/:id/dlq', (c: any) => {
+app.get('/api/bots/:id/dlq', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   return c.json({ dlq: botManager.getDlq(c.req.param('id')) });
 });
 
-app.post('/api/bots/:id/replay/:jobId', (c: any) => {
+app.post('/api/bots/:id/replay/:jobId', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const result = botManager.replayDlq(c.req.param('id'), c.req.param('jobId'));
   if (!result.accepted) return c.json(result, 404);
@@ -436,39 +468,39 @@ app.post('/api/bots/:id/replay/:jobId', (c: any) => {
 });
 
 // Enable/disable/stop/start controls
-app.post('/api/bots/:id/enable', (c: any) => {
+app.post('/api/bots/:id/enable', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   try {
     botManager.setEnabled(c.req.param('id'), true);
     return c.json({ ok: true });
-  } catch (err: any) {
-    return c.json({ error: err?.message }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message }, 400);
   }
 });
 
-app.post('/api/bots/:id/disable', (c: any) => {
+app.post('/api/bots/:id/disable', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   try {
     botManager.setEnabled(c.req.param('id'), false);
     return c.json({ ok: true });
-  } catch (err: any) {
-    return c.json({ error: err?.message }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message }, 400);
   }
 });
 
-app.post('/api/bots/:id/stop', async (c: any) => {
+app.post('/api/bots/:id/stop', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const result = await botManager.stop(c.req.param('id'));
   return c.json({ ok: true, halted: result.halted, heldJobs: result.heldJobs, message: haltedMessage(result) });
 });
 
-app.post('/api/bots/:id/start', (c: any) => {
+app.post('/api/bots/:id/start', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   try {
     const result = botManager.start(c.req.param('id'));
     return c.json({ ok: true, resumed: result.resumed, message: result.resumed > 0 ? `Resumed ${result.resumed} held job(s)` : 'Nothing held — bot is ready' });
-  } catch (err: any) {
-    return c.json({ error: err?.message }, 404);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message }, 404);
   }
 });
 
@@ -476,7 +508,7 @@ app.post('/api/bots/:id/start', (c: any) => {
 // promote → lead; auto-build the matched crew detached with live roster
 // broadcasts (30-90s of LLM proposal — the dashboard shows crew cards the
 // moment each is created).
-app.post('/api/bots/:id/promote', (c: any) => {
+app.post('/api/bots/:id/promote', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   if (!botManager.store.exists(id)) return c.json({ error: 'Bot not found' }, 404);
@@ -486,7 +518,7 @@ app.post('/api/bots/:id/promote', (c: any) => {
   return c.json({ ok: true, message: 'Bot is now a fleet lead — it can add/retire crew itself (bot_spawn), or you add specialists from its Ops panel.' });
 });
 
-app.post('/api/bots/:id/autocrew', (c: any) => {
+app.post('/api/bots/:id/autocrew', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   if (!botManager.store.exists(id)) return c.json({ error: 'Bot not found' }, 404);
@@ -505,17 +537,21 @@ app.post('/api/bots/:id/autocrew', (c: any) => {
   return c.json({ accepted: true, status: 'building' }, 202);
 });
 
+interface RunBody { routine?: unknown }
+
 // Fire a routine now (body { routine }) or send a bare wake turn
-app.post('/api/bots/:id/run', async (c: any) => {
+app.post('/api/bots/:id/run', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
-  const body = await c.req.json().catch(() => null) as { routine?: string } | null;
-  const result = botManager.runNow(c.req.param('id'), body?.routine);
+  const body = await c.req.json<RunBody>().catch(() => null);
+  const routine = body?.routine ?? undefined;
+  if (routine !== undefined && typeof routine !== 'string') return c.json({ error: 'routine must be text' }, 400);
+  const result = botManager.runNow(c.req.param('id'), routine);
   if (!result.accepted) return c.json(result, result.reasonCode === 'routine_unknown' ? 404 : 409);
   return c.json({ ...result, status: 'accepted' }, 202);
 });
 
 // Fleet views: crew roster of a lead + add-crew
-app.get('/api/bots/:id/crew', (c: any) => {
+app.get('/api/bots/:id/crew', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   if (!botManager.store.isLead(id)) return c.json({ error: 'Not a fleet lead' }, 400);
@@ -526,35 +562,33 @@ app.get('/api/bots/:id/crew', (c: any) => {
   });
 });
 
-app.post('/api/bots/:id/crew', async (c: any) => {
+app.post('/api/bots/:id/crew', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
-  const body = await c.req.json().catch(() => null) as { id?: string; name?: string; description?: string; persona?: string; tier?: string } | null;
-  if (!body?.id || !body?.name) return c.json({ error: 'id and name are required' }, 400);
-  if (body.tier !== undefined && !isPermissionTier(body.tier)) {
-    return c.json({ error: `Unknown permission tier: ${body.tier}` }, 400);
-  }
-  const tierWait = gateTier(c, body.tier, String(body.id));
+  const checked = checkNewBot(await c.req.json<NewBotBody>().catch(() => null));
+  if (!checked.ok) return c.json({ error: checked.error }, 400);
+  const { tier, ...bot } = checked.bot;
+  const tierWait = gateTier(c, tier, bot.id);
   if (tierWait) return tierWait;
-  const result = botManager.addCrew(id, { id: body.id, name: body.name, description: body.description, persona: body.persona });
+  const result = botManager.addCrew(id, bot);
   if (!result.ok) return c.json({ error: result.error }, 400);
   // A tier choice overrides the crew's verbatim lead inheritance (§2.5:
   // inherit-unless-edited — an explicit tier IS an edit).
-  if (body.tier) {
-    botManager.store.writePermissions(result.manifest.id, tierPermissionsFile(body.tier as PermissionTier));
+  if (tier) {
+    botManager.store.writePermissions(result.manifest.id, tierPermissionsFile(tier));
   }
   return c.json({ bot: result.manifest }, 201);
 });
 
 // Persona (character file) — read + write
-app.get('/api/bots/:id/persona', (c: any) => {
+app.get('/api/bots/:id/persona', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   if (!botManager.store.exists(id)) return c.json({ error: 'Bot not found' }, 404);
   return c.json({ persona: botManager.store.readPersona(id) });
 });
 
-app.put('/api/bots/:id/persona', async (c: any) => {
+app.put('/api/bots/:id/persona', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const body = await c.req.json().catch(() => null) as { persona?: string } | null;
   if (typeof body?.persona !== 'string' || !body.persona.trim()) {
@@ -564,8 +598,8 @@ app.put('/api/bots/:id/persona', async (c: any) => {
     botManager.store.writePersona(c.req.param('id'), body.persona);
     botManager.invalidateRuntime(c.req.param('id'));
     return c.json({ ok: true });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Bot not found' }, 404);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Bot not found' }, 404);
   }
 });
 
@@ -574,7 +608,7 @@ app.put('/api/bots/:id/persona', async (c: any) => {
 // deleting the bot deletes its face. Clients that get no avatar draw a
 // monogram from the id; `hasAvatar` in the roster tells them which without a
 // probe per bot.
-app.get('/api/bots/:id/avatar', (c: any) => {
+app.get('/api/bots/:id/avatar', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   if (!botManager.store.exists(id)) return c.json({ error: 'Bot not found' }, 404);
@@ -598,7 +632,7 @@ app.get('/api/bots/:id/avatar', (c: any) => {
   });
 });
 
-app.put('/api/bots/:id/avatar', async (c: any) => {
+app.put('/api/bots/:id/avatar', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   if (!botManager.store.exists(id)) return c.json({ error: 'Bot not found' }, 404);
@@ -611,12 +645,12 @@ app.put('/api/bots/:id/avatar', async (c: any) => {
     // changed without another request.
     broadcastRoster();
     return c.json({ ok: true, mime: avatar.mime, bytes: avatar.bytes.length });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Could not store the avatar' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Could not store the avatar' }, 400);
   }
 });
 
-app.delete('/api/bots/:id/avatar', (c: any) => {
+app.delete('/api/bots/:id/avatar', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   if (!botManager.store.exists(id)) return c.json({ error: 'Bot not found' }, 404);
@@ -629,42 +663,47 @@ app.delete('/api/bots/:id/avatar', (c: any) => {
 // shell lists). PUT with a tier applies the tier wholesale; PUT with a
 // full document is the "custom" path. Fleet inheritance: a crew bot shows
 // its inherited file; writing creates its own explicit copy.
-app.get('/api/bots/:id/permissions', (c: any) => {
+app.get('/api/bots/:id/permissions', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   if (!botManager.store.exists(id)) return c.json({ error: 'Bot not found' }, 404);
   return c.json({ permissions: botManager.store.readPermissions(id) });
 });
 
-app.put('/api/bots/:id/permissions', async (c: any) => {
+interface PermissionsBody { tier?: unknown; permissions?: unknown }
+
+app.put('/api/bots/:id/permissions', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   if (!botManager.store.exists(id)) return c.json({ error: 'Bot not found' }, 404);
-  const body = await c.req.json().catch(() => null) as { tier?: string; permissions?: any } | null;
-  const permWait = body?.permissions !== undefined
-    ? requireOwner(c, { id: `bots.permissions:${c.req.param('id')}`, title: `Rewrite the permissions of the bot “${c.req.param('id')}”` })
-    : gateTier(c, body?.tier, c.req.param('id'));
-  if (permWait) return permWait;
+  const body = await c.req.json<PermissionsBody>().catch(() => null);
   if (!body) return c.json({ error: 'Invalid JSON body' }, 400);
+  const { tier, permissions } = body;
+  if (tier !== undefined && typeof tier !== 'string') return c.json({ error: 'tier must be text' }, 400);
+  if (tier !== undefined && !isPermissionTier(tier)) return c.json({ error: `Unknown permission tier: ${tier}` }, 400);
+  if (permissions !== undefined && !isObject(permissions)) return c.json({ error: 'permissions must be an object' }, 400);
+  const permWait = permissions !== undefined
+    ? requireOwner(c, { id: `bots.permissions:${c.req.param('id')}`, title: `Rewrite the permissions of the bot “${c.req.param('id')}”` })
+    : gateTier(c, tier, c.req.param('id'));
+  if (permWait) return permWait;
   try {
-    if (body.tier !== undefined) {
-      if (!isPermissionTier(body.tier)) return c.json({ error: `Unknown permission tier: ${body.tier}` }, 400);
-      botManager.store.writePermissions(id, tierPermissionsFile(body.tier as PermissionTier));
-    } else if (body.permissions !== undefined) {
-      botManager.store.writePermissions(id, body.permissions);
+    if (tier !== undefined) {
+      botManager.store.writePermissions(id, tierPermissionsFile(tier));
+    } else if (permissions !== undefined) {
+      botManager.store.writePermissions(id, permissions as BotPermissionsFile);
     } else {
       return c.json({ error: 'Supply tier or permissions' }, 400);
     }
     botManager.invalidateRuntime(id);
     return c.json({ permissions: botManager.store.readPermissions(id) });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Invalid permissions document' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Invalid permissions document' }, 400);
   }
 });
 
 // Shareable bundle (identity + persona + permissions + skills; a lead's
 // bundle carries its whole crew). Delivered as an attachment download.
-app.get('/api/bots/:id/bundle', (c: any) => {
+app.get('/api/bots/:id/bundle', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   try {
@@ -676,8 +715,8 @@ app.get('/api/bots/:id/bundle', (c: any) => {
         'Content-Disposition': `attachment; filename="${id}-bundle.json"`,
       },
     });
-  } catch (err: any) {
-    return c.json({ error: err?.message ?? 'Failed to build bundle' }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message ?? 'Failed to build bundle' }, 400);
   }
 });
 
@@ -730,7 +769,7 @@ app.get('/api/bots/:id/runs/:runId', (c: Context) => {
 });
 
 // This bot's deliverables
-app.get('/api/bots/:id/outputs', async (c: any) => {
+app.get('/api/bots/:id/outputs', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   await botManager.ensureDeliverables();
   if (!botManager.store.exists(c.req.param('id'))) return c.json({ error: 'Bot not found' }, 404);
@@ -738,7 +777,7 @@ app.get('/api/bots/:id/outputs', async (c: any) => {
 });
 
 // Text preview of a deliverable (≤64KB)
-app.get('/api/bots/:id/outputs/:name/preview', async (c: any) => {
+app.get('/api/bots/:id/outputs/:name/preview', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   await botManager.ensureDeliverables();
   const result = botManager.readDeliverable(c.req.param('id'), c.req.param('name'));
@@ -747,7 +786,7 @@ app.get('/api/bots/:id/outputs/:name/preview', async (c: any) => {
 });
 
 // Byte-exact download of a deliverable (content-type guessed from ext).
-app.get('/api/bots/:id/outputs/:name/download', async (c: any) => {
+app.get('/api/bots/:id/outputs/:name/download', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   await botManager.ensureDeliverables();
   const id = c.req.param('id');
@@ -770,7 +809,7 @@ app.get('/api/bots/:id/outputs/:name/download', async (c: any) => {
 });
 
 // Owner curation: remove a deliverable
-app.delete('/api/bots/:id/outputs/:name', async (c: any) => {
+app.delete('/api/bots/:id/outputs/:name', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   await botManager.ensureDeliverables();
   const result = botManager.deleteDeliverable(c.req.param('id'), c.req.param('name'));
@@ -784,13 +823,13 @@ function haltedMessage(result: { halted: boolean; heldJobs: number }): string {
 }
 
 // Storage view
-app.get('/api/bots-storage', (c: any) => {
+app.get('/api/bots-storage', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   return c.json({ usage: botManager.getStorage(), queue: botManager.queue.counts() });
 });
 
 // Delete a bot entirely (profile dir removed)
-app.delete('/api/bots/:id', (c: any) => {
+app.delete('/api/bots/:id', (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   try {
@@ -798,15 +837,15 @@ app.delete('/api/bots/:id', (c: any) => {
     botManager.store.delete(id);
     botManager.invalidateRuntime(id);
     return c.json({ ok: true });
-  } catch (err: any) {
-    return c.json({ error: err?.message }, 400);
+  } catch (err) {
+    return c.json({ error: (err as Error)?.message }, 400);
   }
 });
 
 // Generic webhook ingress: validate → dedupe → durable enqueue, ack fast
 // (BOTS-ARCHITECTURE §2.3). Callers: external systems pushing events into a
 // bot (e.g. an RSS monitor or CI pipeline waking the researcher bot).
-app.post('/api/bots/:id/hooks/:hook', async (c: any) => {
+app.post('/api/bots/:id/hooks/:hook', async (c) => {
   if (!botManager) return c.json({ error: 'Bots not available' }, 400);
   const id = c.req.param('id');
   // Auth: shared secret header when configured (webhook callers have no
@@ -819,9 +858,9 @@ app.post('/api/bots/:id/hooks/:hook', async (c: any) => {
   }
   let text: string;
   if (contentTypeIsJson(c.req.header('content-type'))) {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json<unknown>().catch(() => null);
     if (!body) return c.json({ error: 'Invalid JSON body' }, 400);
-    text = typeof body.text === 'string' ? body.text : JSON.stringify(body);
+    text = isObject(body) && typeof body.text === 'string' ? body.text : JSON.stringify(body);
   } else {
     text = await c.req.text();
   }
@@ -849,6 +888,14 @@ const MIME_BY_EXT: Record<string, string> = {
 };
 
 export default app;
+
+function settingsProblem(settings: Record<string, unknown>): string | null {
+  if (settings.enabled !== undefined && typeof settings.enabled !== 'boolean') return 'enabled must be true or false';
+  for (const key of ['model', 'tools', 'memory', 'comms', 'autonomy', 'retention']) {
+    if (settings[key] !== undefined && !isObject(settings[key])) return `${key} must be an object`;
+  }
+  return settings.schedules === undefined ? null : scheduleProblem(settings.schedules);
+}
 
 /** What's wrong with an edited schedule list, or null. Each routine: a name, a valid cron, a prompt. */
 function scheduleProblem(schedules: unknown): string | null {

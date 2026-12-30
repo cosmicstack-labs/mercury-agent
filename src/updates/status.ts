@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fetchLatestVersion } from '../cli/latest-version.js';
-import { fetchLatestFromRegistry } from '../cli/update-notice.js';
+import { fetchLatestFromRegistry, updateCheckDisabled } from '../cli/update-notice.js';
 import { detectInstall, NPM_PACKAGE, type InstallInfo } from './install-kind.js';
 import { compareVersions, getManifest, latestFor, messagesFor, readManifestCache, requiredFor, MANIFEST_TTL_MS, type ManifestCache, type ManifestMessage, type MinimumVersion } from './manifest.js';
 import { blockedFor, justUpdated, markJustUpdatedSeen, readJob, updatesHome, type UpdateJob } from './server-updater.js';
@@ -50,6 +50,8 @@ function readFallback(): Fallback | null {
 async function fallbackLatest(install: InstallInfo, force: boolean, now: number): Promise<Fallback> {
   const cached = readFallback();
   if (cached && !force && now - cached.checkedAt < MANIFEST_TTL_MS) return cached;
+  // MERCURY_NO_UPDATE_CHECK: only an explicit check goes to the network.
+  if (!force && updateCheckDisabled()) return cached ?? { version: null, checkedAt: now };
   const version = install.kind === 'npm' && install.channel === 'stable'
     ? await fetchLatestFromRegistry(NPM_PACKAGE)
     : await fetchLatestVersion(install.channel);
@@ -77,7 +79,9 @@ export async function serverUpdateStatus(opts: StatusOptions): Promise<ServerUpd
   // A stale cache answers now and refreshes behind; only a first-ever check waits.
   let cache: ManifestCache = readManifestCache();
   const stale = cache.checkedAt === null || now - cache.checkedAt >= MANIFEST_TTL_MS;
-  if (opts.force || cache.checkedAt === null) {
+  if (!opts.force && updateCheckDisabled()) {
+    // MERCURY_NO_UPDATE_CHECK: answer from what is cached, never fetch on our own.
+  } else if (opts.force || cache.checkedAt === null) {
     cache = await getManifest({ force: opts.force });
   } else if (stale && !refreshing) {
     refreshing = getManifest().finally(() => { refreshing = null; });
