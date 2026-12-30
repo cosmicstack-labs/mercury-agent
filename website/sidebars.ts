@@ -97,6 +97,7 @@ const sidebars: SidebarsConfig = {
       collapsed: false,
       items: [
         'releases/releases',
+        'releases/1.5.8',
         'releases/1.5.7',
         'releases/1.5.5',
         'releases/1.5.4',
@@ -125,6 +126,7 @@ const sidebars: SidebarsConfig = {
       collapsed: false,
       items: [
         'cloud/mercury-cloud',
+        'cloud/hosted-agents',
       ],
     },
   ],
