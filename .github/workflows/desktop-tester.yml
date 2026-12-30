@@ -25,8 +25,8 @@ jobs:
     # 22.04's older glibc keeps the build running on newer Ubuntu too.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -52,7 +52,7 @@ jobs:
         working-directory: apps/desktop
         env:
           MERCURY_RUNTIME_TAG: mercury-dev-latest
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mercury-desktop-linux-x64
           path: |
