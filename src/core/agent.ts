@@ -23,7 +23,9 @@ import { ownerTasks, ownerTaskSettledText, ownerTaskText, parseOwnerTaskReply } 
 import { reachService } from '../reach/service.js';
 import { approvalAnsweredText, approvalRequestText, isOwnerSender, newLocationText, parseApprovalReply } from '../security/approval-messages.js';
 import { audit } from '../security/audit.js';
-import { loadPermissionMode } from '../capabilities/permission-mode-store.js';
+import { loadPermissionMode, type SavedPermissionMode } from '../capabilities/permission-mode-store.js';
+import { outputTokenCeiling, outputTokensForCall } from './output-tokens.js';
+import { contextBudgetTokens } from './payload-policy.js';
 import { setApprovalRoutes } from '../web/owner-gate.js';
 import { onDeviceNewLocation } from '../web/middleware.js';
 import { artifactKindLabel, artifactRef, formatBytes } from '../artifacts/ref.js';
@@ -109,7 +111,7 @@ import { summarizeSilentTurn, type TurnAction } from './silent-turn.js';
 import { classifyStreamCompletion, isLengthTruncation, truncationContinuationPrompt, toolTruncationContinuationPrompt } from './stream-completion.js';
 import { MAX_EXECUTE_CONTINUATIONS, MAX_VERIFICATION_CONTINUATIONS, executeContinuationPrompt, shouldForceExecuteContinuation, isFailedToolResult, shouldRequireVerification, isVerificationOutputOk, verificationPrompt, responseAsksUser, EXECUTE_MUTATING_TOOLS, VERIFICATION_COMMAND_PATTERN, wakeUpPrompt, chatNeedsCheck, chatCheckPrompt } from './execute-guard.js';
 import { classifyTurnEnd, stepsExhaustedPrompt, STEPS_PAUSED_BANNER, WORK_NOT_STARTED_BANNER, VERIFICATION_FAILED_BANNER, type LoopEndCause } from './completion-verdict.js';
-import { HISTORY_TOKEN_BUDGET, HISTORY_TOKEN_BUDGET_SAVER, TOOL_TRACE_KIND, selectHistoryWindow, buildModelHistory, withReasoningParts, formatToolTrace, formatToolTraceLine, summarizeToolArgs, summarizeToolResult, detectRepetitionLoop } from './context-window.js';
+import { HISTORY_TOKEN_BUDGET, HISTORY_TOKEN_BUDGET_SAVER, TOOL_TRACE_KIND, historyBudgetForWindow, selectHistoryWindow, buildModelHistory, withReasoningParts, formatToolTrace, formatToolTraceLine, summarizeToolArgs, summarizeToolResult, detectRepetitionLoop } from './context-window.js';
 import { buildSystemPrompt as assembleSystemPrompt, buildSystemPromptParts, budgetContext, type SystemPromptInputs } from './system-prompt.js';
 import { buildStatusVerbPrompt, parseStatusVerbs, shouldRefreshStatusVerbs } from './status-verbs.js';
 import { verbPoolFor } from '../ui/status-word.js';
@@ -838,6 +840,16 @@ export class Agent {
    * them here too would fire every cron twice and replay work twice.
    */
   terminalOnly = false;
+  /** Step budget per model call (MERCURY_MAX_STEPS, or `mercury run --max-steps`). */
+  maxSteps: number = MAX_STEPS;
+  /**
+   * The permission mode for this process only (`mercury run --permissions`,
+   * ADR-056), used instead of the saved one. Never written to
+   * permission-mode.json.
+   */
+  permissionModeOverride: SavedPermissionMode | null = null;
+  /** One-shot run with no one to answer a choice (`mercury run`): the research-mode offer is skipped. */
+  headless = false;
   pendingPersonaFor: string | null = null;
   /** The chat whose next message is the persona (Telegram/web/Discord — channels without a bot thread). */
   pendingPersonaChannelId: string | null = null;
@@ -868,7 +880,7 @@ export class Agent {
   private statusVerbsInFlight = false;
   private statusVerbsDisabled = false;
   sessionSyncEnabled = false;
-  private readonly workLedger: WorkLedger;
+  private workLedger: WorkLedger;
   private outboxRetryTimer: ReturnType<typeof setInterval> | null = null;
   private replayingOutbox = false;
   /** "About {owner}" / "How to work with {owner}", recomputed only when the beliefs change (keeps the prompt prefix cacheable). */
@@ -1310,7 +1322,7 @@ export class Agent {
     // decides whether the owner actually wants a research article. An
     // instruction ("do X with the latest file") or a quick question never
     // gets the prompt, and a failed or slow check means no prompt.
-    if (isUserMessage && !inMercuryCode && !this.researchMode.isActive() && looksResearchy(trimmed)) {
+    if (isUserMessage && !inMercuryCode && !this.headless && !this.researchMode.isActive() && looksResearchy(trimmed)) {
       void this.wantsResearch(trimmed).then((wanted) => {
         if (!wanted) {
           this.routeIncoming(msg, workKey, trimmed, isUserMessage, inMercuryCode, promptChannel);
@@ -1879,7 +1891,7 @@ export class Agent {
 
   /** Auto mode applies to the calling turn: the owner's own surface, with Auto saved (ADR-053). */
   private inAutoMode(): boolean {
-    if (loadPermissionMode() !== 'auto') return false;
+    if ((this.permissionModeOverride ?? loadPermissionMode()) !== 'auto') return false;
     const p = this.capabilities.permissions;
     const channelType = p.getCurrentChannelType();
     return (channelType === 'cli' || channelType === 'web') && p.getCurrentSenderRole() !== 'member';
@@ -2819,7 +2831,7 @@ export class Agent {
       const handoffHint = elapsedMs >= LONG_TASK_HANDOFF_SUGGEST_MS
         ? '\nUse /bg current to move to background.'
         : '';
-      const stepBudget = this.saverMode.adjustMaxSteps(MAX_STEPS) * this.researchMode.getMaxStepsMultiplier();
+      const stepBudget = this.saverMode.adjustMaxSteps(this.maxSteps) * this.researchMode.getMaxStepsMultiplier();
       const stepInfo = this.completedStepCount > 0
         ? ` · step ${this.completedStepCount}/${stepBudget}`
         : '';
@@ -3201,7 +3213,7 @@ export class Agent {
       allowSystemInMessages: true,
       messages: this.withCachedSystem(opts.systemPrompt, opts.messages, opts.volatileSystem),
       ...opts.toolDiscovery.request(undefined, { forceFirstTool: opts.forceFirstTool }),
-      maxOutputTokens: opts.maxOutputTokens,
+      maxOutputTokens: this.outputTokensFor(opts.provider, opts.maxOutputTokens),
       stopWhen: stepCountIs(opts.maxSteps),
       // Live tool-step UI during continuation rounds: forced/verification
       // rounds land file writes, and the user must SEE which file is being
@@ -3591,6 +3603,20 @@ export class Agent {
     logger.info('Mercury is sleeping');
   }
 
+  /**
+   * Keep durable work in `ledger` instead of ~/.mercury/work-ledger.json. A
+   * one-shot `mercury run` beside a running daemon uses its own, so neither
+   * process overwrites the other's entries or resumes the other's work.
+   */
+  useWorkLedger(ledger: WorkLedger): void {
+    this.workLedger = ledger;
+  }
+
+  /** Output tokens one call to `provider` asks for (ADR-056). */
+  private outputTokensFor(provider: { getMaxOutputTokens(): number | undefined; configuredMaxOutputTokens?(): number | undefined }, ceiling: number): number {
+    return outputTokensForCall(ceiling, provider, this.config.modelLimits?.maxOutputTokens);
+  }
+
   private async replayUndeliveredResponses(): Promise<void> {
     if (this.replayingOutbox) return;
     this.replayingOutbox = true;
@@ -3803,7 +3829,7 @@ export class Agent {
     let cwdBeforeChatFolder: string | null = null;
     // Research switched on for this chat: this message is the run.
     const researchRun = !isSlashCommand && msg.channelType !== 'internal' && this.researchMode.armedForSession(msg.channelId)
-      ? this.researchMode.beginRun(msg.channelId, msg.content, this.saverMode.adjustMaxSteps(MAX_STEPS) * 3)
+      ? this.researchMode.beginRun(msg.channelId, msg.content, this.saverMode.adjustMaxSteps(this.maxSteps) * 3)
       : null;
     if (researchRun) this.emitResearch(msg, researchRun);
     // How the turn ended, for the plan it leaves behind (settlePlan).
@@ -4062,7 +4088,7 @@ export class Agent {
       // wrote instead of starting blind.
       const recentMemory = selectHistoryWindow(
         activeSession.messages,
-        this.saverMode.isActive() ? HISTORY_TOKEN_BUDGET_SAVER : HISTORY_TOKEN_BUDGET,
+        historyBudgetForWindow(this.saverMode.isActive() ? HISTORY_TOKEN_BUDGET_SAVER : HISTORY_TOKEN_BUDGET, this.config.modelLimits?.contextWindow),
       );
 
       const history = buildModelHistory(recentMemory);
@@ -4137,6 +4163,7 @@ export class Agent {
       const toolDiscovery = new ToolDiscovery(
         () => this.programmingMode.isPlan() ? this.capabilities.getPlanTools() : this.capabilities.getTools(),
         this.config.toolDiscovery?.enabled === true,
+        contextBudgetTokens(this.config.modelLimits?.contextWindow, this.config.modelLimits?.maxOutputTokens),
       );
 
       const providerContextId = msg.sessionId ?? (typeof msg.metadata?.sessionId === 'string' ? msg.metadata.sessionId : msg.channelId);
@@ -4375,8 +4402,9 @@ export class Agent {
 
       // Saver-mode-aware request limits. When saver is off these resolve to
       // the original constants (byte-identical to pre-saver behavior).
-      let effectiveMaxOutputTokens = this.saverMode.adjustMaxOutputTokens(MODEL_OUTPUT_TOKEN_LIMIT);
-      const effectiveMaxSteps = this.saverMode.adjustMaxSteps(MAX_STEPS) * this.researchMode.getMaxStepsMultiplier();
+      // MAX_OUTPUT_TOKENS / CONTEXT_WINDOW (ADR-056) replace Mercury's default request size.
+      let effectiveMaxOutputTokens = this.saverMode.adjustMaxOutputTokens(outputTokenCeiling(this.config.modelLimits, MODEL_OUTPUT_TOKEN_LIMIT));
+      const effectiveMaxSteps = this.saverMode.adjustMaxSteps(this.maxSteps) * this.researchMode.getMaxStepsMultiplier();
       const saverWasActive = this.saverMode.isActive();
 
       const providersForAttempt = [...fallbackIterator];
@@ -4757,9 +4785,9 @@ export class Agent {
           );
           // Per-provider output ceiling: a 32K request is rejected outright by
           // providers with smaller limits and burned a halve-and-retry round.
-          const providerMaxOutputTokens = Math.min(effectiveMaxOutputTokens, provider.getMaxOutputTokens() ?? Infinity);
+          const providerMaxOutputTokens = this.outputTokensFor(provider, effectiveMaxOutputTokens);
 
-          logger.info({ provider: provider.name, model: provider.getModel(), steps: MAX_STEPS, stream: canStream }, 'Generating agentic response');
+          logger.info({ provider: provider.name, model: provider.getModel(), steps: this.maxSteps, stream: canStream }, 'Generating agentic response');
 
           // Ensure Mercury Cloud token is fresh before getting model instance
           if ('ensureFreshToken' in provider && typeof (provider as any).ensureFreshToken === 'function') {
@@ -4905,7 +4933,7 @@ export class Agent {
                         : truncationContinuationPrompt(msg.content) },
                     ], volatileSystem),
                     ...toolDiscovery.request(),
-                    maxOutputTokens: effectiveMaxOutputTokens,
+                    maxOutputTokens: this.outputTokensFor(provider, effectiveMaxOutputTokens),
                     // FULL budget: a one-step round can only read files — the
                     // model could never reach the write, which is exactly the
                     // 'drops in the middle' loop.
@@ -5318,7 +5346,7 @@ export class Agent {
             allowSystemInMessages: true,
             messages: this.withCachedSystem(systemPrompt, messages, volatileSystem),
             ...toolDiscovery.request(undefined, { forceFirstTool: true, firstStepTools: FORCED_ACTION_TOOLS }),
-            maxOutputTokens: effectiveMaxOutputTokens,
+            maxOutputTokens: this.outputTokensFor(guardProvider, effectiveMaxOutputTokens),
             stopWhen: stepCountIs(effectiveMaxSteps),
             // Mechanical enforcement, not a polite nudge: the first step of
             // this round MUST contain a tool call. Text nudges alone let

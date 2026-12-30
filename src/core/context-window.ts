@@ -25,6 +25,15 @@ export const TOOL_TRACE_LINE_CHARS = 160;
 
 export const estimateTokens = (text: string): number => Math.ceil((text?.length ?? 0) / 4);
 
+/**
+ * History budget for a model with `contextWindow` tokens (CONTEXT_WINDOW,
+ * ADR-056): the usual budget, but never more than a sixth of a small window.
+ */
+export function historyBudgetForWindow(budget: number, contextWindow: number | undefined): number {
+  if (!contextWindow || contextWindow <= 0) return budget;
+  return Math.max(500, Math.min(budget, Math.floor(contextWindow / 6)));
+}
+
 // Keep the stored format compatible with existing sessions and transcript
 // readers. It must not reach the model as an example of an assistant reply.
 const TOOL_TRACE_HEADER = '[Tool activity in my previous turn]';
