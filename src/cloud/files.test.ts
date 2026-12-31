@@ -106,7 +106,7 @@ describe('Sending a file Cloud asks for (file.read)', () => {
     expect(sent[0].payload).toMatchObject({ requestId: 'r1', name: 'clip.mp4', mimeType: 'video/mp4', size: data.length });
     expect(sent[1].payload.name).toBeUndefined();
     expect(Buffer.concat(sent.map((m) => Buffer.from(m.payload.data as string, 'base64')))).toEqual(data);
-  });
+  }, 20_000); // writes and reads half a megabyte on disk; the 5s default is too tight when CI runs the other files beside it
 
   it('answers not_found for an id it never shared or a file that is gone', async () => {
     const path = fileIn('gone.png', Buffer.from('x'));
