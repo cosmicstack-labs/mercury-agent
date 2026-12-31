@@ -434,7 +434,7 @@ export class TelegramChannel extends BaseChannel {
       logger.info({ targetId }, 'Telegram send: skipping empty message');
       return;
     }
-    const html = mdToTelegram(fullContent);
+    const html = mdToTelegram(fullContent, Infinity);
     const chunks = this.splitMessage(html, MAX_MESSAGE_LENGTH);
 
     for (const chatId of chatIds) {
@@ -524,12 +524,14 @@ export class TelegramChannel extends BaseChannel {
 
     this.deleteStatusMessage(targetId);
 
-    const html = mdToTelegram(full);
+    const chunks = this.splitMessage(mdToTelegram(full, Infinity), MAX_MESSAGE_LENGTH);
     for (const chatId of chatIds) {
-      try {
-        await this.bot.api.sendMessage(chatId, html, { parse_mode: 'HTML' });
-      } catch (err: any) {
-        await this.bot.api.sendMessage(chatId, this.stripHtml(html)).catch((e: any) => logger.warn({ e }, "telegram html send failed"));
+      for (const chunk of chunks) {
+        try {
+          await this.bot.api.sendMessage(chatId, chunk, { parse_mode: 'HTML' });
+        } catch (err: any) {
+          await this.bot.api.sendMessage(chatId, this.stripHtml(chunk)).catch((e: any) => logger.warn({ e }, "telegram html send failed"));
+        }
       }
     }
     return full;

@@ -468,7 +468,7 @@ export class DiscordChannel extends BaseChannel {
       return;
     }
 
-    const discordContent = mdToDiscord(fullContent);
+    const discordContent = mdToDiscord(fullContent, Infinity);
     const chunks = this.splitMessage(discordContent, MAX_MESSAGE_LENGTH);
 
     for (const chunk of chunks) {
@@ -532,7 +532,7 @@ export class DiscordChannel extends BaseChannel {
       for await (const chunk of content) {
         full += chunk;
       }
-      const discordContent = mdToDiscord(full);
+      const discordContent = mdToDiscord(full, Infinity);
       const chunks = this.splitMessage(discordContent, MAX_MESSAGE_LENGTH);
       for (const chunk of chunks) {
         try {
@@ -582,7 +582,7 @@ export class DiscordChannel extends BaseChannel {
       }
 
       if (streamMsg) {
-        const finalContent = mdToDiscord(full);
+        const finalContent = mdToDiscord(full, Infinity);
         const chunks = this.splitMessage(finalContent, MAX_MESSAGE_LENGTH);
         if (chunks.length <= 1) {
           try {
@@ -605,7 +605,7 @@ export class DiscordChannel extends BaseChannel {
           }
         }
       } else if (full.trim()) {
-        const discordContent = mdToDiscord(full);
+        const discordContent = mdToDiscord(full, Infinity);
         const chunks = this.splitMessage(discordContent, MAX_MESSAGE_LENGTH);
         for (const chunk of chunks) {
           try {
