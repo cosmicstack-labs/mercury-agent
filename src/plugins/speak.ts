@@ -16,7 +16,7 @@ const DEEPGRAM_MAX_CHARS = 2000;
 
 const OPENAI_VOICE = 'coral';
 const DEEPGRAM_MODEL = 'aura-2-thalia-en';
-const ELEVENLABS_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
+const ELEVENLABS_VOICE = '6WwXjDDEMyNmFG95zycZ';
 const ELEVENLABS_MODEL = 'eleven_flash_v2_5';
 const GEMINI_VOICE = 'Kore';
 /** Speaking models, newest first; the next is tried when one isn't offered or is busy. */
