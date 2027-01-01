@@ -306,6 +306,36 @@ describe('fetchProviderModelCatalog', () => {
     expect(catalog.models).toEqual(['zai-org/GLM-5.3-Flash']);
   });
 
+  it('keeps the Infron vendor prefix and only offers active chat completions models', async () => {
+    const chat = { category_type: 'LLM', supported_endpoint_types: ['openai'] };
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({
+      data: [
+        { ...chat, id: 'google/gemma-4-31b-it' },
+        { ...chat, id: 'openai/gpt-4o-mini' },
+        { ...chat, id: 'vendor/other', supported_endpoint_types: ['openai-response'] },
+        { ...chat, id: 'vendor/media', category_type: 'VIDEO' },
+        { ...chat, id: 'vendor/old', deprecated: true },
+        { ...chat, id: 'vendor/listed', is_display_only: true },
+        { id: 'vendor/incomplete' },
+      ],
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const catalog = await fetchProviderModelCatalog('infron', {
+      name: 'infron',
+      apiKey: 'test-infron',
+      baseUrl: 'https://llm.onerouter.pro/v1/',
+      model: 'openai/gpt-4o-mini',
+      enabled: true,
+    });
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://llm.onerouter.pro/v1/models');
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer test-infron' });
+    expect(catalog.recommendedModel).toBe('openai/gpt-4o-mini');
+    expect(catalog.models).toEqual(['google/gemma-4-31b-it']);
+  });
+
   it('keeps CloudGPU chat models and sends the key as a bearer token', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       data: [

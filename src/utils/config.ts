@@ -88,6 +88,7 @@ export type ProviderName =
   | 'grok'
   | 'atlascloud'
   | 'runcrate'
+  | 'infron'
   | 'cloudgpu'
   | 'ollamaCloud'
   | 'ollamaLocal'
@@ -154,6 +155,7 @@ export interface MercuryConfig {
     grok: ProviderConfig;
     atlascloud: ProviderConfig;
     runcrate: ProviderConfig;
+    infron: ProviderConfig;
     cloudgpu: ProviderConfig;
     ollamaCloud: ProviderConfig;
     ollamaLocal: ProviderConfig;
@@ -553,6 +555,13 @@ export function getDefaultConfig(): MercuryConfig {
         baseUrl: getEnv('RUNCRATE_BASE_URL', 'https://api.runcrate.ai/v1'),
         model: getEnv('RUNCRATE_MODEL', 'deepseek-ai/DeepSeek-V4.1-Flash'),
         enabled: getEnvBool('RUNCRATE_ENABLED', true),
+      },
+      infron: {
+        name: 'infron',
+        apiKey: getEnv('INFRON_API_KEY', ''),
+        baseUrl: getEnv('INFRON_BASE_URL', 'https://llm.onerouter.pro/v1'),
+        model: getEnv('INFRON_MODEL', 'openai/gpt-4o-mini'),
+        enabled: getEnvBool('INFRON_ENABLED', true),
       },
       cloudgpu: {
         name: 'cloudgpu',
@@ -1024,7 +1033,7 @@ export function isProviderConfigured(provider: ProviderConfig): boolean {
   if (provider.name === 'ollamaCloud') {
     return provider.apiKey.length > 0 && provider.baseUrl.length > 0;
   }
-  if (provider.name === 'atlascloud' || provider.name === 'runcrate' || provider.name === 'cloudgpu') {
+  if (provider.name === 'atlascloud' || provider.name === 'runcrate' || provider.name === 'infron' || provider.name === 'cloudgpu') {
     return provider.apiKey.length > 0 && provider.baseUrl.length > 0 && provider.model.length > 0;
   }
   if (provider.name === 'openaiCompat' || provider.name === 'litellm') {

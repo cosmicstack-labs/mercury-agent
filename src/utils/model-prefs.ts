@@ -380,6 +380,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   aimlapi: 'AI/ML API',
   atlascloud: 'Atlas Cloud',
   runcrate: 'Runcrate',
+  infron: 'Infron',
   cloudgpu: 'CloudGPU',
   mimo: 'MiMo',
   mimoTokenPlan: 'MiMo Token Plan',
