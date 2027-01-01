@@ -21,7 +21,7 @@ import {
 import { logger } from '../utils/logger.js';
 import { mdToSlack } from '../utils/markdown.js';
 import { formatToolStep, formatToolResult } from '../utils/tool-label.js';
-import { logFailure } from './log-failure.js';
+import { logFailure } from '../utils/log-failure.js';
 
 const SLACK_DM_PREFIX = 'slack:dm';
 const SLACK_CHANNEL_PREFIX = 'slack';

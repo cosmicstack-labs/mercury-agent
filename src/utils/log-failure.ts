@@ -1,4 +1,4 @@
-import { logger } from '../utils/logger.js';
+import { logger } from './logger.js';
 
 /**
  * A catch handler for channel calls whose failure must not stop the turn

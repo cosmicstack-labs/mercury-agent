@@ -45,7 +45,7 @@ import {
 import { logger } from '../utils/logger.js';
 import { mdToDiscord } from '../utils/markdown.js';
 import { formatToolStep, formatToolResult } from '../utils/tool-label.js';
-import { logFailure } from './log-failure.js';
+import { logFailure } from '../utils/log-failure.js';
 
 const MAX_MESSAGE_LENGTH = 2000;
 const DISCORD_DM_PREFIX = 'discord:dm';
