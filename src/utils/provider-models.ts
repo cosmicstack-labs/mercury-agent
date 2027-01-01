@@ -79,6 +79,12 @@ const RUNCRATE_PREFERRED_MODELS = [
   'moonshotai/Kimi-K2.6',
 ] as const;
 
+const INFRON_PREFERRED_MODELS = [
+  'openai/gpt-4o-mini',
+  'google/gemma-4-31b-it',
+  'deepseek/deepseek-r1',
+] as const;
+
 // Verified present on GET https://cloudgpu.app/v1/models on 2026-11-01.
 // CloudGPU is an OpenAI-compatible model API gateway.
 const CLOUDGPU_PREFERRED_MODELS = [
@@ -188,6 +194,7 @@ export function getPreferredModelsForProvider(provider: ProviderName): string[] 
     grok: GROK_PREFERRED_MODELS,
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
+    infron: INFRON_PREFERRED_MODELS,
     cloudgpu: CLOUDGPU_PREFERRED_MODELS,
     ollamaCloud: OLLAMA_CLOUD_PREFERRED_MODELS,
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
@@ -207,7 +214,15 @@ export function getPreferredModelsForProvider(provider: ProviderName): string[] 
 }
 
 interface OpenAIModelResponse {
-  data?: Array<{ id?: string; output_modalities?: string[]; type?: string }>;
+  data?: Array<{
+    id?: string;
+    output_modalities?: string[];
+    type?: string;
+    category_type?: string;
+    supported_endpoint_types?: string[];
+    deprecated?: boolean;
+    is_display_only?: boolean;
+  }>;
 }
 
 /**
@@ -318,6 +333,7 @@ function chooseRecommendedModel(
     grok: GROK_PREFERRED_MODELS,
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
+    infron: INFRON_PREFERRED_MODELS,
     cloudgpu: CLOUDGPU_PREFERRED_MODELS,
     ollamaCloud: OLLAMA_CLOUD_PREFERRED_MODELS,
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
@@ -373,6 +389,7 @@ export function buildModelCatalog(
     grok: GROK_PREFERRED_MODELS,
     atlascloud: ATLASCLOUD_PREFERRED_MODELS,
     runcrate: RUNCRATE_PREFERRED_MODELS,
+    infron: INFRON_PREFERRED_MODELS,
     cloudgpu: CLOUDGPU_PREFERRED_MODELS,
     ollamaCloud: OLLAMA_CLOUD_PREFERRED_MODELS,
     ollamaLocal: OLLAMA_LOCAL_PREFERRED_MODELS,
@@ -411,6 +428,8 @@ async function fetchOpenAICompatModels(provider: ProviderName, config: ProviderC
     errorMessage = 'Mercury could not fetch models for this Atlas Cloud key. Please re-enter it.';
   } else if (provider === 'runcrate') {
     errorMessage = 'Mercury could not fetch models for this Runcrate key. Please re-enter it.';
+  } else if (provider === 'infron') {
+    errorMessage = 'Mercury could not load the Infron model catalog. Check the base URL and try again.';
   } else if (provider === 'cloudgpu') {
     errorMessage = 'Mercury could not fetch models for this CloudGPU key. Please re-enter it.';
   } else if (provider === 'deepseek') {
@@ -432,6 +451,18 @@ async function fetchOpenAICompatModels(provider: ProviderName, config: ProviderC
     { headers },
     errorMessage,
   );
+
+  // Infron's public catalog mixes chat, media and other protocols.
+  // Keep the full ID: the vendor prefix is part of the wire format.
+  if (provider === 'infron') {
+    const models = (data.data ?? [])
+      .filter(m => !m.deprecated && !m.is_display_only
+        && m.category_type === 'LLM'
+        && Array.isArray(m.supported_endpoint_types)
+        && m.supported_endpoint_types.includes('openai'))
+      .map(m => m.id?.trim() ?? '');
+    return buildModelCatalog(provider, models, config.model);
+  }
 
   const ids = (data.data ?? [])
     .map((model) => ({

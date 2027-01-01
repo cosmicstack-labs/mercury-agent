@@ -257,6 +257,7 @@ const PROVIDER_OPTIONS: Array<{ key: ProviderName; label: string }> = [
   { key: 'grok', label: 'Grok (xAI)' },
   { key: 'atlascloud', label: 'Atlas Cloud' },
   { key: 'runcrate', label: 'Runcrate' },
+  { key: 'infron', label: 'Infron' },
   { key: 'cloudgpu', label: 'CloudGPU' },
   { key: 'ollamaCloud', label: 'Ollama Cloud' },
   { key: 'ollamaLocal', label: 'Ollama Local' },
@@ -1562,6 +1563,23 @@ async function configure(existingConfig?: MercuryConfig): Promise<void> {
           config.providers.runcrate.apiKey = result.apiKey;
           config.providers.runcrate.model = result.model;
           config.providers.runcrate.enabled = true;
+        }
+        continue;
+      }
+
+      if (provider === 'infron') {
+        const mask = isReconfig && config.providers.infron.apiKey ? ` [${maskKey(config.providers.infron.apiKey)}]` : '';
+        const result = await promptApiKeyWithModelSelection(
+          config,
+          'infron',
+          'Infron',
+          chalk.white(`  Infron API key${mask}${isReconfig ? '' : ' (Enter to skip)'}: `),
+          isReconfig,
+        );
+        if (!result.skipped && result.apiKey && result.model) {
+          config.providers.infron.apiKey = result.apiKey;
+          config.providers.infron.model = result.model;
+          config.providers.infron.enabled = true;
         }
         continue;
       }

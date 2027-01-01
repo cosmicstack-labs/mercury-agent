@@ -34,6 +34,7 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   grok: { label: 'Grok (xAI)', kind: 'cloud', blurb: 'Grok models. The same key powers Grok voice.', needsKey: true, needsBaseUrl: false, keyUrl: 'https://console.x.ai', keyHint: 'xai-…' },
   atlascloud: { label: 'Atlas Cloud', kind: 'gateway', blurb: 'Open models (Qwen, DeepSeek, Llama) on one key.', needsKey: true, needsBaseUrl: false, keyUrl: 'https://www.atlascloud.ai' },
   runcrate: { label: 'Runcrate', kind: 'gateway', blurb: 'Open models (DeepSeek, GLM, Qwen, Kimi) on one key.', needsKey: true, needsBaseUrl: false, keyUrl: 'https://www.runcrate.ai/dashboard/api-keys' },
+  infron: { label: 'Infron', kind: 'gateway', blurb: 'OpenAI-compatible chat with provider-prefixed model IDs.', needsKey: true, needsBaseUrl: false, keyUrl: 'https://infron.ai/dashboard/apiKeys' },
   cloudgpu: { label: 'CloudGPU', kind: 'gateway', blurb: 'OpenAI-compatible model API gateway.', needsKey: true, needsBaseUrl: false, keyUrl: 'https://cloudgpu.app/api/console' },
   openrouter: { label: 'OpenRouter', kind: 'gateway', blurb: 'One key, models from every major lab. Ids are namespaced, e.g. anthropic/claude-sonnet-4.6.', needsKey: true, needsBaseUrl: false, keyUrl: 'https://openrouter.ai/keys' },
   ollamaCloud: { label: 'Ollama Cloud', kind: 'cloud', blurb: 'Large open models hosted by Ollama.', needsKey: true, needsBaseUrl: false, keyUrl: 'https://ollama.com/settings/keys' },
