@@ -105,7 +105,8 @@ describe('Sending a file Cloud asks for (file.read)', () => {
     expect(sent.map((m) => [m.type, m.payload.seq, m.payload.done])).toEqual([['file.data', 0, false], ['file.data', 1, false], ['file.data', 2, true]]);
     expect(sent[0].payload).toMatchObject({ requestId: 'r1', name: 'clip.mp4', mimeType: 'video/mp4', size: data.length });
     expect(sent[1].payload.name).toBeUndefined();
-    expect(Buffer.concat(sent.map((m) => Buffer.from(m.payload.data as string, 'base64')))).toEqual(data);
+    const received = Buffer.concat(sent.map((m) => Buffer.from(m.payload.data as string, 'base64')));
+    expect(received.equals(data)).toBe(true);
   });
 
   it('answers not_found for an id it never shared or a file that is gone', async () => {
@@ -178,7 +179,7 @@ describe('Receiving an attachment from Cloud (file.write)', () => {
     const saved = resolveCloudFile(sent[0].payload.fileId as string);
     expect(saved?.path.startsWith(join(home, 'cloud-attachments'))).toBe(true);
     expect(saved?.path.endsWith('notes.pdf')).toBe(true);
-    expect(readFileSync(saved!.path)).toEqual(data);
+    expect(readFileSync(saved!.path).equals(data)).toBe(true);
   });
 
   it('refuses chunks out of order, a size that does not match, and oversized files', async () => {
