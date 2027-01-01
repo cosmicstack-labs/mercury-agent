@@ -23,7 +23,7 @@ export function StatusBar() {
 
   return (
     <footer
-      className="relative flex h-7 shrink-0 select-none items-center gap-0.5 border-t border-line bg-soft px-1.5 text-xs text-ink3"
+      className="relative hidden h-7 shrink-0 select-none items-center gap-0.5 border-t border-line bg-soft px-1.5 text-xs text-ink3 md:flex"
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true); }}
       role="status"
       aria-label="Status bar"

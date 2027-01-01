@@ -387,6 +387,12 @@ async function activateCloudRuntime(agentId: string, credentialsChanged: boolean
     }
     console.log(chalk.yellow(`  Foreground Mercury (PID: ${foreground.pid}) keeps its local session while the managed Cloud runtime restarts.`));
   }
+  // Same credentials and the daemon is already online: restarting it would
+  // only drop the connection for nothing.
+  if (!credentialsChanged && hadManagedRuntime && isCloudRuntimeOnline(agentId, 'daemon')) {
+    console.log(chalk.green(`  Mercury Cloud WebSocket is already online${daemon.running ? ` in daemon PID ${daemon.pid}` : ''}.`));
+    return;
+  }
   clearCloudRuntimeOnline();
 
   if (daemon.running) {
@@ -396,8 +402,13 @@ async function activateCloudRuntime(agentId: string, credentialsChanged: boolean
     }
   }
   startManagedRuntime();
-  if (!await waitForCloudRuntimeOnline(agentId, 20_000, 'daemon')) {
-    throw new Error('Mercury restarted, but its Cloud WebSocket did not become online within 20 seconds');
+  if (!await waitForCloudRuntimeOnline(agentId, 30_000, 'daemon')) {
+    // The credentials are saved and the daemon is running; a slow start or
+    // network only delays the connection, and the daemon keeps retrying. Say
+    // so rather than report the pairing as failed (and never claim online).
+    console.log(chalk.yellow('  ⚠ Paired, but Mercury is still connecting to Cloud. It keeps trying in the background.'));
+    console.log(chalk.dim('    Run `mercury status` to check, or watch for the agent to come online in the dashboard.'));
+    return;
   }
   console.log(chalk.green('  ✓ Mercury daemon restarted with Cloud credentials.'));
 }

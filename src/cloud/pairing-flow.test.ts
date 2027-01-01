@@ -197,7 +197,7 @@ describe('runCloudConnect runtime activation', () => {
 
     expect(mocks.stopDaemon).not.toHaveBeenCalled();
     expect(mocks.startBackground).toHaveBeenCalledOnce();
-    expect(mocks.waitForCloudRuntimeOnline).toHaveBeenCalledWith('agent-1', 20_000, 'daemon');
+    expect(mocks.waitForCloudRuntimeOnline).toHaveBeenCalledWith('agent-1', 30_000, 'daemon');
     vi.unstubAllGlobals();
   });
 
@@ -243,14 +243,34 @@ describe('runCloudConnect runtime activation', () => {
     expect(mocks.startBackground).not.toHaveBeenCalled();
   });
 
-  it('does not claim online status until the Cloud WebSocket is ready', async () => {
+  it('does not claim online status until the Cloud WebSocket is ready, nor report a slow start as a failure', async () => {
     const current = config();
     current.cloud.enabled = true;
     mocks.loadConfig.mockReturnValue(current);
     mocks.waitForCloudRuntimeOnline.mockResolvedValue(false);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
 
-    await expect(runCloudConnect()).rejects.toThrow('WebSocket did not become online');
+    await expect(runCloudConnect()).resolves.toBeUndefined();
+
+    const printed = vi.mocked(console.log).mock.calls.map((call) => String(call[0])).join('\n');
+    expect(printed).toContain('still connecting to Cloud');
+    expect(printed).not.toContain('restarted with Cloud credentials');
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves an already-online daemon alone when the credentials have not changed', async () => {
+    const current = config();
+    current.cloud.enabled = true;
+    mocks.loadConfig.mockReturnValue(current);
+    mocks.getDaemonStatus.mockReturnValue({ running: true, pid: 123 });
+    mocks.isCloudRuntimeOnline.mockImplementation((_agentId: string, mode?: string) => mode === 'daemon');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+
+    await runCloudConnect();
+
+    expect(mocks.stopDaemon).not.toHaveBeenCalled();
+    expect(mocks.startBackground).not.toHaveBeenCalled();
+    expect(mocks.restartService).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 
@@ -273,7 +293,7 @@ describe('runCloudConnect runtime activation', () => {
     expect(mocks.stopDaemon).toHaveBeenCalledOnce();
     expect(mocks.startBackground).toHaveBeenCalledOnce();
     expect(mocks.stopDaemon.mock.invocationCallOrder[0]).toBeLessThan(mocks.startBackground.mock.invocationCallOrder[0]);
-    expect(mocks.waitForCloudRuntimeOnline).toHaveBeenCalledWith('agent-2', 20_000, 'daemon');
+    expect(mocks.waitForCloudRuntimeOnline).toHaveBeenCalledWith('agent-2', 30_000, 'daemon');
     vi.unstubAllGlobals();
   });
 
@@ -294,7 +314,7 @@ describe('runCloudConnect runtime activation', () => {
 
     expect(mocks.restartService).toHaveBeenCalledOnce();
     expect(mocks.startBackground).not.toHaveBeenCalled();
-    expect(mocks.waitForCloudRuntimeOnline).toHaveBeenCalledWith('agent-2', 20_000, 'daemon');
+    expect(mocks.waitForCloudRuntimeOnline).toHaveBeenCalledWith('agent-2', 30_000, 'daemon');
     vi.unstubAllGlobals();
   });
 });

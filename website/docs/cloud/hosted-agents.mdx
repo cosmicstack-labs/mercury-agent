@@ -1,0 +1,78 @@
+---
+title: "Hosted agents and the web app"
+sidebar_label: "Hosted agents and web app"
+description: "Run Mercury Agent on Mercury Cloud with no computer of your own, open it in a browser at /app, and connect Mercury Desktop and the phone apps with a pairing code."
+keywords: [mercury cloud, hosted agent, web app, pairing code, device token, mercury desktop, bridge]
+---
+
+# Hosted agents and the web app
+
+A **hosted agent** is a Mercury Agent that runs on Mercury Cloud instead of on your computer. It is the same Mercury: the same chats, tools, bots, schedules, memory and permissions. It stays online when your laptop is closed, and you reach it from a browser, Mercury Desktop or the phone apps.
+
+You can also use the web app with a Mercury on your own computer that is [paired with Mercury Cloud](/docs/cloud/mercury-cloud).
+
+## Get a hosted agent
+
+In Mercury Cloud, open **Hosted** and pick a size. The agent starts on Cloud's servers with a model Cloud serves, so there is no provider key to set up. When it shows as online, it is ready.
+
+Each hosted agent runs in its own container with its own data. It only connects out to Mercury Cloud. Nothing on the internet can reach it directly: every call from your apps goes through Mercury Cloud, which checks who you are and which agent the call is for.
+
+## Use it in a browser: the web app
+
+Open **[cloud.mercuryagent.sh/app](https://cloud.mercuryagent.sh/app)** and sign in to Mercury Cloud. It is Mercury Desktop in a browser: chats, the chat list, settings, bots, schedules, plugins, skills and the Brain. Your agents, hosted or on your own computers, are the connections you can switch between.
+
+- **Nothing to install.** It works on any computer, and on a phone: at phone width, the side rail becomes a tab bar and the chat list a drawer.
+- **Your Cloud sign-in is the sign-in.** There is no separate password, and no device token to copy.
+- **Things that use the computer the app runs on,** such as opening a folder in Finder, are only in Mercury Desktop.
+
+## Connect Mercury Desktop or a phone
+
+On the agent's page in Mercury Cloud, choose **Connect a device**. Cloud shows a QR code, an address and a **pairing code** (25 letters and numbers, shown as `XXXXX-XXXXX-…`). The code works once, for a few minutes.
+
+- **Phone (iOS or Android):** in the Mercury app, choose **Scan a code** and scan the QR code. Or enter the address and the code by hand.
+- **Mercury Desktop (1.5.8 or later):** choose **Add a remote Mercury**, enter the address in **Address** and the code in **Pairing code or device token**, then **Connect**.
+
+Mercury Cloud then asks you to **allow the device**, in Cloud or from the email it sends you. Until you do, the app says "Allow this device first". After you allow it, press **Connect** again with the same code. The app then gets its own device token, kept in your system keychain.
+
+A device you allowed has your access to that agent: every screen, with no approval questions, because it is you. Remove a device at any time under **Connect a device** in Mercury Cloud; it is signed out at once.
+
+:::note Older Mercury Desktop
+Before 1.5.8, Mercury Desktop only accepted a device token starting with `mdt_` and refused a pairing code. Update Mercury Desktop, or use the web app.
+:::
+
+## What Mercury Cloud can reach on an agent
+
+Mercury Cloud reaches an agent's own API through the connection the agent keeps open, called the bridge. It covers what the web app needs: chats, bots, schedules and running tasks, boards, plugins, MCP servers and skills, settings, voice, pictures and other media, research, files, channels, Google Workspace, Spotify, providers and the Brain.
+
+- **Only listed routes.** The agent keeps the list (`src/cloud/bridge-allowlist.ts`) and checks every call against it.
+- **The usual checks still apply.** On your own computer, a call from Cloud counts as a remote caller: anything that needs your approval still asks you, and anything allowed only on the computer itself is refused. Turning on Allow All for a chat from Cloud applies at once, as it does in the terminal or in Mercury Desktop, and is written to the security log.
+- **A hosted agent has no computer to sit at,** so a call from an app you allowed in Cloud runs as you there. On your own computer that rule is ignored.
+- **Every change made through Cloud is audited** (`cloud.bridge` in the security log).
+- **You can narrow or turn it off** on an agent you run yourself:
+
+```sh
+# ~/.mercury/.env
+MERCURY_CLOUD_BRIDGE=full   # the default: everything on the list
+MERCURY_CLOUD_BRIDGE=read   # Cloud can look but not change anything
+MERCURY_CLOUD_BRIDGE=off    # no API calls from Cloud; the web app can't manage this agent
+```
+
+## Run the hosted image yourself
+
+The image Mercury Cloud runs is in the repository: `docker/Dockerfile.hosted`. It runs as a non-root user with its data under `/data`. It needs only the agent's ID and key from Mercury Cloud:
+
+```sh
+docker build -f docker/Dockerfile.hosted -t mercury-hosted .
+docker run -d -v mercury-data:/data \
+  -e MERCURY_CLOUD_AGENT_ID=<agent id> \
+  -e MERCURY_CLOUD_AGENT_API_KEY=<agent key> \
+  mercury-hosted
+```
+
+On first start it writes a minimal configuration (`mercury setup --headless`) and signs in to Cloud with the agent key alone. A wrong key, or a key that belongs to another agent, stops it with an error instead of retrying. See `docker/README.md` for every setting.
+
+## See also
+
+- [Mercury Cloud](/docs/cloud/mercury-cloud): pair Mercury on your own computer with Cloud.
+- [Mercury Desktop](/docs/desktop/mercury-desktop): connect to a Mercury on another machine.
+- [Remote access & security](/docs/desktop/remote-access): what a connected device can do.

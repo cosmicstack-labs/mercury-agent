@@ -50,22 +50,32 @@
             <category>Self-Hosted AI</category>
         </item>
         <item>
-            <title><![CDATA[Best AI Agents for Windows in 2027]]></title>
-            <link>https://mercuryagent.sh/blog/best-ai-agents-for-windows</link>
-            <guid>https://mercuryagent.sh/blog/best-ai-agents-for-windows</guid>
+            <title><![CDATA[Which AI Agents Let You Undo Their Mistakes?]]></title>
+            <link>https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes</link>
+            <guid>https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes</guid>
             <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.]]></description>
+            <description><![CDATA[AI agent undo compared from official docs: Claude Code, Cursor, Codex, Cline, Windsurf, Copilot CLI and Mercury. What each rolls back and what it can't.]]></description>
+            <category>Security</category>
+            <category>AI Agents</category>
+            <category>AI Agent Comparison</category>
+        </item>
+        <item>
+            <title><![CDATA[Best AI Agents That Work With Ollama and Local Models]]></title>
+            <link>https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama</link>
+            <guid>https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama</guid>
+            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Nine AI agents whose official docs show Ollama or local model support, with each doc page quoted, the setup it expects and its context-window caveats.]]></description>
             <category>Engineering</category>
             <category>AI Agents</category>
             <category>AI Agent Comparison</category>
             <category>Self-Hosted AI</category>
         </item>
         <item>
-            <title><![CDATA[7 Best Open-Source AI Agents You Can Self-Host in 2027]]></title>
-            <link>https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents</link>
-            <guid>https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents</guid>
+            <title><![CDATA[Best AI Agents for Windows in 2027]]></title>
+            <link>https://mercuryagent.sh/blog/best-ai-agents-for-windows</link>
+            <guid>https://mercuryagent.sh/blog/best-ai-agents-for-windows</guid>
             <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.]]></description>
+            <description><![CDATA[Which AI agents run natively on Windows, which need WSL, and which sandbox commands there. Seven agents checked against their official install docs.]]></description>
             <category>Engineering</category>
             <category>AI Agents</category>
             <category>AI Agent Comparison</category>
@@ -83,23 +93,23 @@
             <category>Self-Hosted AI</category>
         </item>
         <item>
-            <title><![CDATA[Best AI Agents That Work With Ollama and Local Models]]></title>
-            <link>https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama</link>
-            <guid>https://mercuryagent.sh/blog/ai-agents-that-work-with-ollama</guid>
+            <title><![CDATA[7 Best Open-Source AI Agents You Can Self-Host in 2027]]></title>
+            <link>https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents</link>
+            <guid>https://mercuryagent.sh/blog/best-open-source-self-hosted-ai-agents</guid>
             <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Nine AI agents whose official docs show Ollama or local model support, with each doc page quoted, the setup it expects and its context-window caveats.]]></description>
+            <description><![CDATA[Seven open-source AI agents you can self-host, each with its licence checked in the repo: where it runs, what it connects to, and the caveats in its own docs.]]></description>
             <category>Engineering</category>
             <category>AI Agents</category>
             <category>AI Agent Comparison</category>
             <category>Self-Hosted AI</category>
         </item>
         <item>
-            <title><![CDATA[Which AI Agents Let You Undo Their Mistakes?]]></title>
-            <link>https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes</link>
-            <guid>https://mercuryagent.sh/blog/ai-agents-that-undo-mistakes</guid>
+            <title><![CDATA[Claude Code, Codex, Cursor or Mercury Code? Compared]]></title>
+            <link>https://mercuryagent.sh/blog/claude-code-vs-codex-vs-cursor-vs-mercury-code</link>
+            <guid>https://mercuryagent.sh/blog/claude-code-vs-codex-vs-cursor-vs-mercury-code</guid>
             <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[AI agent undo compared from official docs: Claude Code, Cursor, Codex, Cline, Windsurf, Copilot CLI and Mercury. What each rolls back and what it can't.]]></description>
-            <category>Security</category>
+            <description><![CDATA[Claude Code vs Codex vs Cursor (now Grok Build) vs Mercury Code: where each runs, which models, price, sandboxing, licence and CLI or IDE, from official docs.]]></description>
+            <category>Engineering</category>
             <category>AI Agents</category>
             <category>AI Agent Comparison</category>
         </item>
@@ -114,14 +124,14 @@
             <category>Self-Hosted AI</category>
         </item>
         <item>
-            <title><![CDATA[Claude Code, Codex, Cursor or Mercury Code? Compared]]></title>
-            <link>https://mercuryagent.sh/blog/claude-code-vs-codex-vs-cursor-vs-mercury-code</link>
-            <guid>https://mercuryagent.sh/blog/claude-code-vs-codex-vs-cursor-vs-mercury-code</guid>
+            <title><![CDATA[How to Control Your AI Agent From Your Phone]]></title>
+            <link>https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone</link>
+            <guid>https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone</guid>
             <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Claude Code vs Codex vs Cursor (now Grok Build) vs Mercury Code: where each runs, which models, price, sandboxing, licence and CLI or IDE, from official docs.]]></description>
-            <category>Engineering</category>
+            <description><![CDATA[Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.]]></description>
+            <category>Product</category>
+            <category>Self-Hosted AI</category>
             <category>AI Agents</category>
-            <category>AI Agent Comparison</category>
         </item>
         <item>
             <title><![CDATA[How 8 AI Agents Defend Against Prompt Injection]]></title>
@@ -134,16 +144,6 @@
             <category>AI Agent Comparison</category>
         </item>
         <item>
-            <title><![CDATA[How to Run an AI Agent 24/7 on a Spare Computer]]></title>
-            <link>https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer</link>
-            <guid>https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer</guid>
-            <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Turn a spare Mac, Linux box or Windows PC into an always-on AI agent with Mercury: install, background service, logs, sleep settings and remote access.]]></description>
-            <category>Runtime</category>
-            <category>Self-Hosted AI</category>
-            <category>AI Agents</category>
-        </item>
-        <item>
             <title><![CDATA[Local vs Cloud AI Agents: Which Keeps Your Data Private?]]></title>
             <link>https://mercuryagent.sh/blog/local-vs-cloud-ai-agents-privacy</link>
             <guid>https://mercuryagent.sh/blog/local-vs-cloud-ai-agents-privacy</guid>
@@ -154,23 +154,14 @@
             <category>AI Agents</category>
         </item>
         <item>
-            <title><![CDATA[How to Control Your AI Agent From Your Phone]]></title>
-            <link>https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone</link>
-            <guid>https://mercuryagent.sh/blog/control-your-ai-agent-from-your-phone</guid>
+            <title><![CDATA[How to Run an AI Agent 24/7 on a Spare Computer]]></title>
+            <link>https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer</link>
+            <guid>https://mercuryagent.sh/blog/run-an-ai-agent-24-7-on-a-spare-computer</guid>
             <pubDate>Fri, 25 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Every way to control your AI agent from your phone with Mercury: Telegram, Discord, Slack, Signal, WhatsApp, the native apps, pairing codes and device tokens.]]></description>
-            <category>Product</category>
+            <description><![CDATA[Turn a spare Mac, Linux box or Windows PC into an always-on AI agent with Mercury: install, background service, logs, sleep settings and remote access.]]></description>
+            <category>Runtime</category>
             <category>Self-Hosted AI</category>
             <category>AI Agents</category>
-        </item>
-        <item>
-            <title><![CDATA[How to Use Mercury Agent With Ollama: Run Your AI Agent Locally]]></title>
-            <link>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</link>
-            <guid>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</guid>
-            <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.]]></description>
-            <category>Product</category>
-            <category>Self-Hosted AI</category>
         </item>
         <item>
             <title><![CDATA[How to Connect MCP Servers to Mercury Agent]]></title>
@@ -182,6 +173,15 @@
             <category>Security</category>
             <category>Self-Hosted AI</category>
             <category>AI Agents</category>
+        </item>
+        <item>
+            <title><![CDATA[How to Use Mercury Agent With Ollama: Run Your AI Agent Locally]]></title>
+            <link>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</link>
+            <guid>https://mercuryagent.sh/blog/how-to-use-mercury-agent-with-ollama</guid>
+            <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Connect Mercury Agent to Ollama and run its AI model locally. Install Ollama, pull a model, configure Mercury, and switch between local models.]]></description>
+            <category>Product</category>
+            <category>Self-Hosted AI</category>
         </item>
         <item>
             <title><![CDATA[Which AI Models Does Mercury Agent Support?]]></title>
@@ -213,6 +213,16 @@
             <category>Self-Hosted AI</category>
         </item>
         <item>
+            <title><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
+            <link>https://mercuryagent.sh/blog/mercury-agent-features</link>
+            <guid>https://mercuryagent.sh/blog/mercury-agent-features</guid>
+            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+            <description><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></description>
+            <category>Product</category>
+            <category>AI Agents</category>
+            <category>Self-Hosted AI</category>
+        </item>
+        <item>
             <title><![CDATA[What Is Mercury Code? How Mercury Handles Coding Tasks]]></title>
             <link>https://mercuryagent.sh/blog/what-is-mercury-code</link>
             <guid>https://mercuryagent.sh/blog/what-is-mercury-code</guid>
@@ -230,16 +240,6 @@
             <category>Mercury Weekly</category>
             <category>News</category>
             <category>AI Agents</category>
-        </item>
-        <item>
-            <title><![CDATA[Mercury Agent Features: Everything You Can Do With Mercury]]></title>
-            <link>https://mercuryagent.sh/blog/mercury-agent-features</link>
-            <guid>https://mercuryagent.sh/blog/mercury-agent-features</guid>
-            <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
-            <description><![CDATA[Explore Mercury Agent features including persistent memory, coding, scheduling, Bots, computer use, MCP, skills, remote access and multiple AI models.]]></description>
-            <category>Product</category>
-            <category>AI Agents</category>
-            <category>Self-Hosted AI</category>
         </item>
         <item>
             <title><![CDATA[What is a soul-driven AI agent?]]></title>

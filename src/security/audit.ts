@@ -21,7 +21,8 @@ export type AuditKind =
   | 'device.reach' | 'reach.settings'
   | 'bot.auto.allowed' | 'bot.auto.refused'
   | 'auto.allowed' | 'auto.blocked'
-  | 'owner.task';
+  | 'owner.task'
+  | 'cloud.bridge';
 
 export interface AuditEntry {
   at: string;

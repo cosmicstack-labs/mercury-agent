@@ -305,7 +305,7 @@ export function Composer({ surface, placeholder, code, extra, blockedReason, mon
   const pickerOpen = items.length > 0 && dismissed !== text && !recording && connected && !blockedReason;
 
   return (
-    <div className="shrink-0 px-8 pb-6 pt-2">
+    <div className="shrink-0 px-3 pb-3 pt-2 md:px-8 md:pb-6">
       <div className="mx-auto w-full max-w-[780px]">
         {error && <div className="mb-2 px-1 text-sm text-red">{error}</div>}
         <DictationNotice d={dictation} className="mb-2" />

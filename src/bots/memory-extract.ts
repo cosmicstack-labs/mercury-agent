@@ -57,6 +57,7 @@ RULES:
       outputTokens: result.usage?.outputTokens ?? 0,
       totalTokens: (result.usage?.inputTokens ?? 0) + (result.usage?.outputTokens ?? 0),
       channelType: 'bot',
+      botId: input.botId,
     });
     const text = result.text.trim().replace(/^```(?:json)?\s*|```$/g, '');
     if (!text) return 0;

@@ -1,0 +1,9 @@
+node_modules
+ui/node_modules
+dist
+.git
+videos
+website
+apps
+release
+*.log

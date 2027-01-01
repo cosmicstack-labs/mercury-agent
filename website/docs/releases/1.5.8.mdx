@@ -1,0 +1,52 @@
+---
+title: "v1.5.8 — Headless runs for scripts and benchmarks, hosted agents, the web app"
+sidebar_label: "v1.5.8"
+description: "mercury run for scripts, CI and benchmark harnesses; agents hosted on Mercury Cloud; Mercury in a browser at /app; Desktop connects with a pairing code; security updates."
+keywords: [mercury, mercury-agent, release, 1.5.8, headless, benchmark, mercury run, hosted agent, mercury cloud, web app]
+---
+
+# v1.5.8 — Headless runs for scripts and benchmarks, hosted agents, the web app
+
+## Headless runs: `mercury run`
+- **Run one task and exit.** `mercury run "fix the failing test"` runs the task with the full agent in the current folder, prints the answer and exits. The task can also come from stdin (`echo "…" | mercury run -`). It is for scripts, CI and benchmark harnesses. See [Headless runs and benchmarks](/docs/reference/headless-run).
+- **Permissions for the run:** `--permissions allow-all` (the default), `auto` or `ask-me`, or `MERCURY_PERMISSIONS`. The choice applies to that run only and is never saved, so a script can't change the mode your chats use.
+  - `auto` lets the task write inside its folder and run safe commands, and refuses the rest.
+  - `ask-me` asks in the terminal and refuses to start when there is no terminal.
+  - The checks that ask even under Allow All stay on. Reading `~/.mercury/.env` and the guard against instructions hidden in web pages and files are refused when nobody is there to answer.
+- **Made for automation:**
+  - Answer on stdout, progress on stderr, and `--json` for one result object (answer, provider, model, tokens, time).
+  - Exit codes: 0 done, 1 failed, 2 usage, 3 paused, 124 timed out.
+  - `--cwd`, `--timeout`, `--max-steps`.
+- **Nothing else starts.** No daemon, web server, bots, channels, plugins, MCP servers, scheduler or update check. A run keeps its session in a temp folder, so it works next to a running Mercury and leaves your history alone. The daily token budget never stops a run partway.
+- **Model limits for every provider.** `MAX_OUTPUT_TOKENS` and `CONTEXT_WINDOW` in `~/.mercury/.env`, or `--max-output-tokens` and `--context-window` for one run, fit Mercury to a server with a small context, such as vLLM or llama.cpp. A provider's own setting (`DEEPSEEK_MAX_OUTPUT_TOKENS`) still wins for that provider. Continuation rounds now respect the model's own reply limit too.
+- **`MERCURY_NO_UPDATE_CHECK=1`** turns off the update check everywhere. `mercury upgrade` still checks when you ask.
+
+## Mercury Cloud: hosted agents and the web app
+- **Hosted agents.** A Mercury that runs on Mercury Cloud instead of your computer, online when your laptop is closed. It only connects out to Cloud; your apps reach it through Cloud. See [Hosted agents and the web app](/docs/cloud/hosted-agents).
+- **Mercury in a browser** at [cloud.mercuryagent.sh/app](https://cloud.mercuryagent.sh/app): Mercury Desktop's app, signed in with your Cloud account, for hosted agents and agents on your own computers. On a phone, the side rail becomes a tab bar.
+- **The bridge.** Mercury Cloud reaches an agent's own API over the connection the agent keeps open, for a listed set of routes only:
+  - What's covered: chats, bots, schedules, running tasks, boards, plugins, MCP servers, skills, settings, voice, media, research, files, channels, Google Workspace, Spotify, providers and the Brain.
+  - On your own computer, a call from Cloud is a remote caller: approvals still ask you, and every change is audited.
+  - `MERCURY_CLOUD_BRIDGE=read` or `off` narrows it.
+- **Turning on Allow All from Cloud** applies at once, as it does in the terminal or Mercury Desktop, and is written to the security log.
+- **Cloud models:** pictures on Cloud models, a usage breakdown, files that stay on your computer and pass through Cloud (up to 200 MB), and a fallback to a model Cloud still serves (`mercury-flash`).
+- **The hosted image** (`docker/Dockerfile.hosted`) runs as a non-root user and signs in with the agent key alone.
+
+## Mercury Desktop
+- **Connect with a pairing code or a device token.** **Add a remote Mercury** now takes either one, like the phone apps. A pairing code comes from `/server pair` on a computer, or from **Connect a device** for an agent hosted on Mercury Cloud. Before, Desktop only accepted a token starting with `mdt_`, so a hosted agent's code was refused. When Cloud asks you to allow the device first, Desktop says so, and the same code works once you have.
+
+## Security
+- **Reading `~/.mercury/.env` asks you every time,** in every permission mode, from the file tools and from shell commands alike. With nobody to ask (a bot or a schedule), it is refused.
+- **The bots API checks what it is sent** (#399, thanks @asyfdzakycosmic):
+  - Wrong input gets a clear 400 instead of a 500, a half-created bot or a saved bad value.
+  - A new bot can only be created with its known settings.
+  - Permission tiers are matched exactly, so a name like `toString` is no longer taken for a tier.
+- **Security updates for the libraries built into Mercury:** hono, @hono/node-server, undici, ws, axios, follow-redirects, body-parser, qs, proxy-addr, cross-spawn, semver and the AI SDK patch releases. Three advisories need a major upgrade and come in a later release: zod (memory use on oversized collections), node-cron's uuid (an API Mercury doesn't use) and the Ollama provider library.
+
+## Fixed
+- **`mercury doctor` says "OpenAI Compatible"** for the OpenAI-compatible provider.
+- **Docs match the code** for Discord and Signal approvals (`approve <code>`), Slack's first admin, where the permission mode is saved, Windows restarts and provider fallback.
+
+---
+
+Downloads and checksums: [GitHub release v1.5.8](https://github.com/cosmicstack-labs/mercury-agent/releases/tag/v1.5.8). The newest version is always on the [download page](/download); an installed copy updates itself (Mercury Desktop's Update button, or `mercury upgrade`).

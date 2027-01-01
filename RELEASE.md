@@ -1,37 +1,27 @@
-# Release v1.5.7
+# Release v1.5.8
 
-## ☿ Mercury Agent v1.5.7
+## ☿ Mercury Agent v1.5.8
 
-Undo any task in one step, Auto mode that stops interrupting, memory that recalls by meaning, and Windows that works like macOS.
+Run one task headless for scripts and benchmarks, use agents hosted on Mercury Cloud, open Mercury in a browser, and connect Mercury Desktop with a pairing code.
 
-### Before you update: no more passwords
-- **Mercury has no password any more.** Connect phones and Mercury Desktop on another computer with a QR code (`/server pair`, or "Pair a phone" in Desktop's Settings) or a device token (`/server token <name>`). Open the dashboard on this computer with `mercury web`.
-- **Older phone and Desktop builds that only sign in with a password can't connect** until they're updated or given a device token. Browser sessions keep working until they expire (7 days).
+### Headless runs
+- **`mercury run "<task>"`** runs one task with the full agent and exits: answer on stdout, `--json` for scripts, exit codes for CI. `--permissions allow-all` (the default), `auto` or `ask-me`, for that run only. Reading your keys file and the hidden-instruction guard are still refused when nobody can answer.
+- **`MAX_OUTPUT_TOKENS` and `CONTEXT_WINDOW`** for every provider, and **`MERCURY_NO_UPDATE_CHECK=1`**. See [Headless runs and benchmarks](https://mercuryagent.sh/docs/reference/headless-run).
 
-### Undo
-- **Take back what a task did, in one step:** the files it edited or deleted, the files and folders it created, and its local commits. "Undo changes" in Desktop and the phone apps, `/undo` in every chat, `mercury undo list` in the terminal. Anything that can't be undone, such as a sent message or a push, is listed.
+### Mercury Cloud
+- **Hosted agents:** Mercury running on Mercury Cloud, online when your laptop is closed.
+- **Mercury in a browser** at [cloud.mercuryagent.sh/app](https://cloud.mercuryagent.sh/app), for hosted agents and your own.
+- **The bridge:** Cloud reaches a listed set of an agent's routes over its own connection; approvals still ask you on your computer, and `MERCURY_CLOUD_BRIDGE=read` or `off` narrows it. See [Hosted agents and the web app](https://mercuryagent.sh/docs/cloud/hosted-agents).
 
-### Auto mode
-- **A permission mode between Ask Me and Allow All.** Mercury checks plainly safe steps itself and a reviewer decides the rest, so ordinary work goes ahead without interrupting you. In a test of 70 decisions it got all 70 right and blocked every harmful action.
+### Mercury Desktop
+- **Connect with a pairing code or a device token.** A hosted agent's pairing code works in **Add a remote Mercury**; before, only `mdt_` tokens did.
 
-### Memory
-- **Recall by meaning:** Mercury finds related memories even when the words differ, using the provider you already have (or a local Ollama). `mercury doctor --memory` shows which mode is on.
+### Security
+- **Reading `~/.mercury/.env` asks you every time**, in every mode.
+- **The bots API checks what it is sent** (#399, thanks @asyfdzakycosmic).
+- **Security updates** for the libraries built into Mercury (hono, undici, ws, axios, follow-redirects and others).
 
-### Windows
-- **No window at sign-in, and none for each command.** Mercury starts hidden at sign-in, its log goes to `daemon.log` (`mercury logs`), and it is still restarted after a crash; existing installs switch over by themselves from the next sign-in. Commands it runs no longer open a terminal window.
-- **Read-only commands like `ls` and `grep` run without asking,** as on macOS (with Git for Windows installed), and Mercury writes commands for cmd.exe instead of failing with bash ones.
-
-### Also new
-- **Providers:** Amazon Bedrock, OpenRouter, Rapid-MLX (local, Apple Silicon); the web model picker lists every model an OpenAI-compatible server offers.
-- **Alerts to ntfy,** plugins that draw their own dashboard blocks, and Signal images and documents.
-- **Bot results always have a folder:** when macOS keeps `~/Documents` private from background apps, results go to `~/.mercury/deliverables` and Mercury tells you how to fix it.
-- **`npm install` is about 7× smaller** (27 MB instead of 177 MB) and starts faster.
-- **Security:** a shell blocklist that can't be dodged by respelling a command, stricter checks on requests to internal addresses, and the file tools can't read your sign-in files.
-- **Fixes:** soul files (`taste.md`, `heartbeat.md`) reach the model, the retired default Anthropic model, Spotify reconnects, linked skill folders, bots that save results without freezing Mercury.
-
-Thanks to @SeashoreShi, @asyfdzakycosmic, @tournierjc, @sheawinkler, @rolandasr, @parz1val-t, @raullenchai, @alialrikabi313, @sivasaiboggu, @junwen-lu, @shaikn6, @jihtsan, @cc-bb-aa and @AyhamJo7.
-
-Full notes: [mercuryagent.sh/docs/releases/1.5.7](https://mercuryagent.sh/docs/releases/1.5.7) · [changelog](https://github.com/cosmicstack-labs/mercury-agent/blob/main/CHANGELOG.md)
+Full notes: [mercuryagent.sh/docs/releases/1.5.8](https://mercuryagent.sh/docs/releases/1.5.8) · [changelog](https://github.com/cosmicstack-labs/mercury-agent/blob/main/CHANGELOG.md)
 
 ### Install
 - **Desktop:** [mercuryagent.sh/download](https://mercuryagent.sh/download) · Mac: `curl -fsSL https://mercuryagent.sh/install-desktop.sh | sh`

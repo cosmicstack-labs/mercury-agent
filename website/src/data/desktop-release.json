@@ -1,89 +1,89 @@
 {
-  "version": "1.5.7",
-  "date": "2026-12-24",
-  "notesUrl": "/docs/releases/1.5.7",
+  "version": "1.5.8",
+  "date": "2026-12-30",
+  "notesUrl": "/docs/releases/1.5.8",
   "assets": {
     "macos-arm64": {
-      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/Mercury_1.5.7_aarch64.dmg",
-      "name": "Mercury_1.5.7_aarch64.dmg",
-      "size": 5495941
+      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/Mercury_1.5.8_aarch64.dmg",
+      "name": "Mercury_1.5.8_aarch64.dmg",
+      "size": 5485357
     },
     "macos-x64": {
-      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/Mercury_1.5.7_x64.dmg",
-      "name": "Mercury_1.5.7_x64.dmg",
-      "size": 5761746
+      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/Mercury_1.5.8_x64.dmg",
+      "name": "Mercury_1.5.8_x64.dmg",
+      "size": 5735815
     },
     "windows-x64-setup": {
-      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/Mercury_1.5.7_x64-setup.exe",
-      "name": "Mercury_1.5.7_x64-setup.exe",
-      "size": 4426629
+      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/Mercury_1.5.8_x64-setup.exe",
+      "name": "Mercury_1.5.8_x64-setup.exe",
+      "size": 4420041
     },
     "windows-x64-msi": {
-      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/Mercury_1.5.7_x64_en-US.msi",
-      "name": "Mercury_1.5.7_x64_en-US.msi",
-      "size": 5414912
+      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/Mercury_1.5.8_x64_en-US.msi",
+      "name": "Mercury_1.5.8_x64_en-US.msi",
+      "size": 5398528
     },
     "linux-appimage": {
-      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/Mercury_1.5.7_amd64.AppImage",
-      "name": "Mercury_1.5.7_amd64.AppImage",
-      "size": 84494840
+      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/Mercury_1.5.8_amd64.AppImage",
+      "name": "Mercury_1.5.8_amd64.AppImage",
+      "size": 84474360
     },
     "linux-deb": {
-      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/Mercury_1.5.7_amd64.deb",
-      "name": "Mercury_1.5.7_amd64.deb",
-      "size": 5903290
+      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/Mercury_1.5.8_amd64.deb",
+      "name": "Mercury_1.5.8_amd64.deb",
+      "size": 5869062
     },
     "linux-rpm": {
-      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/Mercury-1.5.7-1.x86_64.rpm",
-      "name": "Mercury-1.5.7-1.x86_64.rpm",
-      "size": 5934699
+      "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/Mercury-1.5.8-1.x86_64.rpm",
+      "name": "Mercury-1.5.8-1.x86_64.rpm",
+      "size": 5900936
     }
   },
   "server": {
-    "npm": "@cosmicstack/mercury-agent@1.5.7",
+    "npm": "@cosmicstack/mercury-agent@1.5.8",
     "assets": {
       "macos-arm64": {
-        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/mercury-macos-arm64",
+        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/mercury-macos-arm64",
         "name": "mercury-macos-arm64",
-        "size": 106117730
+        "size": 106827746
       },
       "macos-x64": {
-        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/mercury-macos-x64",
+        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/mercury-macos-x64",
         "name": "mercury-macos-x64",
-        "size": 114994656
+        "size": 115699168
       },
       "linux-x64": {
-        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/mercury-linux-x64",
+        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/mercury-linux-x64",
         "name": "mercury-linux-x64",
-        "size": 125954224
+        "size": 126654640
       },
       "linux-x64-baseline": {
-        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/mercury-linux-x64-baseline",
+        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/mercury-linux-x64-baseline",
         "name": "mercury-linux-x64-baseline",
-        "size": 125954224
+        "size": 126654640
       },
       "linux-arm64": {
-        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/mercury-linux-arm64",
+        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/mercury-linux-arm64",
         "name": "mercury-linux-arm64",
-        "size": 126012408
+        "size": 126733304
       },
       "windows-x64": {
-        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/mercury-win-x64.exe",
+        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/mercury-win-x64.exe",
         "name": "mercury-win-x64.exe",
-        "size": 132107264
+        "size": 132805120
       },
       "windows-x64-baseline": {
-        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/mercury-win-x64-baseline.exe",
+        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/mercury-win-x64-baseline.exe",
         "name": "mercury-win-x64-baseline.exe",
-        "size": 132107264
+        "size": 132805120
       },
       "web": {
-        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/web.tar.gz",
+        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/web.tar.gz",
         "name": "web.tar.gz",
-        "size": 1384962
+        "size": 1384967
       },
       "checksums": {
-        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.7/checksums.txt",
+        "url": "https://github.com/cosmicstack-labs/mercury-agent/releases/download/v1.5.8/checksums.txt",
         "name": "checksums.txt",
         "size": 691
       }

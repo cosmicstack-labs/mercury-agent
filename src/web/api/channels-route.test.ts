@@ -22,6 +22,7 @@ const home = await vi.hoisted(async () => {
 
 import channels, { applyAccess, setChannelTestHooks } from './channels.js';
 import { loadConfig } from '../../utils/config.js';
+import { cloudCallerEnv } from '../middleware.js';
 
 const call = (method: string, path: string, body?: unknown) => channels.request(`http://127.0.0.1${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
 const yaml = () => readFileSync(join(home, 'mercury.yaml'), 'utf-8');
@@ -93,5 +94,34 @@ describe('channels settings', () => {
     cfg.channels.discord.members = [{ userId: 'b', role: 'member', approvedAt: 'x' } as DiscordUser];
     expect(applyAccess('discord', cfg, 'promote', 'b')).toEqual({ ok: true });
     expect(cfg.channels.discord.admins.find((u) => u.userId === 'b')?.role).toBe('admin');
+  });
+});
+
+describe('channels from Mercury Cloud', () => {
+  const asCloud = (method: string, path: string, body?: unknown) => channels.request(`http://mercury-cloud.invalid${path}`, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }, cloudCallerEnv());
+
+  it('turns a channel on or off, never its tokens or ids', async () => {
+    const refused = await asCloud('PUT', '/api/channels/telegram', { botToken: '987654321:AAEnewnewnewnewnewnewnewnewnewnew00' });
+    expect(refused.status).toBe(403);
+    expect(yaml()).not.toContain('AAEnewnew');
+    expect((await asCloud('PUT', '/api/channels/discord', { enabled: false, guildId: '123' })).status).toBe(403);
+    const off = await asCloud('PUT', '/api/channels/telegram', { enabled: false });
+    expect(off.status).toBe(200);
+    expect(loadConfig().channels.telegram.enabled).toBe(false);
+  });
+
+  it('lets someone in, or makes an admin, only once the owner approves', async () => {
+    for (const action of ['approve', 'promote']) {
+      const res = await asCloud('POST', '/api/channels/telegram/access', { action, id: '2' });
+      expect(res.status).toBe(428);
+      expect(await res.json()).toMatchObject({ approvalRequired: true });
+    }
+  });
+
+  it('links Signal only with signal-cli already installed, and never installs it', async () => {
+    setChannelTestHooks({ signal: () => ({ binary: null, javaOk: false, accounts: [] }) });
+    const res = await asCloud('POST', '/api/channels/signal/link', {});
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ needs: 'signal-cli' });
   });
 });

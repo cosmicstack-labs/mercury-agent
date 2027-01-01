@@ -6,7 +6,7 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { logger } from '../utils/logger.js';
-import { authGuard, errorHandler } from './middleware.js';
+import { authGuard, cloudCallerEnv, hostedOwnerEnv, errorHandler } from './middleware.js';
 import { apiCors } from './cors.js';
 import { retirePasswordSignIn, getWebPort } from './auth.js';
 import { loadConfig } from '../utils/config.js';
@@ -18,6 +18,7 @@ import transcribeRoutes from './api/transcribe.js';
 import speakRoutes from './api/speak.js';
 import budgetRoutes, { setBudgetControls } from './api/budget.js';
 import channelRoutes from './api/channels.js';
+import googleRoutes from './api/google.js';
 import artifactRoutes from './api/artifacts.js';
 import configRoutes from './api/config.js';
 import systemRoutes, { setScheduler } from './api/system.js';
@@ -135,6 +136,7 @@ app.route('/', speakRoutes);
 app.route('/', mediaRoutes);
 app.route('/', budgetRoutes);
 app.route('/', channelRoutes);
+app.route('/', googleRoutes);
 app.route('/', artifactRoutes);
 app.route('/', suggestionRoutes);
 app.route('/', configRoutes);
@@ -275,6 +277,20 @@ if (spaAvailable) {
 export { setShutdownHandler, setMcpManager };
 export { setStopCallback, setSessionBusyLookup, setQueueControls, setResearchControls, setTurnControls };
 export { updateStatus, setUserMemory, setWebChannel, setScheduler, setAgentSupervisor, setBackgroundTaskManager, setSpotifyClient, setProgrammingMode, setModelSwitchCallback, setCurrentProviderCallback, setStatusSnapshotCallback, setKanbanSupervisor, setKanbanBoardManager, setKanbanProviders, setIDEProviders, setBotManager, setBotsWebhookSecret };
+
+/**
+ * Run a request through the whole app as Mercury Cloud (src/cloud/bridge.ts).
+ * The guard and every route check apply, with Cloud as a remote caller; only
+ * the bridge calls this.
+ */
+export async function dispatchAsCloud(request: Request): Promise<Response> {
+  return app.fetch(request, cloudCallerEnv());
+}
+
+/** Run a request as a hosted agent's owner (their own app, through Mercury Cloud). Only the bridge calls this. */
+export async function dispatchAsHostedOwner(request: Request): Promise<Response> {
+  return app.fetch(request, hostedOwnerEnv());
+}
 
 let webServer: ReturnType<typeof createAdaptorServer> | null = null;
 

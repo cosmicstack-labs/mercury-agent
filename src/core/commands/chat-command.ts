@@ -1378,7 +1378,7 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
     }
 
     if (sub === 'on' || sub === 'plan') {
-      agent.researchMode.setOn(undefined, { sessionId: channelId, planFirst: sub === 'plan' });
+      agent.researchMode.setOn(undefined, { sessionId: channelId, canonicalSessionId: asked?.sessionId, planFirst: sub === 'plan' });
       web?.sendResearchArmed(true, channelId, { planFirst: sub === 'plan' });
       await channel.send(`Research: **On** for your next message here${sub === 'plan' ? ' (plan first)' : ''}. I'll search live sources, cross-check them and write a full report; then research switches off again. \`/research off\` cancels.`, channelId);
       return true;
@@ -1392,8 +1392,8 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
     }
 
     if (sub === 'toggle') {
-      const on = !agent.researchMode.armedForSession(channelId);
-      if (on) agent.researchMode.setOn(undefined, { sessionId: channelId });
+      const on = !agent.researchMode.armedForSession(channelId, asked?.sessionId);
+      if (on) agent.researchMode.setOn(undefined, { sessionId: channelId, canonicalSessionId: asked?.sessionId });
       else agent.researchMode.setOff();
       web?.sendResearchArmed(on, channelId);
       await channel.send(`Research: **${on ? 'On' : 'Off'}**${on ? ' for your next message here' : ''}`, channelId);
@@ -1512,7 +1512,9 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
       await channel.send('Spotify is not connected. Set SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET in your config, then run /spotify auth.', channelId);
       return true;
     }
-    const rawArgs = trimmed.slice('/spotify'.length).trim().toLowerCase();
+    // Lower case to match the subcommand; the authorization code keeps its case (it is case-sensitive).
+    const typedArgs = trimmed.slice('/spotify'.length).trim();
+    const rawArgs = typedArgs.toLowerCase();
 
     if (!rawArgs || rawArgs === 'status') {
       const auth = agent.spotifyClient.isAuthenticated() ? 'Connected' : 'Not connected';
@@ -1598,7 +1600,7 @@ export async function handleChatCommand(agent: Agent, content: string, channelTy
     }
 
     if (rawArgs.startsWith('code ')) {
-      const code = rawArgs.slice('code '.length).trim();
+      const code = typedArgs.slice('code '.length).trim();
       if (!code) {
         await channel.send('Usage: /spotify code <authorization-code>', channelId);
         return true;

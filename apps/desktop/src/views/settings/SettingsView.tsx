@@ -70,15 +70,15 @@ export function SettingsView({ connection, health, onSwitchConnection }: { conne
     if (wanted) clearWanted();
   }, [wanted, clearWanted]);
   return (
-    <div className="flex h-full min-h-0">
-      <aside className="flex w-[220px] shrink-0 flex-col border-r border-line bg-soft">
-        <div className="flex h-[52px] shrink-0 items-center px-5" data-tauri-drag-region>
+    <div className="flex h-full min-h-0 flex-col md:flex-row">
+      <aside className="flex shrink-0 flex-col border-b border-line bg-soft md:w-[220px] md:border-b-0 md:border-r">
+        <div className="hidden h-[52px] shrink-0 items-center px-5 md:flex" data-tauri-drag-region>
           <span className="text-base font-semibold text-ink">Settings</span>
         </div>
-        <nav className="flex flex-col gap-0.5 px-2" aria-label="Settings">
+        <nav className="flex flex-row gap-0.5 overflow-x-auto px-2 py-1.5 md:flex-col md:overflow-visible md:py-0" aria-label="Settings">
           {GROUPS.map(({ id, label, icon: Icon, tabs }) => (
             <button key={id} onClick={() => go(lastTab[id] ?? tabs[0].id)} aria-current={group.id === id ? "page" : undefined}
-              className={cx("flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-base", group.id === id ? "bg-ink/[0.07] text-ink" : "text-ink2 hover:bg-ink/[0.05] hover:text-ink")}>
+              className={cx("flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm md:gap-3 md:py-2.5 md:text-base", group.id === id ? "bg-ink/[0.07] text-ink" : "text-ink2 hover:bg-ink/[0.05] hover:text-ink")}>
               <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
               {label}
             </button>
@@ -87,7 +87,7 @@ export function SettingsView({ connection, health, onSwitchConnection }: { conne
       </aside>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 border-b border-line" data-tauri-drag-region>
-          <div className={cx("mx-auto flex items-end gap-1 px-8 pt-5", wide)}>
+          <div className={cx("mx-auto flex items-end gap-1 overflow-x-auto px-4 pt-4 md:px-8 md:pt-5", wide)}>
             <h1 className={cx("mr-5 pb-3 text-xl font-semibold tracking-tight text-ink", group.tabs.length === 1 && "mr-0")}>{group.label}</h1>
             {group.tabs.length > 1 && (
               <div className="flex items-end gap-1" role="tablist" aria-label={group.label}>
@@ -102,7 +102,7 @@ export function SettingsView({ connection, health, onSwitchConnection }: { conne
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className={cx("mx-auto flex flex-col gap-6 px-8 py-8", wide)}>
+          <div className={cx("mx-auto flex flex-col gap-6 px-4 py-5 md:px-8 md:py-8", wide)}>
             {section === "profile" && <Profile />}
             {section === "models" && <ModelsSettings />}
             {section === "voice" && <VoiceSettings onOpenModels={() => go("models")} />}
