@@ -421,7 +421,7 @@ export class SlackChannel extends BaseChannel {
       return;
     }
 
-    const converted = mdToSlack(content);
+    const converted = mdToSlack(content, Infinity);
     const chunks = this.splitMessage(converted);
 
     for (const chunk of chunks) {
@@ -559,7 +559,7 @@ export class SlackChannel extends BaseChannel {
     }
 
     if (streamTs) {
-      const finalChunks = this.splitMessage(mdToSlack(full));
+      const finalChunks = this.splitMessage(mdToSlack(full, Infinity));
       if (finalChunks.length <= 1) {
         try {
           await this.app!.client.chat.update({
@@ -586,7 +586,7 @@ export class SlackChannel extends BaseChannel {
         }
       }
     } else {
-      const chunks = this.splitMessage(mdToSlack(full));
+      const chunks = this.splitMessage(mdToSlack(full, Infinity));
       for (const c of chunks) {
         try {
           const threadTs = this.lastMessageTs;

@@ -570,7 +570,7 @@ export class SignalChannel extends BaseChannel {
     const fullContent = content + timeSuffix;
     if (!fullContent.trim()) return;
 
-    const formatted = mdToSignal(fullContent);
+    const formatted = mdToSignal(fullContent, Infinity);
     const chunks = this.splitMessage(formatted, MAX_MESSAGE_LENGTH);
 
     for (const chunk of chunks) {
@@ -627,7 +627,7 @@ export class SignalChannel extends BaseChannel {
       return full;
     }
 
-    const formatted = mdToSignal(full);
+    const formatted = mdToSignal(full, Infinity);
     const target = this.resolveTarget(targetId);
     if (target && this.rpc) {
       const chunks = this.splitMessage(formatted, MAX_MESSAGE_LENGTH);
@@ -1100,7 +1100,7 @@ export class SignalChannel extends BaseChannel {
   }
 
   private async sendToTarget(text: string, target: string): Promise<void> {
-    const formatted = mdToSignal(text);
+    const formatted = mdToSignal(text, Infinity);
     const chunks = this.splitMessage(formatted, MAX_MESSAGE_LENGTH);
     for (const chunk of chunks) {
       await this.sendRaw(chunk, target);

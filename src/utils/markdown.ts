@@ -195,7 +195,12 @@ function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-export function mdToTelegram(text: string): string {
+/**
+ * The mdTo* converters cut their result to one platform message. A caller that
+ * splits a long reply into several messages passes `Infinity` as `maxLength`,
+ * otherwise there is nothing left to split.
+ */
+export function mdToTelegram(text: string, maxLength = 4096): string {
   let out = text;
 
   const codeBlocks: string[] = [];
@@ -238,14 +243,14 @@ export function mdToTelegram(text: string): string {
     out = out.replace(`__LINK_${i}__`, links[i]);
   }
 
-  if (out.length > 4096) {
+  if (out.length > maxLength) {
     out = out.slice(0, 4090) + '...';
   }
 
   return out;
 }
 
-export function mdToSignal(text: string): string {
+export function mdToSignal(text: string, maxLength = 4000): string {
   let out = text;
 
   const codeBlocks: string[] = [];
@@ -286,14 +291,14 @@ export function mdToSignal(text: string): string {
     out = out.replace(`__LK_${i}__`, links[i]);
   }
 
-  if (out.length > 4000) {
+  if (out.length > maxLength) {
     out = out.slice(0, 3990) + '...';
   }
 
   return out;
 }
 
-export function mdToDiscord(text: string): string {
+export function mdToDiscord(text: string, maxLength = 2000): string {
   let out = text;
 
   const codeBlocks: string[] = [];
@@ -332,14 +337,14 @@ export function mdToDiscord(text: string): string {
     out = out.replace(`__DLK_${i}__`, links[i]);
   }
 
-  if (out.length > 2000) {
+  if (out.length > maxLength) {
     out = out.slice(0, 1990) + '...';
   }
 
   return out;
 }
 
-export function mdToSlack(text: string): string {
+export function mdToSlack(text: string, maxLength = 40000): string {
   let out = text;
 
   const codeBlocks: string[] = [];
@@ -381,7 +386,7 @@ export function mdToSlack(text: string): string {
     out = out.replace(`__SLK_${i}__`, links[i]);
   }
 
-  if (out.length > 40000) {
+  if (out.length > maxLength) {
     out = out.slice(0, 39990) + '...';
   }
 
