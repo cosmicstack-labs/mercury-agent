@@ -592,7 +592,9 @@ export class PluginChannel extends BaseChannel {
         return;
       }
     }
-    const pending = this.pending.get(p.chatId);
+    // Only the owner answers a permission prompt (#376): a member who
+    // triggered the gated call must not approve it with their own reply.
+    const pending = role === 'admin' ? this.pending.get(p.chatId) : undefined;
     if (pending && text) {
       const answer = normalizeReply(text);
       if (answer) {
