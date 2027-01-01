@@ -201,43 +201,53 @@ describe("Mercury's file tools record before they write", () => {
 });
 
 describe('git', () => {
-  it('takes back a local commit, and keeps one that was pushed', async () => {
-    const remote = workdir();
-    git(remote, 'init', '--bare', '-q');
+  function commit(d: string, ...args: string[]) {
+    git(d, '-c', 'user.name=T', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', ...args);
+  }
+
+  function repo() {
     const d = workdir();
     git(d, 'init', '-q');
-    git(d, 'config', 'user.email', 't@example.com');
-    git(d, 'config', 'user.name', 'T');
-    git(d, 'config', 'commit.gpgsign', 'false');
     writeFileSync(join(d, 'a.txt'), '1');
     git(d, 'add', '.');
-    git(d, 'commit', '-q', '-m', 'base');
+    commit(d, '-m', 'base');
+    return d;
+  }
+
+  it('takes back a local commit', async () => {
+    const d = repo();
     const base = git(d, 'rev-parse', 'HEAD');
 
     const local = await task(() => {
       recordBeforeChange(join(d, 'a.txt'));
       writeFileSync(join(d, 'a.txt'), '2');
       recordGitHead(d);
-      git(d, 'commit', '-q', '-am', 'by Mercury');
+      commit(d, '-am', 'by Mercury');
     });
     const report = undoTask(local!.id);
     if ('error' in report) throw new Error(report.error);
     expect(git(d, 'rev-parse', 'HEAD')).toBe(base);
     expect(readFileSync(join(d, 'a.txt'), 'utf8')).toBe('1');
+  });
 
+  it('keeps a commit that was pushed', async () => {
+    const d = repo();
+    const remote = workdir();
+    git(remote, 'init', '--bare', '-q');
     git(d, 'remote', 'add', 'origin', remote);
     const pushed = await task(() => {
       recordGitHead(d);
       writeFileSync(join(d, 'b.txt'), 'b');
       git(d, 'add', '.');
-      git(d, 'commit', '-q', '-m', 'pushed by Mercury');
+      commit(d, '-m', 'pushed by Mercury');
       git(d, 'push', '-q', 'origin', 'HEAD:main');
     });
     const head = git(d, 'rev-parse', 'HEAD');
-    const r2 = undoTask(pushed!.id);
-    if ('error' in r2) throw new Error(r2.error);
+    const report = undoTask(pushed!.id);
+    if ('error' in report) throw new Error(report.error);
     expect(git(d, 'rev-parse', 'HEAD')).toBe(head);
-    expect(r2.git[0]).toContain('already pushed');
+    expect(readFileSync(join(d, 'b.txt'), 'utf8')).toBe('b');
+    expect(report.git[0]).toContain('already pushed');
   });
 });
 
