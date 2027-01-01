@@ -245,6 +245,7 @@ Mercury はまずデフォルトのプロバイダーを試し、失敗した場
 | DeepSeek | `deepseek-chat` | `DEEPSEEK_API_KEY` |
 | OpenAI | `gpt-4o-mini` | `OPENAI_API_KEY` |
 | Anthropic | `claude-sonnet-4` | `ANTHROPIC_API_KEY` |
+| MiniMax | `MiniMax-M4` | `MINIMAX_API_KEY` |
 | Grok (xAI) | `grok-4` | `GROK_API_KEY` |
 | Atlas Cloud | `qwen/qwen3.5-flash` | `ATLASCLOUD_API_KEY` |
 | AI/ML API | `anthropic/claude-sonnet-4.6` | `AIMLAPI_API_KEY` |
