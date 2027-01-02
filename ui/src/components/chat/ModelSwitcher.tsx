@@ -168,7 +168,7 @@ export function ModelSwitcher({ currentProvider, currentModel }: ModelSwitcherPr
                 className="h-8 pl-7 text-xs"
               />
             </div>
-            {models?.providers.some((p) => p.name === "chatgptWeb") && (
+            {models?.providers.some((p) => p.name === "chatgptWeb" || p.name === "codex") && (
               <Button
                 variant="ghost"
                 size="icon"

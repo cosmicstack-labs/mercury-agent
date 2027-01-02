@@ -47,6 +47,7 @@ export const PROVIDER_META: Record<ProviderName, ProviderMeta> = {
   mimo: { label: 'MiMo (Xiaomi)', kind: 'cloud', blurb: 'Xiaomi MiMo models.', needsKey: true, needsBaseUrl: false, keyHint: 'sk-…' },
   mimoTokenPlan: { label: 'MiMo Token Plan', kind: 'cloud', blurb: 'Xiaomi MiMo on a token plan.', needsKey: true, needsBaseUrl: false, keyHint: 'tp-…' },
   chatgptWeb: { label: 'ChatGPT Plus/Pro', kind: 'account', blurb: 'Your ChatGPT subscription. Sign in once with `mercury doctor`.', needsKey: false, needsBaseUrl: false, signInOnly: true },
+  codex: { label: 'Codex', kind: 'account', blurb: 'Use the existing ChatGPT login and global instructions of the local Codex CLI. Enable in `mercury doctor`.', needsKey: false, needsBaseUrl: false, signInOnly: true },
   githubCopilot: { label: 'GitHub Copilot', kind: 'account', blurb: 'Your Copilot subscription. Sign in once with `mercury doctor`.', needsKey: false, needsBaseUrl: false, signInOnly: true },
 };
 

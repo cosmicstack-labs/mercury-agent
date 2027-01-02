@@ -38,6 +38,9 @@ export async function createProvider(pc: ProviderConfig, tokenStore?: import('..
   } else if (pc.name === 'chatgptWeb') {
     const { ChatGPTWebProvider } = await import('./chatgpt-web.js');
     return new ChatGPTWebProvider(pc);
+  } else if (pc.name === 'codex') {
+    const { CodexProvider } = await import('./codex.js');
+    return new CodexProvider(pc);
   } else if (pc.name === 'githubCopilot') {
     const { GitHubCopilotProvider } = await import('./github-copilot.js');
     return new GitHubCopilotProvider(pc);
@@ -89,6 +92,7 @@ export class ProviderRegistry {
       config.providers.mimo,
       config.providers.mimoTokenPlan,
       config.providers.chatgptWeb,
+      config.providers.codex,
       config.providers.githubCopilot,
       config.providers.litellm,
       config.providers.lmStudio,

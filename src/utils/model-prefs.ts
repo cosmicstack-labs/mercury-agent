@@ -187,7 +187,7 @@ export function claudeThinking(model: string): ClaudeThinking {
  * older models "not set" already means no thinking). Anything else: none.
  */
 export function reasoningLevelsFor(provider: string, model?: string): ReasoningLevel[] {
-  if (provider === 'chatgptWeb') return ['low', 'medium', 'high'];
+  if (provider === 'chatgptWeb' || provider === 'codex') return ['low', 'medium', 'high'];
   if (provider === 'anthropic') return model ? claudeThinking(model).levels : [];
   if (OWN_WIRE.has(provider)) return [];
   const ollama = provider === 'ollamaLocal' || provider === 'ollamaCloud';
@@ -364,6 +364,7 @@ export function applyReasoningToBody(
 
 const PROVIDER_LABELS: Record<string, string> = {
   chatgptWeb: 'ChatGPT',
+  codex: 'Codex',
   openai: 'OpenAI API',
   anthropic: 'Claude (API)',
   bedrock: 'Amazon Bedrock',

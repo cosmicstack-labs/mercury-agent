@@ -692,6 +692,7 @@ chat.get('/api/chat/models', async (c) => {
     }
   }));
   for (const [i, p] of active.entries()) {
+    const codexAvailable = p.name !== 'codex' || perProvider[i].includes(p.model);
     const models = perProvider[i];
     const configuredAvailable = p.name !== 'chatgptWeb' || !models.length || models.includes(p.model);
     if (models.length && !models.includes(p.model)) models.unshift(p.model);
@@ -699,7 +700,7 @@ chat.get('/api/chat/models', async (c) => {
       entries.push({
         name: p.name,
         model,
-        available: model !== p.model || configuredAvailable,
+        available: model !== p.model || (configuredAvailable && codexAvailable),
         isCurrent: p.name === current.name && model === current.model,
         ...describeModel(p.name, model),
       });
