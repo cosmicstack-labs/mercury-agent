@@ -135,8 +135,9 @@ function renderCodeBlock(t: any): string {
 function renderList(t: any): string {
   const lines: string[] = [];
   const items = t.items || [];
+  const start = typeof t.start === 'number' ? t.start : 1;
   items.forEach((item: any, i: number) => {
-    const bullet = t.ordered ? `${i + 1}.` : '•';
+    const bullet = t.ordered ? `${start + i}.` : '•';
     const firstLine = renderInline(item.tokens?.[0]?.tokens || [{ text: item.text }]);
     lines.push(`  ${chalk.dim(bullet)} ${firstLine}`);
 
