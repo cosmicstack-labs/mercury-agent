@@ -62,10 +62,12 @@ export function detectInstall(version: string, opts: { script?: string; execPath
     const packageDir = at >= 0 ? script.slice(0, at + '/@cosmicstack/mercury-agent'.length) : undefined;
     return { kind: 'npm', channel, canSelfUpdate: true, packageDir };
   }
-  if (forced === 'source' || (!forced && script && findUp(dirname(script), '.git'))) {
+  // A dependency can sit inside the consuming project's Git checkout.
+  const inNodeModules = script.includes(`${sep}node_modules${sep}`) || script.includes('/node_modules/');
+  if (forced === 'source' || (!forced && script && !inNodeModules && findUp(dirname(script), '.git'))) {
     return { kind: 'source', channel, canSelfUpdate: false, cannotReason: 'This Mercury runs from a source checkout. Update it with git pull and a build.' };
   }
-  if (script.includes(`${sep}node_modules${sep}`) || script.includes('/node_modules/')) {
+  if (inNodeModules) {
     return { kind: 'unknown', channel, canSelfUpdate: false, cannotReason: 'This Mercury is installed inside a project, not globally. Update it with that project\'s package manager.' };
   }
   return { kind: 'unknown', channel, canSelfUpdate: false, cannotReason: 'Mercury can\'t tell how it was installed, so it won\'t update itself. Reinstall from mercuryagent.sh.' };
