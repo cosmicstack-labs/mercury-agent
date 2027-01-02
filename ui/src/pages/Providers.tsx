@@ -126,14 +126,14 @@ export function ProvidersPage() {
     }, 4000);
   };
 
-  const handleSave = async (name: string) => {
+  const handleSave = async ({ name, signInOnly }: ProviderInfo) => {
     const f = forms[name];
     if (!f) return;
     updateForm(name, { saving: true });
     try {
       await api.providers.update(name, {
-        ...(f.apiKey ? { apiKey: f.apiKey } : {}),
-        baseUrl: f.baseUrl,
+        ...(!signInOnly && f.apiKey ? { apiKey: f.apiKey } : {}),
+        ...(signInOnly ? {} : { baseUrl: f.baseUrl }),
         model: f.model,
         enabled: f.enabled,
         // Only OpenRouter reads a pin, and sending one elsewhere is a 400 by
@@ -178,7 +178,7 @@ export function ProvidersPage() {
       await api.providers.update(name, { enabled });
       fetchProviders();
     } catch (e) {
-      showFeedback(name, "error", "Failed to toggle provider");
+      showFeedback(name, "error", e instanceof Error ? e.message : "Failed to toggle provider");
       updateForm(name, { enabled: !enabled });
     }
   };
@@ -263,7 +263,7 @@ export function ProvidersPage() {
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="text-base font-medium text-foreground">
-                              {provider.name}
+                              {provider.signInOnly ? provider.label ?? provider.name : provider.name}
                             </span>
                             <Badge
                               variant={f.enabled ? "default" : "secondary"}
@@ -293,52 +293,60 @@ export function ProvidersPage() {
                     </CardHeader>
 
                     <CardContent className="space-y-4">
-                      {/* API Key */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">
-                          API Key
-                        </label>
-                        <div className="relative">
-                          <Input
-                            type={f.showKey ? "text" : "password"}
-                            placeholder={provider.maskedKey || "Enter API key"}
-                            value={f.apiKey}
-                            onChange={(e) =>
-                              updateForm(provider.name, { apiKey: e.target.value })
-                            }
-                            className="pr-9 bg-background/50"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateForm(provider.name, { showKey: !f.showKey })
-                            }
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                          >
-                            {f.showKey ? (
-                              <EyeOff className="h-4 w-4" />
-                            ) : (
-                              <Eye className="h-4 w-4" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
+                      {provider.signInOnly ? (
+                        <p className="text-sm text-muted-foreground">
+                          {provider.blurb ?? "Sign in with mercury doctor on the computer running Mercury."}
+                        </p>
+                      ) : (
+                        <>
+                          {/* API Key */}
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-medium text-muted-foreground">
+                              API Key
+                            </label>
+                            <div className="relative">
+                              <Input
+                                type={f.showKey ? "text" : "password"}
+                                placeholder={provider.maskedKey || "Enter API key"}
+                                value={f.apiKey}
+                                onChange={(e) =>
+                                  updateForm(provider.name, { apiKey: e.target.value })
+                                }
+                                className="pr-9 bg-background/50"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateForm(provider.name, { showKey: !f.showKey })
+                                }
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                              >
+                                {f.showKey ? (
+                                  <EyeOff className="h-4 w-4" />
+                                ) : (
+                                  <Eye className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                          </div>
 
-                      {/* Base URL */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-medium text-muted-foreground">
-                          Base URL{" "}
-                          <span className="text-muted-foreground/60">(optional)</span>
-                        </label>
-                        <Input
-                          placeholder="https://api.openai.com/v1"
-                          value={f.baseUrl}
-                          onChange={(e) =>
-                            updateForm(provider.name, { baseUrl: e.target.value })
-                          }
-                          className="bg-background/50"
-                        />
-                      </div>
+                          {/* Base URL */}
+                          <div className="space-y-1.5">
+                            <label className="text-xs font-medium text-muted-foreground">
+                              Base URL{" "}
+                              <span className="text-muted-foreground/60">(optional)</span>
+                            </label>
+                            <Input
+                              placeholder="https://api.openai.com/v1"
+                              value={f.baseUrl}
+                              onChange={(e) =>
+                                updateForm(provider.name, { baseUrl: e.target.value })
+                              }
+                              className="bg-background/50"
+                            />
+                          </div>
+                        </>
+                      )}
 
                       {/* Model */}
                       <div className="space-y-1.5">
@@ -346,7 +354,7 @@ export function ProvidersPage() {
                           Model
                         </label>
                         <Input
-                          placeholder="gpt-4o"
+                          placeholder={provider.signInOnly ? "Test the connection to see models" : "gpt-4o"}
                           value={f.model}
                           onChange={(e) =>
                             updateForm(provider.name, { model: e.target.value })
@@ -468,7 +476,7 @@ export function ProvidersPage() {
                       <div className="flex gap-2 pt-1">
                         <Button
                           size="sm"
-                          onClick={() => handleSave(provider.name)}
+                          onClick={() => handleSave(provider)}
                           disabled={f.saving}
                           className="bg-gradient-to-r from-[#00d4ff] to-[#a78bfa] text-white hover:opacity-90 transition-opacity"
                         >

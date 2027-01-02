@@ -601,6 +601,9 @@ export interface ProviderRouting {
 
 export interface ProviderInfo {
   name: string;
+  signInOnly?: boolean;
+  label?: string;
+  blurb?: string;
   recommended?: boolean;
   /** OpenRouter only: the endpoint pin, absent when nothing is pinned. */
   routing?: ProviderRouting;

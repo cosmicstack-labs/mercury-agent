@@ -3,9 +3,9 @@ import { wrapLanguageModel } from 'ai';
 import { BaseProvider } from './base.js';
 import type { ProviderConfig } from '../utils/config.js';
 import type { LLMResponse, LLMStreamChunk } from './base.js';
-import { getValidChatGPTSession, getChatGPTSession } from '../auth/chatgpt-auth.js';
-import { CHATGPT_BACKEND_API } from '../auth/chatgpt-session.js';
-import { logger } from '../utils/logger.js';
+import {
+  CHATGPT_BACKEND_API, fetchWithChatGPTSession, getValidChatGPTSession, loadChatGPTSession, type ChatGPTSession,
+} from '../auth/chatgpt-session.js';
 import { applyReasoningToBody, effectiveReasoning } from '../utils/model-prefs.js';
 
 // Fields the codex endpoint does not accept
@@ -135,7 +135,6 @@ export class ChatGPTWebProvider extends BaseProvider {
   readonly name: string;
   readonly model: string;
   private cachedModelInstance: any = null;
-  private cachedAccessToken: string = '';
 
   constructor(config: ProviderConfig) {
     super(config);
@@ -152,45 +151,23 @@ export class ChatGPTWebProvider extends BaseProvider {
   }
 
   isAvailable(): boolean {
-    const session = getChatGPTSession();
-    return session !== null && session.accessToken.length > 0;
+    // An expired access token can still be renewed before the request.
+    return !!loadChatGPTSession()?.accountId;
   }
 
   getModelInstance(): any {
-    const session = getChatGPTSession();
-
-    if (!session?.accessToken || !session?.accountId) {
-      logger.warn('ChatGPT Web: no valid session — requests will fail');
-    }
-
-    const accessToken = session?.accessToken ?? '';
-    const accountId = session?.accountId ?? '';
-
-    // Rebuild the model instance if token changed or first call
-    if (!this.cachedModelInstance || accessToken !== this.cachedAccessToken) {
-      this.cachedAccessToken = accessToken;
-
-      // Kick off async token refresh in background if needed
-      if (session && !this._isTokenFresh(session)) {
-        getValidChatGPTSession().catch((err) => {
-          logger.warn({ err }, 'Background token refresh failed');
-        });
-      }
-
+    if (!this.cachedModelInstance) {
       const client = createOpenAI({
         apiKey: 'chatgpt-oauth-token', // dummy — real auth is in custom fetch
         baseURL: `${CHATGPT_BACKEND_API}/codex`,
         fetch: async (url, init) => {
-          // Inject OAuth headers
-          const headers = new Headers(init?.headers);
-          headers.set('Authorization', `Bearer ${accessToken}`);
-          headers.set('ChatGPT-Account-Id', accountId);
-          headers.set('User-Agent', `mercury-agent/1.0 (${process.platform} ${process.arch})`);
-          headers.delete('api-key');
+          // The SDK can reuse this client across turns and token rotations.
+          const session = await getValidChatGPTSession();
+          if (!session?.accountId) throw new Error('Check your ChatGPT sign-in with `mercury doctor`.');
 
           // Detect whether the SDK requested streaming
           let wasStreaming = false;
-          let modifiedInit = { ...init, headers };
+          const modifiedInit = { ...init };
 
           if (init?.body && typeof init.body === 'string') {
             try {
@@ -203,7 +180,17 @@ export class ChatGPTWebProvider extends BaseProvider {
             } catch { /* pass through */ }
           }
 
-          const response = await globalThis.fetch(url, modifiedInit);
+          const send = (current: ChatGPTSession) => {
+            const headers = new Headers(init?.headers);
+            headers.set('Authorization', `Bearer ${current.accessToken}`);
+            headers.set('ChatGPT-Account-Id', current.accountId);
+            headers.set('User-Agent', `mercury-agent/1.0 (${process.platform} ${process.arch})`);
+            headers.delete('api-key');
+            return globalThis.fetch(url, { ...modifiedInit, headers, redirect: 'error' });
+          };
+          const response = typeof modifiedInit.body === 'string'
+            ? await fetchWithChatGPTSession(session, send, init?.signal)
+            : await send(session);
 
           // If the SDK did NOT request streaming (doGenerate path),
           // the codex endpoint still returns SSE because we forced stream:true.
@@ -242,10 +229,5 @@ export class ChatGPTWebProvider extends BaseProvider {
     }
 
     return this.cachedModelInstance;
-  }
-
-  private _isTokenFresh(session: { expiresAt: string }): boolean {
-    if (!session.expiresAt) return true;
-    return Date.now() < new Date(session.expiresAt).getTime() - 120_000;
   }
 }
