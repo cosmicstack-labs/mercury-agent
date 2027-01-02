@@ -249,6 +249,7 @@ Persistent specialists that run beside the main agent without blocking it.
 | Ollama Local | your local model | none |
 | LM Studio | your local model | none |
 | Rapid-MLX | your local model | none |
+| Trace Engine | `default` (the model chosen in Trace Engine) | `TRACE_ENGINE_API_KEY`, or connect in `mercury doctor` or Desktop |
 | OpenAI-compatible | any | `OPENAI_COMPAT_API_KEY` and `OPENAI_COMPAT_BASE_URL` |
 | OpenRouter | any namespaced id, e.g. `anthropic/claude-sonnet-4.6` | `OPENROUTER_API_KEY` |
 
