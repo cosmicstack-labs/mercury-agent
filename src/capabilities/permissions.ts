@@ -791,7 +791,23 @@ export class PermissionManager {
     // Web/Cloud grants are resolved per session by WebChannel; a Local CLI
     // allow-all setting must never silently elevate remote requests.
     const ctx = this.ctx();
-    return ctx.autoApprove && ctx.channelType !== 'web';
+    return ctx.autoApprove && ctx.channelType !== 'web' && !this.isMemberTurn();
+  }
+
+  /**
+   * A channel member's turn (Telegram/Signal/Slack/Discord or a plugin channel).
+   * Allow All is the owner's own session choice (permission-mode-store.ts): it
+   * never reaches a member, so neither its process-wide flag nor the whole-disk
+   * scope it adds may apply to one.
+   */
+  private isMemberTurn(): boolean {
+    return this.ctx().senderRole === 'member';
+  }
+
+  /** The calling turn's temp scopes. A member never sees Allow All's whole-disk grant. */
+  private tempScopes(): readonly ContextScope[] {
+    const scopes = this.ctx().scopes;
+    return this.isMemberTurn() ? scopes.filter((s) => !s.allowAll) : scopes;
   }
 
   elevateForSkill(allowedTools: string[]): void {
@@ -1550,7 +1566,7 @@ export class PermissionManager {
   }
 
   private findTempScope(resolvedPath: string): ContextScope | undefined {
-    for (const scope of this.ctx().scopes) {
+    for (const scope of this.tempScopes()) {
       // Allow All's grant is every path: on Windows `/` is only the current drive.
       if (scope.allowAll) return scope;
       const scopeResolved = resolve(scope.path.replace(/^~/, homedir()));
@@ -1582,7 +1598,7 @@ export class PermissionManager {
    * directory (macOS `/tmp` → `/private/tmp`) still covers its own files.
    */
   private isWithinScope(canonicalPath: string, mode: 'read' | 'write'): boolean {
-    const granting = [...this.manifest.capabilities.filesystem.scopes, ...this.ctx().scopes].filter(
+    const granting = [...this.manifest.capabilities.filesystem.scopes, ...this.tempScopes()].filter(
       (scope) => (mode === 'write' ? scope.write : scope.read),
     );
     for (const scope of granting) {
