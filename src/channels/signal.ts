@@ -525,6 +525,9 @@ export class SignalChannel extends BaseChannel {
       channelType: 'signal',
       senderId: source,
       senderName: envelope.sourceName,
+      // The turn reads the top-level role to decide which tools this sender may
+      // see; a role that only lives in metadata leaves members with the owner's set.
+      senderRole: role === 'admin' ? 'admin' : 'member',
       content,
       timestamp: envelope.timestamp,
       metadata: {

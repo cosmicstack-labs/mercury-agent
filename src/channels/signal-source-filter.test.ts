@@ -172,6 +172,20 @@ describe('Signal group mode — only the configured group is processed', () => {
     expect(emitted[0].channelId).toBe(`signal:${GROUP_ID}`);
   });
 
+  it('marks a member turn with the member role at the top level', () => {
+    const { ch, emitted } = makeChannel(makeConfig('group'));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: ALICE, text: 'hey mercury', groupId: GROUP_ID }));
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0].senderRole).toBe('member');
+  });
+
+  it('marks an admin turn with the admin role at the top level', () => {
+    const { ch, emitted } = makeChannel(makeConfig('group'));
+    internals(ch).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'hey mercury', groupId: GROUP_ID }));
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0].senderRole).toBe('admin');
+  });
+
   it('drops an incoming 1:1 DM even from the admin', () => {
     const { ch, emitted } = makeChannel(makeConfig('group'));
     internals(ch).handleEnvelope(incomingEnvelope({ from: OWNER, text: 'private hello' }));
